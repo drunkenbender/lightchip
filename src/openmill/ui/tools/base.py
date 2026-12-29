@@ -296,11 +296,14 @@ class StepTool(Tool):
             self.ctx.message(str(exc))
 
     def back(self) -> bool:
-        # Nur stehen gebliebene Werte (oder keine): rechte Maustaste beendet den Befehl
+        # Erst beendet die rechte Maustaste nur den Linienzug
+        # (stehen gebliebener Endpunkt fällt weg), der Befehl bleibt aktiv. Erst ohne
+        # jeden Wert beendet sie den Befehl.
         if len(self.values) <= self._kept:
+            had = bool(self.values)
             self.values = []
             self._kept = 0
-            return False
+            return had
         self.values.pop()
         return True
 

@@ -59,7 +59,7 @@ def test_ribbon_tabs(window: MainWindow) -> None:
     r = window.ribbon
     assert [r.tabText(i) for i in range(r.count())] == [
         texts.RIBBON_FILE, texts.RIBBON_PROJECT, texts.RIBBON_GEOMETRY, texts.RIBBON_EDIT,
-        texts.RIBBON_VIEW, texts.RIBBON_NC]
+        texts.RIBBON_VIEW, texts.RIBBON_NC, texts.RIBBON_SIM]
     names = [g.objectName() for g in r.all_groups()]
     assert len(names) == len(set(names)) and all(names)
     assert all(g.label.text() for g in r.all_groups())  # jede Gruppe hat eine Überschrift
@@ -178,7 +178,11 @@ def test_simulation_lives_in_side_panel(window: MainWindow) -> None:
     assert window.side_tabs.currentWidget() is window.sim_side
     assert window.tabs.currentIndex() == SIM_TAB
     assert window.simulation_page.panel.isVisibleTo(window)
-    window.side_tabs.setCurrentIndex(0)  # Ebenen → zurück zur Zeichnung
+    assert window.ribbon.currentIndex() == window.ribbon.index_of("sim")
+    # der Reiter unten zeigt nur die Steuerung, die Mitte bleibt
+    window.side_tabs.setCurrentIndex(0)
+    assert window.tabs.currentIndex() == SIM_TAB
+    window.ribbon.tabBarClicked.emit(window.ribbon.index_of("geometry"))
     assert window.tabs.currentIndex() == DRAW_TAB
 
 

@@ -70,6 +70,7 @@ def test_trim_tool() -> None:
     doc = two_lines()
     tool, _ = make("trim", doc)
     tool.click(Vec2(0, 5))  # Schneidkante: senkrechte Linie
+    assert tool.back()  # rechte Maustaste: Auswahl der Schneidkanten fertig
     tool.click(Vec2(5, 0.2))  # rechte Hälfte der waagerechten weg
     h = doc.find("h")
     assert isinstance(h, Line) and h.p2.almost_equal(Vec2(0, 0))
@@ -221,4 +222,5 @@ def test_right_click_ends_line_after_kept_point() -> None:
     tool.enter_text("0,0")
     tool.enter_text("10,0")  # Linie fertig, Endpunkt bleibt stehen
     assert len(doc.entities) == 1
-    assert not tool.back()  # rechte Maustaste: Befehl beenden, nicht nur Punkt zurück
+    assert tool.back()  # erst nur den Linienzug beenden, Befehl bleibt
+    assert not tool.back()  # zweite rechte Maustaste: Befehl beenden

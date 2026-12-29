@@ -47,6 +47,12 @@ class Machine:
     arc_mode: str = "IJ"
     decimals: int = 3
     program_number_digits: int = 5
+    tool_sensor: tuple[float, float] = (0.0, 0.0)
+    """Lage des Werkzeuglängensensors (Maschinenkoordinaten X/Y)."""
+    spindle: str = ""
+    """Spindel (Bezeichnung, z. B. „HF-Spindel 2,2 kW“)."""
+    spindle_power: float = 0.0
+    """Spindelleistung in kW."""
 
     def missing(self) -> list[str]:
         """Noch nicht eingetragene Werte (0) als deutsche Feldnamen."""
@@ -93,6 +99,9 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
             arc_mode=str(d.get("arc_mode", base.arc_mode)),
             decimals=int(d.get("decimals", base.decimals)),
             program_number_digits=int(d.get("program_number_digits", base.program_number_digits)),
+            tool_sensor=_range(d.get("tool_sensor", base.tool_sensor)),
+            spindle=str(d.get("spindle", {}).get("name", "")),
+            spindle_power=float(d.get("spindle", {}).get("power_kw", 0.0)),
         )
     except (TypeError, ValueError, IndexError, AttributeError) as exc:
         raise DataFileError(f"Maschine: ungültiger Wert ({exc}).") from None
@@ -124,6 +133,8 @@ def machine_to_dict(m: Machine) -> dict[str, Any]:
         "arc_mode": m.arc_mode,
         "decimals": m.decimals,
         "program_number_digits": m.program_number_digits,
+        "tool_sensor": [_n(v) for v in m.tool_sensor],
+        "spindle": {"name": m.spindle, "power_kw": _n(m.spindle_power)},
     }
 
 

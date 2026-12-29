@@ -277,14 +277,50 @@ def _cut_positions(target: Entity, cutter: Entity) -> list[float]:
     return sorted({round(position(target, p), 9) for p in pts})
 
 
+VIRTUAL_REACH = 1.0e5
+"""So weit (mm) wird eine Schneidkante bzw. Grenze gedacht verlängert."""
+
+
+def virtual(e: Entity) -> Entity:
+    """Gedachte Verlängerung: Linie → sehr lange Gerade, Bogen → Vollkreis."""
+    if isinstance(e, Line):
+        d = (e.p2 - e.p1).normalized()
+        return replace(e, p1=e.p1 - d * VIRTUAL_REACH, p2=e.p2 + d * VIRTUAL_REACH)
+    if isinstance(e, Arc):
+        return Circle(e.id, e.layer, e.center, e.radius)
+    return e
+
+
+def _multi_cut_positions(target: Entity, cutters: list[Entity]) -> list[float]:
+    """Schnittstellen mit allen Schneidkanten; trifft eine Kante nicht, zählt ihre
+    gedachte Verlängerung."""
+    found: set[float] = set()
+    for cutter in cutters:
+        if cutter.id == target.id:
+            continue
+        pts = intersections(target, cutter) or intersections(target, virtual(cutter))
+        found.update(round(position(target, p), 9) for p in pts)
+    if not found:
+        raise ValueError("Keine Schneidkante (auch nicht verlängert) trifft das Element.")
+    return sorted(found)
+
+
+def trim_multi(target: Entity, cutters: list[Entity], pick: Vec2) -> list[Entity]:
+    """Wie :func:`trim`, aber mit mehreren Schneidkanten und gedachter Verlängerung."""
+    return _trim_at(target, _multi_cut_positions(target, cutters), pick)
+
+
 def trim(target: Entity, cutter: Entity, pick: Vec2) -> list[Entity]:
     """Entfernt das angeklickte Stück von ``target`` zwischen zwei Schnittpunkten mit ``cutter``.
 
     Das erste übrige Stück behält die ID, weitere bekommen neue IDs.
     """
+    return _trim_at(target, _cut_positions(target, cutter), pick)
+
+
+def _trim_at(target: Entity, cuts: list[float], pick: Vec2) -> list[Entity]:
     total = length(target)
     tp = position(target, pick)
-    cuts = _cut_positions(target, cutter)
     if _closed(target):
         if len(cuts) < 2:
             raise ValueError("Ein geschlossenes Element braucht zwei Schnittpunkte zum Trimmen.")
@@ -361,6 +397,24 @@ def _hits_on(boundary: Entity, carrier_line: tuple[Vec2, Vec2] | None,
                    else line_circle(s.start, s.end, c, r))
         pts.extend(p for p in raw if on_segment(p, s))
     return pts
+
+
+def extend_multi(target: Entity, boundaries: list[Entity], pick: Vec2) -> Entity:
+    """Bis an die nächste von mehreren Grenzen verlängern/kürzen; Grenzen werden
+    gedacht verlängert, wenn sie selbst nicht getroffen werden."""
+    results: list[Entity] = []
+    for b in boundaries:
+        if b.id == target.id:
+            continue
+        for candidate in (b, virtual(b)):
+            try:
+                results.append(extend(target, candidate, pick))
+                break
+            except ValueError:
+                continue
+    if not results:
+        raise ValueError("Die Verlängerung trifft keine Grenze.")
+    return min(results, key=lambda r: abs(length(r) - length(target)))
 
 
 def extend(target: Entity, boundary: Entity, pick: Vec2) -> Entity:

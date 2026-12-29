@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QTabWidget,
+    QToolBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -58,6 +59,7 @@ from PySide6.QtWidgets import (
 
 from openmill import __version__
 from openmill.cam.datafiles import DataFileError, default_data_dir
+from openmill.cam.fixtures import Fixture
 from openmill.cam.operations import Operation
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, stock_rect
 from openmill.cam.templates import Template, template_from_ops
@@ -71,6 +73,7 @@ from openmill.ui import texts
 from openmill.ui.backstage import BackstagePage, add_recent
 from openmill.ui.data_store import DataStore
 from openmill.ui.dialogs.depth_dialog import DepthDialog
+from openmill.ui.dialogs.fixtures_dialog import FixturesDialog
 from openmill.ui.dialogs.operation_dialog import OperationDialog
 from openmill.ui.dialogs.shortcuts_dialog import ShortcutsDialog
 from openmill.ui.dialogs.template_dialog import TemplateDialog, unique_name
@@ -86,7 +89,8 @@ from openmill.ui.panels.properties import PropertiesPanel
 from openmill.ui.panels.templates import TemplatesPanel
 from openmill.ui.pie_menu import PieMenu
 from openmill.ui.project_page import ProjectPage
-from openmill.ui.ribbon import Ribbon, Small, Variants
+from openmill.ui.ribbon import ICON as RIBBON_ICON
+from openmill.ui.ribbon import Ribbon, RibbonGroup, Small, Variants
 from openmill.ui.shortcuts import load_keys, save_keys
 from openmill.ui.simulation_page import SimulationPage
 from openmill.ui.tools.base import PickTool
@@ -98,6 +102,7 @@ EXAMPLE_PROJECT = default_data_dir() / "examples" / "Beispiel_Shadowboard.omp"
 """Mitgeliefertes Beispiel (Hilfe → Beispielprojekt öffnen, Selbsttest)."""
 _KEY_GEOMETRY = "main_window/geometry"
 _KEY_STATE = "main_window/state_v2"
+_KEY_DETACHED = "ribbon/detached"
 """Ab 0.9.2 (Menüband statt Werkzeugleisten) unter neuem Namen, alte Lage passt nicht mehr."""
 _KEY_BG = "view/background"
 _KEY_LAST_DIR = "files/last_dir"
@@ -119,7 +124,7 @@ GCODE_TAB = 5
 """Index der Seite „G-Code ausgeben“."""
 BACKSTAGE_TAB = 6
 """Index der Datei-Seite (Reiter „Datei“)."""
-PAGE_RIBBON = {PROJECT_TAB: "project", VECTORIZE_TAB: "project", TOOLS_TAB: "nc",
+PAGE_RIBBON = {PROJECT_TAB: "project", VECTORIZE_TAB: "project", TOOLS_TAB: "nc", SIM_TAB: "sim",
                GCODE_TAB: "project", BACKSTAGE_TAB: "file"}
 """Welcher Reiter des Menübands zu einer Seite gehört (Zeichnung: Reiter bleibt)."""
 _KEY_GRADIENT = "view/gradient"
@@ -569,6 +574,37 @@ class MainWindow(QMainWindow):
                self.show_simulation),
             self.nc_actions["show_nc"], self.nc_actions["save_nc"],
         ], "grp_output")
+
+        # Simulation: eigener Reiter oben
+        page = r.add_page("sim", texts.RIBBON_SIM)
+        page.add_group(texts.RGROUP_SIM, [
+            nc("sim_view", texts.ACT_SIM_VIEW, texts.ACT_SIM_VIEW_TIP, self.show_sim_view,
+               "simulation"),
+        ], "grp_sim")
+        self.stock_visible_action = nc("stock_visible", texts.ACT_STOCK_VISIBLE,
+                                       texts.ACT_STOCK_VISIBLE_TIP, self.set_stock_visible)
+        self.stock_visible_action.setCheckable(True)
+        self.stock_visible_action.setChecked(True)
+        self.fixtures_visible_action = nc("fixtures_visible", texts.ACT_FIXTURES_VISIBLE,
+                                          texts.ACT_FIXTURES_VISIBLE_TIP,
+                                          self.set_fixtures_visible, "fixtures")
+        self.fixtures_visible_action.setCheckable(True)
+        self.fixtures_visible_action.setChecked(True)
+        machine_visible = nc("machine_visible", texts.ACT_MACHINE_VISIBLE,
+                             texts.ACT_MACHINE_VISIBLE_TIP, lambda: None, "machine")
+        machine_visible.setCheckable(True)
+        machine_visible.setEnabled(False)
+        page.add_group(texts.RGROUP_SIM_SHOW, [
+            self.stock_visible_action,
+            nc("stock_color", texts.ACT_STOCK_COLOR, texts.ACT_STOCK_COLOR_TIP,
+               self.project_page.choose_color),
+            self.fixtures_visible_action, machine_visible,
+        ], "grp_sim_show")
+        page.add_group(texts.RGROUP_SIM_SETUP, [
+            nc("fixtures", texts.ACT_FIXTURES, texts.ACT_FIXTURES_TIP, self.edit_fixtures),
+            nc("machine_setup", texts.ACT_MACHINE_SETUP, texts.ACT_MACHINE_SETUP_TIP,
+               self.project_page.edit_machine, "machine"),
+        ], "grp_sim_setup")
         assert all(a in r.all_actions() for grp in GROUPS for a in g[grp] if grp in (
             texts.GROUP_LINE, texts.GROUP_CIRCLE, texts.GROUP_ARC, texts.GROUP_RECT,
             texts.GROUP_SHAPES))
@@ -593,6 +629,15 @@ class MainWindow(QMainWindow):
         self.toolbars_menu.addAction(snap_bar.toggleViewAction())
         self.draw_page.activated.connect(self._drawing_activated)
         self._default_state = self.saveState()
+        self.detached: dict[str, QToolBar] = {}
+        for group in self.ribbon.all_groups():
+            group.detach_requested.connect(self.detach_group)
+        saved = self._settings.value(_KEY_DETACHED, [])
+        names = [saved] if isinstance(saved, str) else (
+            [str(n) for n in saved] if isinstance(saved, (list, tuple)) else [])
+        for group in self.ribbon.all_groups():
+            if group.objectName() in names:
+                self.detach_group(group, remember=False)
         text_under = self._settings.value(_KEY_TOOLBAR_TEXT, True)
         self.text_under_action.setChecked(str(text_under).lower() in ("true", "1"))
         self._set_toolbar_text(self.text_under_action.isChecked())
@@ -607,6 +652,11 @@ class MainWindow(QMainWindow):
             self.show_backstage()
             return
         if self.tabs.currentIndex() == BACKSTAGE_TAB or force or key in ("edit", "geometry"):
+            self.tabs.setCurrentIndex(DRAW_TAB)
+        if key == "sim":
+            self.show_sim_view()
+            return
+        if self.tabs.currentIndex() == SIM_TAB:
             self.tabs.setCurrentIndex(DRAW_TAB)
         if key == "nc" and force:
             self.side_tabs.setCurrentWidget(self.templates_panel)
@@ -641,12 +691,11 @@ class MainWindow(QMainWindow):
         self.ribbon.blockSignals(False)
 
     def _side_changed(self, index: int) -> None:
-        """Projektmanager unten umgeschaltet: Simulation zeigt die Simulationsansicht."""
-        if self.side_tabs.widget(index) is self.sim_side:
-            if self.tabs.currentIndex() != SIM_TAB:
-                self.tabs.setCurrentIndex(SIM_TAB)
-        elif self.tabs.currentIndex() == SIM_TAB:
-            self.tabs.setCurrentIndex(DRAW_TAB)
+        """Projektmanager unten umgeschaltet.
+
+        Der Reiter „Simulation“ unten zeigt nur die
+        Steuerelemente; die große Ansicht wechselt über den Reiter oben.
+        """
 
     def _drawing_activated(self) -> None:
         """Zeichenbefehl gewählt: Zeichnung zeigen (Reiter bleibt, wenn er schon passt)."""
@@ -659,8 +708,61 @@ class MainWindow(QMainWindow):
             self.ribbon.set_text_under(on)
         self._settings.setValue(_KEY_TOOLBAR_TEXT, on)
 
+    def detach_group(self, group: RibbonGroup, remember: bool = True) -> QToolBar:
+        """Gruppe des Menübands als eigene, frei verschiebbare Werkzeugleiste."""
+        name = group.objectName()
+        if name in self.detached:
+            return self.detached[name]
+        bar = QToolBar(group.caption, self)
+        bar.setObjectName(f"tb_{name}")
+        bar.setIconSize(QSize(RIBBON_ICON, RIBBON_ICON))
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        bar.setMovable(True)
+        bar.setFloatable(True)
+        for b in group.buttons:
+            menu = b.menu()
+            action = b.defaultAction()
+            if menu is not None:
+                tb = QToolButton()
+                tb.setMenu(menu)
+                tb.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+                tb.setDefaultAction(action)
+                tb.setIconSize(QSize(RIBBON_ICON, RIBBON_ICON))
+                tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+                for a in menu.actions():
+                    a.triggered.connect(lambda _=False, act=a, btn=tb: btn.setDefaultAction(act))
+                bar.addWidget(tb)
+            elif action is not None:
+                bar.addAction(action)
+        bar.addSeparator()
+        back = bar.addAction(texts.TB_BACK)
+        back.setToolTip(texts.TB_BACK_TIP)
+        back.triggered.connect(lambda: self.attach_group(name))
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+        group.hide()
+        self.detached[name] = bar
+        self.toolbars_menu.addAction(bar.toggleViewAction())
+        if remember:
+            self._settings.setValue(_KEY_DETACHED, list(self.detached))
+        return bar
+
+    def attach_group(self, name: str) -> None:
+        """Gelöste Werkzeugleiste wieder ins Menüband."""
+        bar = self.detached.pop(name, None)
+        if bar is None:
+            return
+        self.toolbars_menu.removeAction(bar.toggleViewAction())
+        self.removeToolBar(bar)
+        bar.deleteLater()
+        group = next((g for g in self.ribbon.all_groups() if g.objectName() == name), None)
+        if group is not None:
+            group.show()
+        self._settings.setValue(_KEY_DETACHED, list(self.detached))
+
     def reset_toolbars(self) -> None:
         """Seitenleisten und Fangleiste wieder an ihren Anfangsplatz und einblenden."""
+        for name in list(self.detached):
+            self.attach_group(name)
         self.restoreState(self._default_state)
         for bar in self.toolbars:
             bar.setVisible(True)
@@ -678,9 +780,46 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(DRAW_TAB)
 
     def show_simulation(self) -> None:
-        """Simulation links im Projektmanager öffnen (rechnet, falls veraltet)."""
+        """Simulation öffnen: Reiter oben, Ansicht in der Mitte, Steuerung links."""
+        self.ribbon.setCurrentIndex(self.ribbon.index_of("sim"))
+        self.show_sim_view()
+
+    def show_sim_view(self) -> None:
         self.dock_side.show()
         self.side_tabs.setCurrentWidget(self.sim_side)
+        if self.tabs.currentIndex() != SIM_TAB:
+            self.tabs.setCurrentIndex(SIM_TAB)
+
+    def set_fixtures_visible(self, on: bool) -> None:
+        self.canvas.show_fixtures = on
+        self.canvas.update()
+        self.draw_page.wire_view.update()
+        self._show_fixtures_in_sim()
+
+    def edit_fixtures(self) -> FixturesDialog:
+        """Fenster „Spannmittel“ (Vakuumtisch, Schraubstock, Spanneisen)."""
+        lo, _hi = stock_rect(self.project.stock)
+        dialog = FixturesDialog(self.project.fixtures, self.project.stock.size,
+                                (lo.x, lo.y), self)
+        self.fixtures_dialog = dialog
+        dialog.accepted.connect(lambda: self.set_fixtures(dialog.fixtures()))
+        dialog.show()
+        return dialog
+
+    def set_fixtures(self, fixtures: list[Fixture]) -> None:
+        self.project.fixtures = list(fixtures)
+        self._show_stock()
+        self._mark_modified()
+        self.statusBar().showMessage(texts.MSG_FIXTURES_SET.format(count=len(fixtures)), 6000)
+
+    def _show_fixtures_in_sim(self) -> None:
+        solid = self.simulation_page.solid
+        if solid is None:
+            return
+        on = self.canvas.show_fixtures
+        solid.set_fixtures([f.box() for f in self.project.fixtures] if on else [])
+        c = self.canvas.stock_color
+        solid.set_wood((c.redF(), c.greenF(), c.blueF()))
 
     def edit_current_operation(self) -> None:
         op_id = self.operations_panel.current_id()
@@ -701,6 +840,17 @@ class MainWindow(QMainWindow):
     def selected_geometry(self) -> list[str]:
         """Gewählte Elemente der Zeichnung in Zeichnungsreihenfolge."""
         return [e.id for e in self.project.document.entities if e.id in self.canvas.selected]
+
+    def set_stock_visible(self, on: bool) -> None:
+        """Rohteil in Zeichnung und 3D-Drahtmodell zeigen oder ausblenden."""
+        self.canvas.show_stock = on
+        self.canvas.update()
+        self.draw_page.wire_view.update()
+        if hasattr(self, "stock_visible_action") and self.stock_visible_action.isChecked() != on:
+            self.stock_visible_action.setChecked(on)
+        if self.layers_panel.stock_visible != on:
+            self.layers_panel.stock_visible = on
+            self.layers_panel.refresh()
 
     def open_pie_menu(self, global_pos: QPoint) -> PieMenu:
         """Kreismenü mit allen Reitern (Strg + rechte Maustaste)."""
@@ -1177,6 +1327,7 @@ class MainWindow(QMainWindow):
                 texts.TOOL_FILE_ERRORS.format(errors=" ".join(self.store.errors)), 15000
             )
         self.layers_panel.current_changed.connect(self.draw_page.set_layer)
+        self.layers_panel.stock_visible_changed.connect(self.set_stock_visible)
         self.project.document.changed.connect(self._doc_changed)
 
     def _show_about(self) -> None:
@@ -1276,7 +1427,7 @@ class MainWindow(QMainWindow):
     def _show_setup(self) -> None:
         """Maschinenkonfiguration links unten aktualisieren."""
         self.machine_tree.show_setup(self.project_page.machine(), self.project.stock,
-                                     len(self.store.tools))
+                                     len(self.store.tools), self.project.fixtures)
 
     def _show_stock(self) -> None:
         self._show_setup()
@@ -1285,6 +1436,8 @@ class MainWindow(QMainWindow):
         if not self.canvas.stock_color.isValid():
             self.canvas.stock_color = QColor(DEFAULT_STOCK_COLOR)
         self.draw_page.wire_view.update()
+        self.canvas.fixtures = list(self.project.fixtures)
+        self._show_fixtures_in_sim()
         self.canvas.set_stock_rect(rect)
         self.vectorize_page.canvas.set_stock_rect(rect)
 

@@ -7,9 +7,12 @@ Rohteil. Doppelklick öffnet „Maschine & Rohteil“.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem, QWidget
 
+from openmill.cam.fixtures import Fixture
 from openmill.cam.machine import Machine
 from openmill.cam.stock import Stock
 from openmill.ui import texts
@@ -32,7 +35,8 @@ class MachineTree(QTreeWidget):
         self.setToolTip(texts.MT_HINT)
         self.itemDoubleClicked.connect(lambda _i, _c: self.open_requested.emit())
 
-    def show_setup(self, machine: Machine, stock: Stock, tool_count: int) -> None:
+    def show_setup(self, machine: Machine, stock: Stock, tool_count: int,
+                   fixtures: Sequence[Fixture] = ()) -> None:
         self.clear()
         static = QTreeWidgetItem(self, [texts.MT_STATIC])
         static.setIcon(0, icon("machine"))
@@ -46,5 +50,8 @@ class MachineTree(QTreeWidget):
         QTreeWidgetItem(work, [texts.MT_STOCK.format(x=_n(x), y=_n(y), z=_n(z))
                                + f", {stock.material}"])
         clamps = QTreeWidgetItem(self, [texts.MT_CLAMPS])
-        QTreeWidgetItem(clamps, [texts.MT_NONE])
+        for f in fixtures:
+            QTreeWidgetItem(clamps, [f"{f.name} {_n(f.dx)} × {_n(f.dy)} × {_n(f.dz)} mm"])
+        if not fixtures:
+            QTreeWidgetItem(clamps, [texts.MT_NONE])
         self.expandAll()

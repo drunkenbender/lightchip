@@ -49,6 +49,7 @@ COLOR_TOP = QColor("#e8e8e8")
 COLOR_BOTTOM = QColor("#4fc3f7")
 COLOR_EDGE = QColor("#7f8c99")
 COLOR_STOCK = QColor("#e0a050")
+COLOR_FIXTURE = QColor("#8e99a8")
 COLOR_SELECTED = QColor("#ffb000")
 COLOR_HOVER = QColor("#00e5ff")
 COLOR_PREVIEW = QColor("#4fc3f7")
@@ -171,13 +172,21 @@ class WireView3D(QWidget):
                 out.append(([(p.x, p.y, -d) for p in pts], COLOR_BOTTOM))
                 for c in corners:
                     out.append(([(c.x, c.y, 0.0), (c.x, c.y, -d)], COLOR_EDGE))
-        if self.stock is not None:
+        if self.stock is not None and self.canvas.show_stock:
             lo, hi, t = self.stock
             for z in (0.0, -t):
                 out.append(([(lo.x, lo.y, z), (hi.x, lo.y, z), (hi.x, hi.y, z), (lo.x, hi.y, z),
                              (lo.x, lo.y, z)], self.canvas.stock_color))
             for x, y in ((lo.x, lo.y), (hi.x, lo.y), (hi.x, hi.y), (lo.x, hi.y)):
                 out.append(([(x, y, 0.0), (x, y, -t)], self.canvas.stock_color))
+        if self.canvas.show_fixtures:
+            for f in self.canvas.fixtures:
+                (ax, ay, az), (bx, by, bz) = f.box()
+                for z in (az, bz):
+                    out.append(([(ax, ay, z), (bx, ay, z), (bx, by, z), (ax, by, z),
+                                 (ax, ay, z)], COLOR_FIXTURE))
+                for x, y in ((ax, ay), (bx, ay), (bx, by), (ax, by)):
+                    out.append(([(x, y, az), (x, y, bz)], COLOR_FIXTURE))
         return out
 
     # --- Projektion ----------------------------------------------------------

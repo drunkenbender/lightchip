@@ -127,7 +127,7 @@ class DrawPage(QWidget):
             for spec in (s for s in TOOLS if s.group == group):
                 action = QAction(icon(spec.key), short_label(spec.key, spec.title), self)
                 action.setObjectName(f"tool_{spec.key}")
-                action.setToolTip(spec.title)
+                action.setToolTip(texts.TIP_REVERSE if spec.key == "reverse" else spec.title)
                 action.setData(spec.key)
                 if not spec.instant:
                     action.setCheckable(True)
@@ -255,7 +255,9 @@ class DrawPage(QWidget):
         """Befehl mit der aktuellen Auswahl starten."""
         tool = spec.make(self.context())
         if isinstance(tool, InstantTool):  # z. B. Verbinden, boolesch mit Auswahl
-            tool.execute()
+            ids = set(tool.ctx.selection)
+            if tool.execute() and spec.key == "reverse":
+                self.canvas.flash_directions(ids)  # sichtbar machen
             self.canvas.update()
             self.current_spec = spec
             self._repeat()

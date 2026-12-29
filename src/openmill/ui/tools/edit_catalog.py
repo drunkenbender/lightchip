@@ -23,6 +23,7 @@ from openmill.core.edit import Affine2
 from openmill.core.entities import Arc, Circle, Entity, Line, Polyline, is_closed
 from openmill.core.offset import offset
 from openmill.core.polygon import closed_polyline, contains, signed_area
+from openmill.core.selection import pick
 from openmill.core.units import EPS, new_id
 from openmill.core.vec import Vec2
 from openmill.ui import texts
@@ -30,6 +31,7 @@ from openmill.ui.tools.base import (
     Edit,
     Picked,
     Step,
+    StepKind,
     StepTool,
     Tool,
     ToolContext,
@@ -262,6 +264,7 @@ def _join(ctx: ToolContext) -> Tool:
 
 def _reverse(ctx: ToolContext) -> Tool:
     def run(src: list[Entity]) -> Edit:
+        ctx.message(texts.MSG_REVERSED.format(count=len(src)))
         return Edit([e.id for e in src], [edit.reverse(e) for e in src])
 
     return InstantTool(ctx, texts.TOOL_REVERSE, run)
@@ -270,20 +273,95 @@ def _reverse(ctx: ToolContext) -> Tool:
 # ---------------------------------------------------------------------------
 # Trimmen (mit Anklicken)
 # ---------------------------------------------------------------------------
-def _trim(ctx: ToolContext) -> Tool:
-    def build(v: Values, _layer: str) -> Edit:
-        cutter = _current(ctx, _picked(v, 0).entity)
-        target = _picked(v, 1)
-        current = _current(ctx, target.entity)
-        return Edit([current.id], edit.trim(current, cutter, target.at))
+class EdgesThenTargetsTool(Tool):
+    """Trimmen/Verlängern:
 
-    return StepTool(
-        ctx,
-        texts.TOOL_TRIM,
-        [Step("pick", texts.P_PICK_CUTTER), Step("pick", texts.P_PICK_TRIM)],
-        build,
-        keep=lambda v, _c: v[:1],  # gleiche Schneidkante für das nächste Stück
-    )
+    1. Beliebig viele Schneidkanten bzw. Grenzen anklicken (nochmal = abwählen),
+       rechte Maustaste oder Enter schließt die Auswahl ab.
+    2. Stücke bzw. Elemente anklicken, jedes wird sofort bearbeitet.
+       Rechte Maustaste beginnt wieder bei 1, erst ohne Auswahl endet der Befehl.
+    """
+
+    def __init__(self, ctx: ToolContext, title: str, edge_prompt: str, target_prompt: str,
+                 apply: object) -> None:
+        super().__init__(ctx)
+        self.title = title
+        self.edge_prompt = edge_prompt
+        self.target_prompt = target_prompt
+        self._apply = apply  # Callable[[Entity, list[Entity], Vec2], Edit]
+        self.edges: list[str] = []
+        self.picking_targets = False
+
+    def prompt(self) -> str:
+        if self.picking_targets:
+            return self.target_prompt
+        return f"{self.edge_prompt} ({len(self.edges)})" if self.edges else self.edge_prompt
+
+    def expects(self) -> StepKind:
+        return "pick"
+
+    def _edges(self) -> list[Entity]:
+        found = []
+        for i in self.edges:
+            try:
+                found.append(self.ctx.doc.find(i))
+            except KeyError:
+                continue
+        return found
+
+    def click(self, p: Vec2) -> None:
+        hit = pick(self.ctx.doc.selectable_entities(), p, self.ctx.pick_tol)
+        if hit is None:
+            self.ctx.message(texts.ERR_NOTHING_PICKED)
+            return
+        if not self.picking_targets:
+            if hit.id in self.edges:
+                self.edges.remove(hit.id)
+            else:
+                self.edges.append(hit.id)
+            return
+        try:
+            change = self._apply(hit, self._edges(), p)  # type: ignore[operator]
+            self._commit(change)
+        except ValueError as exc:
+            self.ctx.message(str(exc))
+            return
+        # Kanten, die selbst geändert wurden, behalten ihre ID oder fallen weg
+        self.edges = [e.id for e in self._edges()]
+
+    def enter_text(self, text: str) -> None:
+        if text.strip():
+            self.ctx.message(texts.ERR_NEED_PICK)
+        else:
+            self.back()
+
+    def finish(self) -> None:
+        self.back()
+
+    def back(self) -> bool:
+        if not self.picking_targets:
+            if not self.edges:
+                return False  # nichts gewählt: Befehl endet
+            self.picking_targets = True
+            return True
+        self.picking_targets = False
+        self.edges = []
+        return True
+
+    def cancel(self) -> None:
+        self.edges = []
+        self.picking_targets = False
+
+    def preview(self, cursor: Vec2) -> list[Entity]:
+        return [replace(e, id=f"vorschau_kante_{k}") for k, e in enumerate(self._edges())]
+
+
+def _trim(ctx: ToolContext) -> Tool:
+    def apply(target: Entity, edges: list[Entity], at: Vec2) -> Edit:
+        return Edit([target.id], edit.trim_multi(target, edges, at))
+
+    return EdgesThenTargetsTool(ctx, texts.TOOL_TRIM, texts.P_PICK_CUTTERS,
+                                texts.P_PICK_TRIM, apply)
 
 
 def _trim_both(ctx: ToolContext) -> Tool:
@@ -304,22 +382,13 @@ def _trim_both(ctx: ToolContext) -> Tool:
 
 
 def _extend(ctx: ToolContext) -> Tool:
-    def build(v: Values, _layer: str) -> Edit:
-        boundary = _current(ctx, _picked(v, 0).entity)
-        target = _picked(v, 1)
-        current = _current(ctx, target.entity)
-        return Edit([current.id], [edit.extend(current, boundary, target.at)])
+    def apply(target: Entity, edges: list[Entity], at: Vec2) -> Edit:
+        if not isinstance(target, Line | Arc):
+            raise ValueError(texts.ERR_EXTEND_KIND)
+        return Edit([target.id], [edit.extend_multi(target, edges, at)])
 
-    return StepTool(
-        ctx,
-        texts.TOOL_EXTEND,
-        [
-            Step("pick", texts.P_PICK_BOUNDARY),
-            Step("pick", texts.P_PICK_EXTEND, accept=lambda e: isinstance(e, Line | Arc)),
-        ],
-        build,
-        keep=lambda v, _c: v[:1],
-    )
+    return EdgesThenTargetsTool(ctx, texts.TOOL_EXTEND, texts.P_PICK_BOUNDARIES,
+                                texts.P_PICK_EXTEND, apply)
 
 
 def _split(ctx: ToolContext) -> Tool:

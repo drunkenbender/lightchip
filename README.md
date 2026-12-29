@@ -126,6 +126,20 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.16: Neuer Reiter „Simulation“ oben mit
+Rohteil sichtbar, Rohteilfarbe, Spannmittel sichtbar, Spannmittel einrichten
+(Vakuumtisch, Schraubstock, Spanneisen mit Maßen und Lage, im Projekt
+gespeichert) und Maschine (jetzt auch Werkzeuglängensensor und Spindel). Der
+Reiter „Simulation“ unten im Projektmanager zeigt nur noch die Steuerung und
+schaltet die Mitte nicht um. Ebenen: Zeilen Konturen, Hilfslinien, Rohteil,
+Spalten Sichtbar/Gesperrt. Linie: erster Rechtsklick beendet den Linienzug,
+der Befehl bleibt aktiv. Stutzen/Verlängern: mehrere Schneidkanten bzw.
+Grenzen anklicken, Rechtsklick, dann Stücke anklicken; trifft ein Element die
+Kante nicht, gilt ihre gedachte Verlängerung. „Richtung umkehren“ zeigt die
+neue Richtung kurz mit Pfeilen. Größere Symbole (40 px); jede Gruppe des
+Menübands lässt sich als eigene Werkzeugleiste lösen (Überschrift herausziehen
+oder rechte Maustaste) und mit „↩ Menüband“ zurücklegen.
+
 Ab 0.9.15 (Code-Durchsicht, 25.12.2026): Winzige Bogenstücke werden im G-Code
 als Gerade geschrieben (vorher konnte daraus ein Vollkreis werden). Skalieren mit
 verschiedenen Werten für X und Y macht aus Kreisen und Bögen echte Ellipsen (aus

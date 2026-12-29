@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from openmill.cam.datafiles import DataFileError
+from openmill.cam.fixtures import Fixture, fixture_from_dict, fixture_to_dict
 from openmill.cam.operations import Operation, op_from_dict, op_to_dict
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, Stock
 from openmill.core.document import DocState, Document, Layer
@@ -63,6 +64,8 @@ class Project:
     document: Document = field(default_factory=Document)
     background_image: BackgroundImage | None = None
     operations: list[Operation] = field(default_factory=list)
+    fixtures: list[Fixture] = field(default_factory=list)
+    """Spannmittel (Vakuumtisch, Schraubstock, Spanneisen)."""
 
 
 # ---------------------------------------------------------------------------
@@ -194,6 +197,10 @@ def project_to_dict(project: Project) -> dict[str, Any]:
     if sides:
         data["tool_sides"] = sides
     data["operations"] = [op_to_dict(op) for op in project.operations]
+    if project.fixtures:
+        data["fixtures"] = [
+            {k: (_num(v) if isinstance(v, float) else v) for k, v in fixture_to_dict(f).items()}
+            for f in project.fixtures]
     return data
 
 
@@ -258,6 +265,10 @@ def project_from_dict(data: dict[str, Any]) -> Project:
     doc.reset(DocState(doc.layers, entities, tuple(d for d in depths if d[0] in known),
                        tuple(t for t in tool_sides if t[0] in known)))
     try:
+        fixtures = [fixture_from_dict(d) for d in data.get("fixtures", [])]
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ProjectFileError(f"Spannmittel fehlerhaft: {exc}") from None
+    try:
         operations = [op_from_dict(d) for d in data.get("operations", [])]
     except DataFileError as exc:
         raise ProjectFileError(str(exc)) from None
@@ -272,6 +283,7 @@ def project_from_dict(data: dict[str, Any]) -> Project:
         document=doc,
         background_image=bg,
         operations=operations,
+        fixtures=fixtures,
     )
 
 

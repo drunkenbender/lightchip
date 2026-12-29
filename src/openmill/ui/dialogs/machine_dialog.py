@@ -90,6 +90,23 @@ class MachineDialog(QDialog):
         form.addRow(texts.MACHINE_ARC_MODE, self.arc_mode)
         form.addRow(texts.MACHINE_DECIMALS, self.decimals)
         form.addRow(texts.MACHINE_PROG_DIGITS, self.prog_digits)
+        # Werkzeuglängensensor und Spindel
+        self.sensor_x = _spin(-10000, 10000, 3, " mm")
+        self.sensor_x.setValue(machine.tool_sensor[0])
+        self.sensor_y = _spin(-10000, 10000, 3, " mm")
+        self.sensor_y.setValue(machine.tool_sensor[1])
+        sensor = QHBoxLayout()
+        sensor.addWidget(QLabel("X"))
+        sensor.addWidget(self.sensor_x)
+        sensor.addWidget(QLabel("Y"))
+        sensor.addWidget(self.sensor_y)
+        form.addRow(texts.MACHINE_SENSOR, sensor)
+        self.spindle = QLineEdit(machine.spindle)
+        self.spindle.setPlaceholderText(texts.MACHINE_SPINDLE_HINT)
+        form.addRow(texts.MACHINE_SPINDLE, self.spindle)
+        self.spindle_power = _spin(0, 100, 2, " kW")
+        self.spindle_power.setValue(machine.spindle_power)
+        form.addRow(texts.MACHINE_SPINDLE_POWER, self.spindle_power)
         hint = QLabel(texts.MACHINE_ZERO_HINT)
         hint.setStyleSheet("color: #6b7280;")
         buttons = QDialogButtonBox(
@@ -124,4 +141,7 @@ class MachineDialog(QDialog):
             arc_mode=self.arc_mode.currentText(),
             decimals=self.decimals.value(),
             program_number_digits=self.prog_digits.value(),
+            tool_sensor=(self.sensor_x.value(), self.sensor_y.value()),
+            spindle=self.spindle.text().strip(),
+            spindle_power=self.spindle_power.value(),
         )

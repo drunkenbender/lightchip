@@ -24,8 +24,11 @@ from openmill.core.document import Document, Layer
 from openmill.core.units import new_id
 from openmill.ui import texts
 
-COL_NAME, COL_VISIBLE, COL_LOCKED, COL_CONSTRUCTION = range(4)
-_FLAG_FIELDS = {COL_VISIBLE: "visible", COL_LOCKED: "locked", COL_CONSTRUCTION: "construction"}
+COL_NAME, COL_VISIBLE, COL_LOCKED = range(3)
+_FLAG_FIELDS = {COL_VISIBLE: "visible", COL_LOCKED: "locked"}
+# keine Spalte „Hilfslinien“ mehr (die Ebene Hilfslinien
+# bleibt eine Hilfslinien-Ebene), dafür eine Zeile „Rohteil“.
+STOCK_ROW_ID = "__rohteil__"
 
 
 class LayersPanel(QWidget):
@@ -33,21 +36,24 @@ class LayersPanel(QWidget):
 
     current_changed = Signal(str)
     """ID der neuen aktuellen Ebene."""
+    stock_visible_changed = Signal(bool)
+    """Zeile „Rohteil“: Haken „Sichtbar“ geändert."""
 
     def __init__(self, doc: Document, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.doc = doc
         self._current = doc.layers[0].id
         self._updating = False
+        self.stock_visible = True
+        self.stock_locked = True
 
-        self.table = QTableWidget(0, 4)
+        self.table = QTableWidget(0, 3)
         self.table.setObjectName("layer_table")
         self.table.setHorizontalHeaderLabels(
             [
                 texts.LAYER_COL_NAME,
                 texts.LAYER_COL_VISIBLE,
                 texts.LAYER_COL_LOCKED,
-                texts.LAYER_COL_CONSTRUCTION,
             ]
         )
         for col, tip in enumerate(texts.LAYER_COL_TIPS):
@@ -131,7 +137,7 @@ class LayersPanel(QWidget):
             self._current = ids[0]
             self.current_changed.emit(self._current)
         self._updating = True
-        self.table.setRowCount(len(self.doc.layers))
+        self.table.setRowCount(len(self.doc.layers) + 1)
         for row, layer in enumerate(self.doc.layers):
             name = QTableWidgetItem(layer.name)
             name.setData(Qt.ItemDataRole.UserRole, layer.id)
@@ -153,7 +159,21 @@ class LayersPanel(QWidget):
                 self.table.setItem(row, col, item)
             if layer.id == self._current:
                 self.table.selectRow(row)
+        row = len(self.doc.layers)
+        name = QTableWidgetItem(texts.LAYER_STOCK)
+        name.setData(Qt.ItemDataRole.UserRole, STOCK_ROW_ID)
+        name.setFlags(Qt.ItemFlag.ItemIsEnabled)
+        name.setToolTip(texts.LAYER_STOCK_TIP)
+        self.table.setItem(row, COL_NAME, name)
+        for col, value in ((COL_VISIBLE, self.stock_visible), (COL_LOCKED, self.stock_locked)):
+            item = QTableWidgetItem()
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if value else Qt.CheckState.Unchecked)
+            self.table.setItem(row, col, item)
         self._updating = False
+
+    def stock_row(self) -> int:
+        return len(self.doc.layers)
 
     def _layer_at(self, row: int) -> Layer:
         item = self.table.item(row, COL_NAME)
@@ -162,6 +182,14 @@ class LayersPanel(QWidget):
 
     def _item_changed(self, item: QTableWidgetItem) -> None:
         if self._updating:
+            return
+        if item.row() == self.stock_row():
+            value = item.checkState() == Qt.CheckState.Checked
+            if item.column() == COL_VISIBLE and value != self.stock_visible:
+                self.stock_visible = value
+                self.stock_visible_changed.emit(value)
+            elif item.column() == COL_LOCKED:
+                self.stock_locked = value
             return
         layer = self._layer_at(item.row())
         col = item.column()
@@ -181,7 +209,8 @@ class LayersPanel(QWidget):
     def _selection_changed(self) -> None:
         if self._updating:
             return
-        rows = {index.row() for index in self.table.selectedIndexes()}
+        rows = {index.row() for index in self.table.selectedIndexes()
+                if index.row() < self.stock_row()}
         if rows:
             layer = self._layer_at(min(rows))
             if layer.id != self._current:

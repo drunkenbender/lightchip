@@ -1,7 +1,7 @@
 """Menüband oben im Fenster: Reiter mit Knopfgruppen.
 
 Reiter: Datei, Projekt, Bearbeiten, Ansicht, Geometrie, NC-Pfade. Jede
-Gruppe zeigt große Symbole (32 px) mit dem Namen darunter und ihre
+Gruppe zeigt große Symbole (40 px) mit dem Namen darunter und ihre
 Überschrift unten. Befehle mit mehreren Varianten (Kreise, Bögen …) sind ein
 großer Knopf mit Pfeil: Klick startet die zuletzt benutzte Variante, der
 Pfeil zeigt alle. Kleine Knöpfe (Symbol mit Text daneben) stehen zu dritt
@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QAction, QPalette
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QAction, QMouseEvent, QPalette
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -31,13 +31,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-ICON = 32
-"""Symbolgröße der großen Knöpfe in Pixel."""
-SMALL_ICON = 18
+ICON = 40
+"""Symbolgröße der großen Knöpfe in Pixel (größer als 32)."""
+SMALL_ICON = 20
 """Symbolgröße der kleinen Knöpfe."""
 BUTTON_MIN_W = 58
 """Mindestbreite großer Knöpfe: gut zu treffen, Beschriftung passt."""
-BAND_HEIGHT = 96
+BAND_HEIGHT = 108
 """Höhe des Inhalts eines Reiters (Knöpfe + Gruppenname)."""
 
 
@@ -84,10 +84,21 @@ def _big_button(action: QAction | None = None) -> QToolButton:
 
 
 class RibbonGroup(QWidget):
-    """Gruppe: Knöpfe nebeneinander, Überschrift darunter."""
+    """Gruppe: Knöpfe nebeneinander, Überschrift darunter.
+
+    Jede Gruppe lässt sich als eigene Werkzeugleiste
+    herauslösen und frei anordnen – rechte Maustaste auf die Gruppe oder die
+    Überschrift mit der Maus herausziehen.
+    """
+
+    detach_requested = Signal(object)
+    """Gruppe soll als eigene Werkzeugleiste erscheinen (:class:`RibbonGroup`)."""
 
     def __init__(self, caption: str, items: Iterable[Item], name: str = "") -> None:
         super().__init__()
+        self._drag_from: QPoint | None = None
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._context_menu)
         if name:
             self.setObjectName(name)
         self.caption = caption
@@ -123,7 +134,31 @@ class RibbonGroup(QWidget):
         font.setPointSizeF(max(font.pointSizeF() - 1, 7.0))
         self.label.setFont(font)
         self.label.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        self.label.setToolTip(DETACH_TIP)
+        self.label.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.label.installEventFilter(self)
         col.addWidget(self.label)
+
+    def _context_menu(self, pos: QPoint) -> None:
+        menu = QMenu(self)
+        menu.addAction(DETACH_TEXT, lambda: self.detach_requested.emit(self))
+        menu.exec(self.mapToGlobal(pos))
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # Qt-Methodenname
+        """Überschrift herausziehen = als Werkzeugleiste lösen."""
+        if obj is self.label:
+            if event.type() == QEvent.Type.MouseButtonPress and isinstance(event, QMouseEvent):
+                self._drag_from = event.globalPosition().toPoint()
+            elif (event.type() == QEvent.Type.MouseMove and isinstance(event, QMouseEvent)
+                  and self._drag_from is not None):
+                moved = event.globalPosition().toPoint() - self._drag_from
+                if moved.manhattanLength() > 30:
+                    self._drag_from = None
+                    self.detach_requested.emit(self)
+                    return True
+            elif event.type() == QEvent.Type.MouseButtonRelease:
+                self._drag_from = None
+        return super().eventFilter(obj, event)
 
     def _variants(self, v: Variants) -> QToolButton:
         b = _big_button()
@@ -165,6 +200,11 @@ class RibbonGroup(QWidget):
             elif b.defaultAction() is not None:
                 out.append(b.defaultAction())
         return out
+
+
+DETACH_TEXT = "Als eigene Werkzeugleiste lösen"
+DETACH_TIP = ("Überschrift mit der Maus herausziehen (oder rechte Maustaste): "
+              "Gruppe als eigene Werkzeugleiste, frei verschiebbar")
 
 
 class RibbonPage(QScrollArea):

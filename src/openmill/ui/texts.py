@@ -180,8 +180,9 @@ LAYER_COL_TIPS = (
     "Doppelklick zum Umbenennen",
     "Ebene anzeigen oder ausblenden",
     "Gesperrte Elemente lassen sich nicht wählen oder ändern",
-    "Hilfslinien werden nie gefräst",
 )
+LAYER_STOCK = "Rohteil"
+LAYER_STOCK_TIP = "Rohteil in Zeichnung und 3D-Ansicht zeigen oder ausblenden"
 
 # Eigenschaften-Panel
 ACT_SNAP_BAR = "Fangleiste"
@@ -339,6 +340,27 @@ P_SCALE_FACTOR = "Faktor eingeben (z. B. 2 oder 0,5)"
 P_ARRAY_COUNT = "Anzahl Stück insgesamt eingeben"
 P_ARRAY_NEXT = "Lage des zweiten Stücks angeben (Abstand zum Basispunkt)"
 P_PICK_CUTTER = "Schneidkante anklicken"
+P_PICK_CUTTERS = "Schneidkanten anklicken, rechte Maustaste = fertig"
+P_PICK_BOUNDARIES = "Grenzen anklicken, rechte Maustaste = fertig"
+MSG_REVERSED = ("Zeichenrichtung von {count} Element(en) umgedreht – Anfang und Ende sind "
+                "getauscht, die Pfeile zeigen die neue Richtung.")
+TIP_REVERSE = ("Richtung umkehren: tauscht Anfang und Ende der gewählten Elemente.\n"
+               "Wichtig für offene Linien: Danach fräst der Fräser in der anderen\n"
+               "Richtung bzw. links und rechts sind vertauscht.")
+MACHINE_SENSOR = "Werkzeuglängensensor:"
+MACHINE_SPINDLE = "Spindel:"
+MACHINE_SPINDLE_HINT = "z. B. HF-Spindel 2,2 kW, ER20"
+MACHINE_SPINDLE_POWER = "Spindelleistung:"
+FIX_TITLE = "Spannmittel"
+FIX_COLUMNS = ("Art", "Name", "X", "Y", "Z unten", "Länge", "Breite", "Höhe")
+FIX_KIND_NAMES = {"vacuum": "Vakuumtisch", "vise": "Maschinenschraubstock",
+                  "clamp": "Spanneisen"}
+FIX_ADD = "+ {name}"
+FIX_REMOVE = "Entfernen"
+FIX_HINT = ("X/Y = linke untere Ecke in der Zeichnung, Z unten = Unterkante "
+            "(Z 0 ist die Oberseite des Rohteils). Spannmittel erscheinen in Zeichnung, "
+            "3D-Ansicht und Simulation.")
+ERR_EXTEND_KIND = "Verlängern geht nur mit Linien und Bögen."
 P_PICK_TRIM = "Zu entfernendes Stück anklicken"
 P_PICK_FIRST = "Erstes Element anklicken (Seite, die bleibt)"
 P_PICK_SECOND = "Zweites Element anklicken (Seite, die bleibt)"
@@ -765,6 +787,29 @@ RIBBON_EDIT = "Bearbeiten"
 RIBBON_VIEW = "Ansicht"
 RIBBON_GEOMETRY = "Geometrie"
 RIBBON_NC = "NC-Pfade"
+RIBBON_SIM = "Simulation"
+TB_BACK = "↩ Menüband"
+TB_BACK_TIP = "Diese Werkzeugleiste wieder ins Menüband zurücklegen"
+RGROUP_SIM = "Simulation"
+RGROUP_SIM_SHOW = "Anzeige"
+RGROUP_SIM_SETUP = "Einrichten"
+ACT_SIM_VIEW = "Simulation"
+ACT_SIM_VIEW_TIP = "Simulationsansicht zeigen (Programm aus den Bearbeitungen)"
+ACT_STOCK_VISIBLE = "Rohteil\nsichtbar"
+ACT_STOCK_VISIBLE_TIP = "Rohteil in Zeichnung, 3D-Ansicht und Simulation zeigen oder ausblenden"
+ACT_STOCK_COLOR = "Rohteil-\nfarbe"
+ACT_STOCK_COLOR_TIP = "Farbe des Rohteils wählen"
+ACT_FIXTURES_VISIBLE = "Spannmittel\nsichtbar"
+ACT_FIXTURES_VISIBLE_TIP = "Spannmittel zeigen oder ausblenden"
+ACT_MACHINE_VISIBLE = "Maschine\nsichtbar"
+ACT_MACHINE_VISIBLE_TIP = ("Maschine in der Simulation zeigen – kommt, sobald das 3D-Modell der "
+                           "Maschine (STL je Achse) eingebunden ist.")
+ACT_FIXTURES = "Spannmittel"
+ACT_FIXTURES_TIP = "Vakuumtisch, Schraubstock oder Spanneisen mit Maßen und Lage festlegen"
+ACT_MACHINE_SETUP = "Maschine"
+ACT_MACHINE_SETUP_TIP = ("Maschinendaten: Verfahrwege, Drehzahl, Vorschübe, "
+                         "Werkzeuglängensensor, Spindel")
+MSG_FIXTURES_SET = "{count} Spannmittel festgelegt."
 PAGE_BACKSTAGE = "Datei"
 RGROUP_FILE = "Datei"
 RGROUP_DXF = "DXF"

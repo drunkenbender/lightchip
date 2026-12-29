@@ -19,8 +19,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QImage,
     QKeyEvent,
@@ -37,6 +38,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
+from openmill.cam.fixtures import Fixture
 from openmill.cam.toolpath import ArcXY, Rapid, Toolpath
 from openmill.core.document import Document
 from openmill.core.entities import Circle, Entity, Line, Polyline, bbox, segments_of
@@ -83,6 +85,7 @@ COLOR_TOOL_SIDE = QColor("#ff7043")
 COLOR_REL_ZERO = QColor("#ffd54f")
 COLOR_OVERLAY = QColor("#00e676")
 COLOR_STOCK = QColor("#d9a066")
+COLOR_FIXTURE = QColor("#8e99a8")
 COLOR_FEED = QColor("#3fa7ff")
 COLOR_FEED_ACTIVE = QColor("#ffb000")
 COLOR_RAPID = QColor("#ff5252")
@@ -156,6 +159,13 @@ class Canvas(QWidget):
         """Zusätzliche Vorschau-Elemente (z. B. Ergebnis der Vektorisierung)."""
         self.stock_rect: tuple[Vec2, Vec2] | None = None
         self.stock_color = QColor(COLOR_STOCK)
+        self.show_stock = True
+        self.fixtures: list[Fixture] = []
+        """Spannmittel (grau in der Draufsicht)."""
+        self.show_fixtures = True
+        self.direction_ids: set[str] = set()
+        """Elemente, deren Zeichenrichtung gerade mit Pfeilen gezeigt wird."""
+        """Zeile „Rohteil“ im Projektmanager: sichtbar oder ausgeblendet."""
         """Farbe des Rohteil-Rahmens (Werkstückfarbe aus dem Projekt)."""
         self.toolpaths: list[Toolpath] = []
         """Fräsbahnen zum Anzeigen (M7): Vorschub durchgezogen, Eilgang gestrichelt."""
@@ -479,11 +489,13 @@ class Canvas(QWidget):
         self._paint_bg(p)
         self._paint_grid(p)
         self._paint_background(p)
+        self._paint_fixtures(p)
         self._paint_stock(p)
         self._paint_axes(p)
         self._paint_toolpaths(p)
         self._paint_entities(p)
         self._paint_tool_sides(p)
+        self._paint_directions(p)
         self._paint_rel_zero(p)
         self._paint_overlay(p)
         self._paint_preview(p)
@@ -586,6 +598,41 @@ class Canvas(QWidget):
             p.drawRect(QRectF(sx - GRIP_PX, sy - GRIP_PX, 2 * GRIP_PX, 2 * GRIP_PX))
         p.setBrush(Qt.BrushStyle.NoBrush)
 
+    def flash_directions(self, ids: set[str], ms: int = 4000) -> None:
+        """Zeichenrichtung dieser Elemente kurz mit Pfeilen zeigen (z. B. nach Umkehren)."""
+        self.direction_ids = set(ids)
+        self.update()
+        QTimer.singleShot(ms, self._clear_directions)
+
+    def _clear_directions(self) -> None:
+        self.direction_ids = set()
+        self.update()
+
+    def _paint_directions(self, p: QPainter) -> None:
+        if not self.direction_ids:
+            return
+        p.setPen(QPen(COLOR_TOOL_SIDE, 2.0))
+        p.setBrush(COLOR_TOOL_SIDE)
+        for e in self.doc.visible_entities():
+            if e.id not in self.direction_ids:
+                continue
+            for s in segments_of(e):
+                if s.length() < 1e-9:
+                    continue
+                mid = s.point_at_length(s.length() / 2)
+                if s.is_arc:
+                    radial = (mid - s.center).normalized()
+                    t = radial.perp_left() if s.sweep_rad > 0 else -radial.perp_left()
+                else:
+                    t = (s.end - s.start).normalized()
+                sx, sy = self.view.to_screen(mid)
+                d = QPointF(t.x, -t.y)
+                tip = QPointF(sx, sy) + d * 8
+                left = tip - d * 10 + QPointF(-d.y(), d.x()) * 5
+                right = tip - d * 10 - QPointF(-d.y(), d.x()) * 5
+                p.drawPolygon(QPolygonF([tip, left, right]))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
     def _paint_tool_sides(self, p: QPainter) -> None:
         """Pfeil für festgelegte Frässeite: liegt auf der Fräserseite, zeigt die Richtung."""
         state = self.doc.state.tool_sides
@@ -668,7 +715,22 @@ class Canvas(QWidget):
             self.home_rect = rect
         self.update()
 
+    def _paint_fixtures(self, p: QPainter) -> None:
+        if not self.show_fixtures or not self.fixtures:
+            return
+        fill = QColor(COLOR_FIXTURE)
+        fill.setAlpha(60)
+        p.setPen(QPen(COLOR_FIXTURE, 1.2))
+        p.setBrush(QBrush(fill, Qt.BrushStyle.BDiagPattern))
+        for f in self.fixtures:
+            x0, y0 = self.view.to_screen(Vec2(f.x, f.y + f.dy))
+            x1, y1 = self.view.to_screen(Vec2(f.x + f.dx, f.y))
+            p.drawRect(QRectF(QPointF(x0, y0), QPointF(x1, y1)))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
     def _paint_stock(self, p: QPainter) -> None:
+        if not self.show_stock:
+            return
         """Rohteil als gestrichelter Rahmen mit leichter Füllung."""
         if self.stock_rect is None:
             return

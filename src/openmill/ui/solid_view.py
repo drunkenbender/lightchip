@@ -146,6 +146,25 @@ def _block(z: np.ndarray, owner: np.ndarray, k: int) -> tuple[np.ndarray, np.nda
     return np.ascontiguousarray(zz), np.ascontiguousarray(oo)
 
 
+FIXTURE_COLOR = (0.56, 0.60, 0.66)
+
+
+def box_mesh(boxes: list[tuple[tuple[float, float, float], tuple[float, float, float]]]
+             ) -> np.ndarray:
+    """Quader (kleinste/größte Ecke) als Dreiecke mit Normalen (x, y, z, nx, ny, nz)."""
+    verts: list[list[float]] = []
+    for (ax, ay, az), (bx, by, bz) in boxes:
+        c = [(ax, ay, az), (bx, ay, az), (bx, by, az), (ax, by, az),
+             (ax, ay, bz), (bx, ay, bz), (bx, by, bz), (ax, by, bz)]
+        faces = [((0, 3, 2, 1), (0, 0, -1)), ((4, 5, 6, 7), (0, 0, 1)),
+                 ((0, 1, 5, 4), (0, -1, 0)), ((2, 3, 7, 6), (0, 1, 0)),
+                 ((1, 2, 6, 5), (1, 0, 0)), ((3, 0, 4, 7), (-1, 0, 0))]
+        for (i, j, k, m), n in faces:
+            for idx in (i, j, k, i, k, m):
+                verts.append([*c[idx], *n])
+    return np.array(verts, dtype=np.float32).reshape(-1, 6)
+
+
 def tool_mesh(tool: Tool) -> tuple[np.ndarray, list[tuple[int, int, tuple[float, float, float]]]]:
     """Werkzeug (Spitze bei 0,0,0) als Dreiecke: Schneide, Schaft, Halter.
 
@@ -364,6 +383,12 @@ class SolidSimView(QOpenGLWidget):
         self.factor = 1
         self.tool: Tool | None = None
         self.tool_pos: tuple[float, float, float] | None = None
+        self.wood = WOOD
+        """Farbe des Rohteils (Werkstückfarbe aus dem Projekt)."""
+        self.fixture_boxes: list[tuple[tuple[float, float, float],
+                                       tuple[float, float, float]]] = []
+        self._need_fixtures = True
+        self.fixture_count = 0
         self.moves: list[Move] = []
         self.alpha = {"stock": 1.0, "paths": 0.3, "tool": 1.0}
         self.ok = False
@@ -384,6 +409,17 @@ class SolidSimView(QOpenGLWidget):
             if hm is not None and (self.hm is None or hm.z.shape != self.hm.z.shape):
                 self._fitted = False
         self.hm = hm
+        self.update()
+
+    def set_fixtures(self, boxes: list[tuple[tuple[float, float, float],
+                                             tuple[float, float, float]]]) -> None:
+        """Spannmittel als graue Quader zeigen."""
+        self.fixture_boxes = list(boxes)
+        self._need_fixtures = True
+        self.update()
+
+    def set_wood(self, rgb: tuple[float, float, float]) -> None:
+        self.wood = rgb
         self.update()
 
     def set_tool(self, tool: Tool | None, pos: tuple[float, float, float] | None) -> None:
@@ -488,6 +524,10 @@ class SolidSimView(QOpenGLWidget):
         self.tool_vbo.create()
         self.line_vao = QOpenGLVertexArrayObject(self)
         self.line_vao.create()
+        self.fix_vao = QOpenGLVertexArrayObject(self)
+        self.fix_vao.create()
+        self.fix_vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
+        self.fix_vbo.create()
         self.line_vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
         self.line_vbo.create()
         self.height_tex: QOpenGLTexture | None = None
@@ -624,8 +664,23 @@ class SolidSimView(QOpenGLWidget):
             self._upload_tool()
         if self._need_paths:
             self._upload_paths()
+        if self._need_fixtures:
+            self._need_fixtures = False
+            mesh = box_mesh(self.fixture_boxes)
+            self.fixture_count = len(mesh)
+            if self.fixture_count:
+                self._upload(self.fix_vao, self.fix_vbo, self.lit, mesh)
         mvp, eye = self.matrices()
         self._draw_stock(hm, mvp, eye)
+        if self.fixture_count:
+            self.lit.bind()
+            self.lit.setUniformValue("mvp", mvp)
+            self.lit.setUniformValue("offset", QVector3D(0.0, 0.0, 0.0))
+            self.lit.setUniformValue1f("alpha", 1.0)
+            self.lit.setUniformValue("base", QVector3D(*FIXTURE_COLOR))
+            self.fix_vao.bind()
+            gl.glDrawArrays(GL_TRIANGLES, 0, self.fixture_count)
+            self.fix_vao.release()
         if self.line_count and self.alpha["paths"] > 0.01:
             self.lines.bind()
             self.lines.setUniformValue("mvp", mvp)
@@ -664,7 +719,7 @@ class SolidSimView(QOpenGLWidget):
         p.setUniformValue1f("top", float(hm.top))
         p.setUniformValue1f("bottom", float(hm.bottom))
         p.setUniformValue1f("alpha", self.alpha["stock"])
-        p.setUniformValue("wood", QVector3D(*WOOD))
+        p.setUniformValue("wood", QVector3D(*self.wood))
         for i, c in enumerate(TOOL_COLORS):
             p.setUniformValue(f"toolColors[{i}]", QVector3D(*c))
         self.height_tex.bind(0)
