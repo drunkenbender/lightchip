@@ -67,6 +67,9 @@ class Project:
     operations: list[Operation] = field(default_factory=list)
     fixtures: list[Fixture] = field(default_factory=list)
     """Spannmittel (Vakuumtisch, Schraubstock, Spanneisen)."""
+    sim_work_zero: tuple[float, float, float] | None = None
+    """Werkstücknullpunkt in Maschinenkoordinaten – nur für Simulation und
+    Anschauung, nie im G-Code (der Nullpunkt wird an cncGraF gesetzt)."""
 
 
 # ---------------------------------------------------------------------------
@@ -198,6 +201,8 @@ def project_to_dict(project: Project) -> dict[str, Any]:
     if sides:
         data["tool_sides"] = sides
     data["operations"] = [op_to_dict(op) for op in project.operations]
+    if project.sim_work_zero is not None:
+        data["sim_work_zero"] = [_num(v) for v in project.sim_work_zero]
     if project.fixtures:
         data["fixtures"] = [
             {k: (_num(v) if isinstance(v, float) else v) for k, v in fixture_to_dict(f).items()}
@@ -267,8 +272,12 @@ def project_from_dict(data: dict[str, Any]) -> Project:
                        tuple(t for t in tool_sides if t[0] in known)))
     try:
         fixtures = [fixture_from_dict(d) for d in data.get("fixtures", [])]
-    except (TypeError, ValueError, AttributeError) as exc:
-        raise ProjectFileError(f"Spannmittel fehlerhaft: {exc}") from None
+        zero_data = data.get("sim_work_zero")
+        sim_zero = None if zero_data is None else (
+            float(zero_data[0]), float(zero_data[1]), float(zero_data[2]))
+    except (TypeError, ValueError, AttributeError, IndexError) as exc:
+        raise ProjectFileError(f"Spannmittel oder Simulations-Nullpunkt fehlerhaft: {exc}"
+                               ) from None
     try:
         operations = [op_from_dict(d) for d in data.get("operations", [])]
     except DataFileError as exc:
@@ -285,6 +294,7 @@ def project_from_dict(data: dict[str, Any]) -> Project:
         background_image=bg,
         operations=operations,
         fixtures=fixtures,
+        sim_work_zero=sim_zero,
     )
 
 

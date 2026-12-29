@@ -126,6 +126,18 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.21: AL1065 mit Frässpindel und Spannzangenmutter; die
+Fräserspitze sitzt um die Ausspannlänge unter der Mutter. Bei Z 0 ragt ein
+Fräser in den Tisch – wie an der echten Maschine (Referenzfahrt X 0, Y 0,
+Z 124; Knopf „Referenz“). Maschinenpunkte im Fahrfeld: Werkstücknullpunkt
+(im Projekt gespeichert), Parkposition und Werkzeugmesspunkt (im
+Maschinenprofil), mit „← Position“ und „Anfahren“; Vorgaben aus 
+cncGraF-Sicherung. Nur Simulation und Anschauung – der G-Code bleibt
+unverändert, an der Maschine stellt cncGraF diese Punkte ein. Werkzeuge:
+neue Felder Artikelnummer, Hersteller, Ø Schaft (D2), Freischliff (L3),
+Gesamtlänge (L1); die vhf-Schaumstofffräser DS-FO in 10, 6 und 3 mm
+(`werkzeugkatalog/vhf_ds_fo.json`) kommen einmalig in die Bibliothek.
+
 Ab 0.9.20: „Maschine fahren (nur Simulation)“ im Projektmanager unter
 Simulation: Knöpfe X−/X+, Y−/Y+, Z−/Z+ mit Schrittweite, Zielfelder X/Y/Z,
 Eilgang oder eigener Vorschub, Stopp und Startpunkt. Maschinenkoordinaten,

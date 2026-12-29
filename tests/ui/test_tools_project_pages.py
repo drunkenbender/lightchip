@@ -36,8 +36,16 @@ def test_pages_are_in_their_tabs(window: MainWindow) -> None:
 def test_library_seeded_and_listed(window: MainWindow, tmp_path: Path) -> None:
     assert (tmp_path / "daten" / "tools" / "T01.json").exists()
     page = window.tools_page
-    assert page.table.rowCount() == 2
+    # T01, T02 + 7 vhf-Schaumstofffräser (10/6/3 mm), einmalig übernommen
+    assert page.table.rowCount() == 9
     assert page.current_id == "T01"
+    vhf = [t for t in window.store.tools.values() if t.supplier == "vhf"]
+    assert len(vhf) == 7 and {t.diameter for t in vhf} == {10.0, 6.0, 3.0}
+    t = next(t for t in vhf if t.article == "DS-FO-1000-10-400-0700-100")
+    assert (t.flute_length, t.reach, t.total_length, t.flutes) == (40.0, 70.0, 100.0, 3)
+    window.store.remove_tool(t.id)
+    window.store.reload()  # gelöschte kommen nicht wieder
+    assert len([t for t in window.store.tools.values() if t.supplier == "vhf"]) == 6
     assert page.diameter.value() == 10.0
 
 
@@ -67,23 +75,23 @@ def test_renumber_conflict_and_move(window: MainWindow, tmp_path: Path) -> None:
     page.number.setValue(2)  # T02 gibt es schon
     assert not page.save()
     assert "T2" in messages[-1]
-    page.number.setValue(5)
+    page.number.setValue(20)
     assert page.save()
     folder = tmp_path / "daten" / "tools"
-    assert (folder / "T05.json").exists() and not (folder / "T01.json").exists()
-    assert page.current_id == "T05"
+    assert (folder / "T20.json").exists() and not (folder / "T01.json").exists()
+    assert page.current_id == "T20"
 
 
 def test_new_copy_delete(window: MainWindow, tmp_path: Path) -> None:
     page = window.tools_page
     folder = tmp_path / "daten" / "tools"
     page.new_tool()
-    assert page.current_id == "T03" and (folder / "T03.json").exists()
+    assert page.current_id == "T10" and (folder / "T10.json").exists()
     page.copy_tool()
-    assert page.current_id == "T04"
+    assert page.current_id == "T11"
     page.delete_tool(confirm=False)
-    assert not (folder / "T04.json").exists()
-    assert page.table.rowCount() == 3
+    assert not (folder / "T11.json").exists()
+    assert page.table.rowCount() == 10
 
 
 def test_rpm_limited_by_machine(window: MainWindow) -> None:

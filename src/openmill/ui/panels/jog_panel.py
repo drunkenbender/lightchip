@@ -29,6 +29,9 @@ from openmill.ui import texts
 Pos = tuple[float, float, float]
 TICK_MS = 30
 STEPS = (0.1, 1.0, 10.0, 50.0, 100.0)
+POINTS = (("zero", texts.JOG_POINT_ZERO), ("park", texts.JOG_POINT_PARK),
+          ("sensor", texts.JOG_POINT_SENSOR))
+"""Punkte, die nur für Simulation und Anschauung gelten (nie im G-Code)."""
 
 
 class JogMotion:
@@ -71,6 +74,8 @@ class JogPanel(QGroupBox):
 
     moved = Signal(object)
     """Neue Maschinenlage (x, y, z)."""
+    point_changed = Signal(str, object)
+    """Ein Punkt wurde festgelegt: Name aus :data:`POINTS` und (x, y, z)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(texts.JOG_TITLE, parent)
@@ -110,8 +115,8 @@ class JogPanel(QGroupBox):
         grid.addWidget(self.step_box, 1, 2)
         layout.addLayout(grid)
 
+        layout.addWidget(QLabel(texts.JOG_TARGET))
         target = QHBoxLayout()
-        target.addWidget(QLabel(texts.JOG_TARGET))
         self.target: list[QDoubleSpinBox] = []
         for axis in "XYZ":
             box = QDoubleSpinBox()
@@ -138,7 +143,7 @@ class JogPanel(QGroupBox):
         feed_row.addWidget(self.feed, 1)
         layout.addLayout(feed_row)
 
-        buttons = QHBoxLayout()
+        buttons = QGridLayout()
         self.go_button = QPushButton(texts.JOG_GO)
         self.go_button.setObjectName("jog_go")
         self.go_button.clicked.connect(self.go)
@@ -147,10 +152,73 @@ class JogPanel(QGroupBox):
         self.park_button = QPushButton(texts.JOG_PARK)
         self.park_button.setObjectName("jog_park")
         self.park_button.clicked.connect(self.go_park)
-        for b in (self.go_button, self.stop_button, self.park_button):
-            buttons.addWidget(b)
+        self.ref_button = QPushButton(texts.JOG_REF)
+        self.ref_button.setObjectName("jog_ref")
+        self.ref_button.setToolTip(texts.JOG_REF_TIP)
+        self.ref_button.clicked.connect(self.go_reference)
+        for i, b in enumerate((self.go_button, self.stop_button, self.park_button,
+                               self.ref_button)):
+            buttons.addWidget(b, i // 2, i % 2)
         layout.addLayout(buttons)
+
+        points = QGroupBox(texts.JOG_POINTS)
+        pgrid = QGridLayout(points)
+        pnote = QLabel(texts.JOG_POINTS_HINT)
+        pnote.setWordWrap(True)
+        pnote.setStyleSheet("color: #6b7280;")
+        pgrid.addWidget(pnote, 0, 0, 1, 3)
+        self.points: dict[str, list[QDoubleSpinBox]] = {}
+        for row, (key, label) in enumerate(POINTS, start=1):
+            base = row * 3 - 2
+            pgrid.addWidget(QLabel(label), base, 0, 1, 3)
+            boxes = []
+            for col, axis in enumerate("XYZ"):
+                box = QDoubleSpinBox()
+                box.setRange(-10000, 10000)
+                box.setDecimals(2)
+                box.setPrefix(f"{axis} ")
+                box.setObjectName(f"point_{key}_{axis.lower()}")
+                box.editingFinished.connect(lambda k=key: self._point_edited(k))
+                pgrid.addWidget(box, base + 1, col)
+                boxes.append(box)
+            self.points[key] = boxes
+            take = QPushButton(texts.JOG_TAKE)
+            take.setObjectName(f"point_{key}_take")
+            take.setToolTip(texts.JOG_TAKE_TIP)
+            take.clicked.connect(lambda _=False, k=key: self.take_point(k))
+            go = QPushButton(texts.JOG_GOTO)
+            go.setObjectName(f"point_{key}_go")
+            go.clicked.connect(lambda _=False, k=key: self.move_to(
+                clamp(self.point(k), self.limits)))
+            pgrid.addWidget(take, base + 2, 0, 1, 2)
+            pgrid.addWidget(go, base + 2, 2)
+        layout.addWidget(points)
         self._show_pos()
+
+    # --- Punkte (nur Simulation) -----------------------------------------------
+    def point(self, key: str) -> Pos:
+        b = self.points[key]
+        return (b[0].value(), b[1].value(), b[2].value())
+
+    def set_point(self, key: str, pos: Pos) -> None:
+        """Punkt anzeigen (ohne Signal)."""
+        for box, v in zip(self.points[key], pos, strict=True):
+            box.blockSignals(True)
+            box.setValue(v)
+            box.blockSignals(False)
+        if key == "park":
+            self.park = pos
+
+    def take_point(self, key: str) -> None:
+        """Aktuelle Maschinenlage als Punkt übernehmen."""
+        self.set_point(key, self.position)
+        self.point_changed.emit(key, self.position)
+
+    def _point_edited(self, key: str) -> None:
+        pos = self.point(key)
+        if key == "park":
+            self.park = pos
+        self.point_changed.emit(key, pos)
 
     # --- Einstellungen ----------------------------------------------------------
     def setup(self, park: Pos, limits: tuple[Pos, Pos] | None, rapid: float) -> None:
@@ -185,6 +253,11 @@ class JogPanel(QGroupBox):
         goal = clamp((self.target[0].value(), self.target[1].value(),
                       self.target[2].value()), self.limits)
         self.move_to(goal)
+
+    def go_reference(self) -> None:
+        """Wie die Referenzfahrt der HAASE: X 0, Y 0, Z ganz oben."""
+        top = self.limits[1][2] if self.limits is not None else 124.0
+        self.move_to((0.0, 0.0, top))
 
     def go_park(self) -> None:
         self.move_to(clamp(self.park, self.limits))

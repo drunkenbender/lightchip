@@ -392,7 +392,8 @@ class SolidSimView(QOpenGLWidget):
         self.fixture_count = 0
         self.machine: MachineModel | None = None
         """3D-Modell der Maschine (None = nicht zeigen)."""
-        self.stock_thickness = 0.0
+        self.work_zero: tuple[float, float, float] = (0.0, 0.0, 0.0)
+        """Werkstücknullpunkt in Maschinenkoordinaten (nur Simulation)."""
         self.machine_pos: tuple[float, float, float] | None = None
         """Maschinenposition beim Handfahren (Maschinenkoordinaten); None = folgt
         dem Werkzeug der Simulation."""
@@ -427,13 +428,14 @@ class SolidSimView(QOpenGLWidget):
         self._need_fixtures = True
         self.update()
 
-    def set_machine(self, model: MachineModel | None, stock_thickness: float = 0.0) -> None:
+    def set_machine(self, model: MachineModel | None,
+                    work_zero: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
         """Maschine aus STL-Baugruppen zeigen; sie fährt mit dem Werkzeug mit."""
         if model is not self.machine:
             self._need_machine = True
             self._fitted = False
         self.machine = model
-        self.stock_thickness = stock_thickness
+        self.work_zero = work_zero
         self.update()
 
     def set_machine_pos(self, pos: tuple[float, float, float] | None) -> None:
@@ -449,7 +451,7 @@ class SolidSimView(QOpenGLWidget):
         if self.machine_pos is not None:
             return self.machine_pos
         if self.tool_pos is not None:
-            return m.work_to_machine(self.tool_pos, self.stock_thickness)
+            return m.work_to_machine(self.tool_pos, self.work_zero)
         return (0.0, 0.0, 0.0)
 
     def machine_offsets(self) -> dict[str, tuple[float, float, float]]:
@@ -463,15 +465,22 @@ class SolidSimView(QOpenGLWidget):
     def drawn_tool_pos(self) -> tuple[float, float, float] | None:
         """Werkzeugspitze zum Zeichnen: beim Handfahren hängt sie an der Maschine."""
         if self.machine is not None and self.machine_pos is not None:
-            return self.machine.machine_to_work(self.machine_pos, self.stock_thickness)
+            return self.machine.machine_to_work(self.machine_pos, self.work_zero)
         return self.tool_pos
+
+    def stickout(self) -> float:
+        """Ausspannlänge des aktuellen Werkzeugs (0 ohne Werkzeug)."""
+        return self.tool.length if self.tool is not None else 0.0
 
     def machine_shift(self) -> QVector3D:
         """Verschiebung Modell → Werkstückkoordinaten (Gegenstück zu ``to_model``)."""
         m = self.machine
         if m is None:
             return QVector3D(0, 0, 0)
-        return QVector3D(-m.work_zero[0], -m.work_zero[1], -self.stock_thickness)
+        z = self.work_zero
+        # Spannzange sitzt um die Ausspannlänge über der Fräserspitze
+        return QVector3D(-z[0] - m.tip[0], -z[1] - m.tip[1],
+                         -z[2] - (m.tip[2] - self.stickout()))
 
     def set_wood(self, rgb: tuple[float, float, float]) -> None:
         self.wood = rgb

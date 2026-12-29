@@ -6,12 +6,13 @@ Signal, damit Reiter und Statuszeile sich anpassen.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QStandardPaths, Signal
 
 from openmill import APP_NAME
-from openmill.cam.datafiles import GEOMETRY_DIR, DataFileError, ensure_user_data
+from openmill.cam.datafiles import GEOMETRY_DIR, DataFileError, ensure_user_data, write_json
 from openmill.cam.machine import DEFAULT_MACHINE, Machine, load_machines, save_machine
 from openmill.cam.templates import (
     Template,
@@ -20,8 +21,10 @@ from openmill.cam.templates import (
     save_templates,
 )
 from openmill.cam.tools import (
+    CATALOG_IMPORT,
     Material,
     Tool,
+    catalog_tools,
     delete_tool,
     find_material,
     load_materials,
@@ -90,6 +93,7 @@ class DataStore(QObject):
             self.errors.append(str(exc))
         self.tools, errors = load_tools(self.tools_dir)
         self.errors += errors
+        self._import_catalogs()
         try:
             self.materials = load_materials(self.materials_path)
         except (OSError, DataFileError) as exc:
@@ -108,6 +112,42 @@ class DataStore(QObject):
         except (OSError, DataFileError) as exc:
             self.errors.append(str(exc))
             self.templates = []
+
+    def _import_catalogs(self) -> None:
+        """Herstellerfräser einmalig in die Bibliothek übernehmen (vhf DS-FO 10/6/3 mm).
+
+        Gelöschte Werkzeuge kommen nicht wieder: erledigte Kataloge stehen in
+        ``katalog_importiert.json``.
+        """
+        marker = self.dir / "katalog_importiert.json"
+        try:
+            done = list(json.loads(marker.read_text(encoding="utf-8")).get("kataloge", []))
+        except (OSError, ValueError, AttributeError):
+            done = []
+        changed = False
+        for name, diameters in CATALOG_IMPORT.items():
+            if name in done:
+                continue
+            path = self.dir / "werkzeugkatalog" / name
+            try:
+                catalog = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            have = {t.article for t in self.tools.values() if t.article}
+            first = max((t.number for t in self.tools.values()), default=0) + 1
+            for tool in catalog_tools(catalog, diameters, first):
+                if tool.article in have:
+                    continue
+                save_tool(self.tools_dir, tool)
+            done.append(name)
+            changed = True
+        if changed:
+            try:
+                write_json(marker, {"format_version": 1, "kataloge": done})
+            except OSError as exc:
+                self.errors.append(str(exc))
+            self.tools, errors = load_tools(self.tools_dir)
+            self.errors += errors
 
     # --- Werkzeuge -------------------------------------------------------------
     def put_tool(self, tool: Tool, old_id: str | None = None) -> None:

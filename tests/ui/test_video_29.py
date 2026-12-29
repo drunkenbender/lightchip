@@ -204,6 +204,37 @@ def test_jog_panel_starts_at_park_and_steps(window: MainWindow, qtbot: QtBot) ->
     assert jog.position == (100.0, 640.0, 124.0)
     # Werkzeugspitze hängt an der Maschine
     model = load_model(window.store.models_dir / "haase_al1065")
-    work = model.machine_to_work(jog.position, 35.0)
-    assert model.work_to_machine(work, 35.0) == pytest.approx(jog.position)
+    zero = window.sim_work_zero()
+    stickout = next(iter(window.store.tools.values())).length
+    assert zero == pytest.approx(model.default_work_zero(window.project.stock.size[2], stickout))
+    work = model.machine_to_work(jog.position, zero)
+    assert model.work_to_machine(work, zero) == pytest.approx(jog.position)
+    # Maschinenpunkte: nur Simulation; Park/Messpunkt im Profil, Nullpunkt im Projekt
+    jog.take_point("zero")
+    assert window.project.sim_work_zero == jog.position
+    jog.findChild(type(jog.go_button), "jog_ym").click()
+    jog.take_point("sensor")
+    m = window.store.machines["haase_al1065"]
+    assert m.tool_sensor == (100.0, 630.0) and m.tool_sensor_z == 124.0
+    assert jog.position == (100.0, 630.0, 124.0)  # Speichern stellt die Maschine nicht zurück
     assert isinstance(jog, JogPanel)
+
+
+def test_sim_work_zero_saved_in_project_only(tmp_path: Path) -> None:
+    project = Project()
+    project.sim_work_zero = (255.87, 161.43, 94.67)
+    path = tmp_path / "z.omp"
+    save_project(path, project)
+    assert load_project(path).sim_work_zero == (255.87, 161.43, 94.67)
+    save_project(path, Project())
+    assert "sim_work_zero" not in path.read_text(encoding="utf-8")
+
+
+def test_shipped_machine_points() -> None:
+    from openmill.cam.datafiles import default_data_dir
+    from openmill.cam.machine import load_machine
+
+    al1290 = load_machine(default_data_dir() / "machines" / "haase_al1290.json")
+    assert al1290.park == (750.5, 850.0, 124.0) and al1290.tool_sensor == (1229.02, 924.8)
+    al1065 = load_machine(default_data_dir() / "machines" / "haase_al1065.json")
+    assert al1065.tool_sensor == (984.86, 656.37)

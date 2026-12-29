@@ -45,25 +45,34 @@ class MachineModel:
     tip: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """Werkzeugspitze in der gezeichneten Stellung (mm, Modellkoordinaten)."""
     work_zero: tuple[float, float] = (0.0, 0.0)
-    """Werkstück-Nullpunkt X/Y auf dem Tisch (mm, Modellkoordinaten)."""
+    """Vorgabe für den Werkstücknullpunkt X/Y (Maschinenkoordinaten)."""
+
+    def default_work_zero(self, stock_thickness: float,
+                          stickout: float = 0.0) -> tuple[float, float, float]:
+        """Werkstücknullpunkt (Maschinenkoordinaten), wenn keiner festgelegt ist:
+        ``werkstueck_nullpunkt`` aus aufbau.json, Rohteil liegt auf dem Tisch,
+        Fräser mit ``stickout`` mm Ausspannlänge unter der Spannzange."""
+        return (self.work_zero[0], self.work_zero[1],
+                stock_thickness - (self.tip[2] - stickout))
 
     def to_model(self, p: tuple[float, float, float],
-                 stock_thickness: float) -> tuple[float, float, float]:
-        """Punkt in Werkstückkoordinaten → Modellkoordinaten (Rohteil liegt auf Z 0)."""
-        return (p[0] + self.work_zero[0], p[1] + self.work_zero[1], p[2] + stock_thickness)
+                 zero: tuple[float, float, float]) -> tuple[float, float, float]:
+        """Punkt in Werkstückkoordinaten → Modellkoordinaten."""
+        return (p[0] + zero[0] + self.tip[0], p[1] + zero[1] + self.tip[1],
+                p[2] + zero[2] + self.tip[2])
 
-    def work_to_machine(self, p: tuple[float, float, float],
-                        stock_thickness: float) -> tuple[float, float, float]:
-        """Werkzeugspitze in Werkstückkoordinaten → Maschinenkoordinaten (Z 0 = unten)."""
-        m = self.to_model(p, stock_thickness)
-        return (m[0] - self.tip[0], m[1] - self.tip[1], m[2] - self.tip[2])
+    @staticmethod
+    def work_to_machine(p: tuple[float, float, float],
+                        zero: tuple[float, float, float]) -> tuple[float, float, float]:
+        """Werkzeugspitze in Werkstückkoordinaten → Maschinenkoordinaten (wie an der
+        Steuerung: Maschine = Werkstück + Nullpunkt)."""
+        return (p[0] + zero[0], p[1] + zero[1], p[2] + zero[2])
 
-    def machine_to_work(self, pos: tuple[float, float, float],
-                        stock_thickness: float) -> tuple[float, float, float]:
+    @staticmethod
+    def machine_to_work(pos: tuple[float, float, float],
+                        zero: tuple[float, float, float]) -> tuple[float, float, float]:
         """Maschinenkoordinaten → Werkzeugspitze in Werkstückkoordinaten."""
-        return (pos[0] + self.tip[0] - self.work_zero[0],
-                pos[1] + self.tip[1] - self.work_zero[1],
-                pos[2] + self.tip[2] - stock_thickness)
+        return (pos[0] - zero[0], pos[1] - zero[1], pos[2] - zero[2])
 
     def axis_offsets(self, pos: tuple[float, float, float]
                      ) -> dict[str, tuple[float, float, float]]:

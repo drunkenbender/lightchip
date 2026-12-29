@@ -40,7 +40,8 @@ def test_read_binary_and_ascii_stl(tmp_path: Path) -> None:
 
 def test_shipped_al1065_model() -> None:
     m = load_model(AL1065)
-    assert [p.axis for p in m.parts] == ["", "x", "y", "z", "z"]
+    assert [p.axis for p in m.parts] == ["", "x", "y", "z", "z", "z", "z"]
+    assert m.tip == (0.0, 0.0, 0.4)  # Unterkante Spannzangenmutter (wie real)
     lo, hi = m.bounds()
     # cm → mm und um 180° gedreht: Tisch in +X/+Y
     assert hi[0] > 1100 and hi[1] > 600 and lo[0] > -100 and lo[1] > -150
@@ -76,3 +77,15 @@ def test_bad_model_file(tmp_path: Path) -> None:
         {"format_version": 1, "teile": [{"datei": "fehlt.stl", "achse": "x"}]}), "utf-8")
     with pytest.raises(DataFileError):
         load_model(tmp_path)
+
+
+def test_untouched_old_al1065_aufbau_gets_spindle(tmp_path: Path) -> None:
+    from openmill.cam.datafiles import LEGACY_FILES
+
+    ensure_user_data(tmp_path)
+    target = tmp_path / "geometrie" / "maschinen" / "haase_al1065" / "aufbau.json"
+    old = LEGACY_FILES["geometrie/maschinen/haase_al1065/aufbau.json"][0]
+    target.write_text(json.dumps(old), encoding="utf-8")
+    ensure_user_data(tmp_path)
+    files = [t["datei"] for t in json.loads(target.read_text(encoding="utf-8"))["teile"]]
+    assert "spindel.stl" in files and "spannzangenmutter.stl" in files

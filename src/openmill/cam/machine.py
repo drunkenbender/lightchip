@@ -64,6 +64,8 @@ class Machine:
     spindle: str = ""
     """Spindel (Bezeichnung, z. B. „HF-Spindel 2,2 kW“)."""
     spindle_power: float = 0.0
+    tool_sensor_z: float = 0.0
+    """Anfahrhöhe am Werkzeuglängensensor (Maschinenkoordinaten, nur Simulation)."""
     model: str = ""
     park: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """Startpunkt (Werkzeugwechselpunkt) in Maschinenkoordinaten, Z 0 = unten."""
@@ -125,6 +127,7 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
             spindle=str(d.get("spindle", {}).get("name", "")),
             spindle_power=float(d.get("spindle", {}).get("power_kw", 0.0)),
             model=str(d.get("model", "")),
+            tool_sensor_z=float(d.get("tool_sensor_z", 0.0)),
             park=_park(d.get("park", [0, 0, 0])),
         )
     except (TypeError, ValueError, IndexError, AttributeError) as exc:
@@ -159,6 +162,7 @@ def machine_to_dict(m: Machine) -> dict[str, Any]:
         "program_number_digits": m.program_number_digits,
         "tool_sensor": [_n(v) for v in m.tool_sensor],
         "spindle": {"name": m.spindle, "power_kw": _n(m.spindle_power)},
+        "tool_sensor_z": _n(m.tool_sensor_z),
         "model": m.model,
         "park": [_n(v) for v in m.park],
     }

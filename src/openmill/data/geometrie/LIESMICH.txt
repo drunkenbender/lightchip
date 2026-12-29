@@ -27,9 +27,10 @@ drehung_z            Drehung um Z in Grad (0, 90, 180, 270), damit der
 teile                Liste: "datei", "achse" ("" = fest, "x", "y", "z"),
                      "farbe" (#rrggbb). Die X-Achse trägt Y und Z mit,
                      die Y-Achse trägt Z mit.
-werkzeugspitze       Wo die Werkzeugspitze in der gezeichneten Stellung
-                     sitzt (mm, nach faktor und drehung_z). Solange die
-                     Spindel fehlt: Unterkante der Eurohalsaufnahme.
+werkzeugspitze       Unterkante der Spannzange in der gezeichneten
+                     Stellung (mm, nach faktor und drehung_z). Die
+                     Fräserspitze liegt um die Ausspannlänge des
+                     Werkzeugs darunter.
 werkstueck_nullpunkt X/Y des Werkstück-Nullpunkts auf dem Tisch (mm).
                      Die Unterseite des Rohteils liegt auf Z 0.
 hoehenraster         Versatz der Z-Baugruppe je Raster (mm), noch offen

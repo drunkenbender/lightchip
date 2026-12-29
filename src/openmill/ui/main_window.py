@@ -220,6 +220,7 @@ class MainWindow(QMainWindow):
         self.jog_panel.setEnabled(False)
         self.jog_panel.setToolTip(texts.JOG_NEED_MODEL)
         self.jog_panel.moved.connect(self._jog_moved)
+        self.jog_panel.point_changed.connect(self._point_changed)
         panel_layout = self.simulation_page.panel.layout()
         if isinstance(panel_layout, QVBoxLayout):
             panel_layout.insertWidget(5, self.jog_panel)
@@ -862,7 +863,7 @@ class MainWindow(QMainWindow):
             if self.simulation_page.solid is not None:
                 self.simulation_page.views.setCurrentWidget(self.simulation_page.solid)
 
-    def _setup_jog(self, machine: Machine, model: str) -> None:
+    def _setup_jog(self, machine: Machine, model: str, keep_position: bool = False) -> None:
         """Fahrfeld auf die Maschine einstellen: Startpunkt, Verfahrweg, Eilgang."""
         park = machine.park
         if park == (0.0, 0.0, 0.0):  # eigenes Profil ohne Startpunkt: den des Modells
@@ -871,7 +872,46 @@ class MainWindow(QMainWindow):
         spans = [abs(hi - lo) for lo, hi in (machine.travel_x, machine.travel_y,
                                              machine.travel_z)]
         limits = ((0.0, 0.0, 0.0), (spans[0], spans[1], spans[2])) if any(spans) else None
-        self.jog_panel.setup(park, limits, machine.rapid_feed)
+        if keep_position:
+            self.jog_panel.limits = limits
+            self.jog_panel.rapid = machine.rapid_feed or self.jog_panel.rapid
+        else:
+            self.jog_panel.setup(park, limits, machine.rapid_feed)
+        self.jog_panel.set_point("zero", self.sim_work_zero())
+        self.jog_panel.set_point("park", park)
+        self.jog_panel.set_point("sensor", (*machine.tool_sensor, machine.tool_sensor_z))
+
+    def sim_work_zero(self) -> tuple[float, float, float]:
+        """Werkstücknullpunkt der Simulation (Maschinenkoordinaten)."""
+        if self.project.sim_work_zero is not None:
+            return self.project.sim_work_zero
+        if self.machine_model is not None:
+            return self.machine_model.default_work_zero(self.project.stock.size[2],
+                                                        self._sim_stickout())
+        return (0.0, 0.0, self.project.stock.size[2])
+
+    def _sim_stickout(self) -> float:
+        """Ausspannlänge für die Anzeige: Werkzeug der Simulation, sonst das erste
+        Werkzeug der Bibliothek."""
+        solid = self.simulation_page.solid
+        if solid is not None and solid.tool is not None:
+            return solid.tool.length
+        tools = list(self.store.tools.values())
+        return tools[0].length if tools else 0.0
+
+    def _point_changed(self, key: str, pos: tuple[float, float, float]) -> None:
+        """Maschinenpunkt aus dem Fahrfeld übernehmen (nur Simulation, nie G-Code)."""
+        if key == "zero":
+            self.project.sim_work_zero = pos
+            self._mark_modified()
+            self._show_machine_in_sim()
+            return
+        machine = self.project_page.machine()
+        if key == "park":
+            machine = replace(machine, park=pos)
+        else:
+            machine = replace(machine, tool_sensor=(pos[0], pos[1]), tool_sensor_z=pos[2])
+        self.project_page.save_machine(machine)
 
     def _jog_moved(self, pos: tuple[float, float, float]) -> None:
         solid = self.simulation_page.solid
@@ -881,7 +921,9 @@ class MainWindow(QMainWindow):
     def _show_machine_in_sim(self) -> None:
         solid = self.simulation_page.solid
         if solid is not None:
-            solid.set_machine(self.machine_model, self.project.stock.size[2])
+            if solid.tool is None and self.store.tools:  # Fräser in der Spannzange zeigen
+                solid.set_tool(next(iter(self.store.tools.values())), solid.tool_pos)
+            solid.set_machine(self.machine_model, self.sim_work_zero())
 
     def open_geometry_folder(self) -> None:
         """Ordner mit den austauschbaren STL-Dateien im Explorer öffnen."""
@@ -895,7 +937,7 @@ class MainWindow(QMainWindow):
             return
         on = self.canvas.show_fixtures
         solid.set_fixtures([f.box() for f in self.project.fixtures] if on else [])
-        solid.set_machine(self.machine_model, self.project.stock.size[2])
+        solid.set_machine(self.machine_model, self.sim_work_zero())
         c = self.canvas.stock_color
         solid.set_wood((c.redF(), c.greenF(), c.blueF()))
 
@@ -1529,7 +1571,13 @@ class MainWindow(QMainWindow):
 
     def _machine_changed(self) -> None:
         if self.machine_visible_action.isChecked():
-            self.set_machine_visible(True)  # anderes Modell oder geänderte Zuordnung
+            machine = self.project_page.machine()
+            if self.machine_model is not None and (
+                    not machine.model or machine.model == self.machine_model.folder.name):
+                # nur Punkte/Werte geändert: Maschine bleibt, wo sie steht
+                self._setup_jog(machine, self.machine_model.folder.name, keep_position=True)
+            else:
+                self.set_machine_visible(True)  # anderes Modell
         self._show_setup()
         self._show_machine_warning()
         self._program_changed()

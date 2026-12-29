@@ -36,5 +36,15 @@
   "postprocessor": "haase_cncgraf.j2",
   "arc_mode": "IJ",
   "decimals": 3,
-  "program_number_digits": 5
+  "program_number_digits": 5,
+  "park": [
+    750.5,
+    850,
+    124
+  ],
+  "tool_sensor": [
+    1229.02,
+    924.8
+  ],
+  "tool_sensor_z": 40
 }

@@ -71,6 +71,15 @@ class Tool:
     """Nur Torusfräser: Eckenradius."""
     tip_angle: float = 90.0
     """Nur V-Fräser und Bohrer: Spitzenwinkel in Grad."""
+    article: str = ""
+    """Artikelnummer beim Hersteller (z. B. vhf DS-FO-1000-10-400-0700-100)."""
+    supplier: str = ""
+    shank_diameter: float = 0.0
+    """D2 – Ø Schaft (0 = wie Schneide)."""
+    reach: float = 0.0
+    """L3 – Freischliff: so tief kann das Werkzeug eintauchen (0 = unbekannt)."""
+    total_length: float = 0.0
+    """L1 – Gesamtlänge (0 = unbekannt)."""
 
     @property
     def radius(self) -> float:
@@ -167,7 +176,8 @@ _TOOL_FIELDS = (
     "id", "number", "offset_number", "name", "type", "diameter", "length",
     "flute_length", "flutes", "spindle", "coolant", "max_stepdown", "max_depth",
     "feed_mode", "feed_per_tooth", "cutting_speed", "rpm", "feed_xy", "feed_z",
-    "corner_radius", "tip_angle",
+    "corner_radius", "tip_angle", "article", "supplier", "shank_diameter", "reach",
+    "total_length",
 )
 
 
@@ -202,6 +212,11 @@ def tool_from_dict(data: dict[str, Any]) -> Tool:
             feed_z=_opt(d.get("feed_z")),
             corner_radius=float(d.get("corner_radius", base.corner_radius)),
             tip_angle=float(d.get("tip_angle", base.tip_angle)),
+            article=str(d.get("article", "")),
+            supplier=str(d.get("supplier", "")),
+            shank_diameter=float(d.get("shank_diameter", 0.0)),
+            reach=float(d.get("reach", 0.0)),
+            total_length=float(d.get("total_length", 0.0)),
         )
     except (TypeError, ValueError) as exc:
         raise DataFileError(f"Werkzeug {d.get('id', '?')}: ungültiger Wert ({exc}).") from None
@@ -282,3 +297,38 @@ def find_material(materials: list[Material], name: str) -> Material | None:
     """Material nach Name (Groß-/Kleinschreibung egal)."""
     key = name.strip().lower()
     return next((m for m in materials if m.name.lower() == key), None)
+
+
+# ---------------------------------------------------------------------------
+# Werkzeugkatalog (Herstellerdaten, 29.12.2026: vhf DS-FO als Schema)
+# ---------------------------------------------------------------------------
+CATALOG_IMPORT = {"vhf_ds_fo.json": (10.0, 6.0, 3.0)}
+"""Kataloge, deren Werkzeuge einmalig in die Bibliothek kommen (Durchmesser)."""
+_CATALOG_FZ = {10.0: 0.049, 6.0: 0.04, 3.0: 0.04}
+"""Zahnvorschub aus der bisherigen Bibliothek – vhf nennt keine Schnittdaten."""
+
+
+def catalog_tools(catalog: dict[str, Any], diameters: tuple[float, ...],
+                  first_number: int) -> list[Tool]:
+    """Werkzeuge aus einem Herstellerkatalog (nur die genannten Durchmesser)."""
+    tools: list[Tool] = []
+    number = first_number
+    supplier = str(catalog.get("hersteller", ""))
+    flutes = int(catalog.get("schneiden", 2))
+    kind = str(catalog.get("typ", "flat"))
+    for item in catalog.get("artikel", []):
+        d1 = float(item["d1"])
+        if d1 not in diameters:
+            continue
+        l2, l3, l1 = float(item["l2"]), float(item["l3"]), float(item["l1"])
+        tools.append(Tool(
+            id=tool_id(number), number=number, offset_number=number,
+            name=f"{d1:g} mm Schaumstoff {flutes}Z, L2 {l2:g} / L1 {l1:g}",
+            type=kind, diameter=d1, length=l3, flute_length=l2, flutes=flutes,
+            max_stepdown=l2, max_depth=l3, feed_mode="calculated",
+            feed_per_tooth=_CATALOG_FZ.get(d1, 0.04),
+            article=str(item["nr"]), supplier=supplier,
+            shank_diameter=float(item.get("d2", d1)), reach=l3, total_length=l1,
+        ))
+        number += 1
+    return tools
