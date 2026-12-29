@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,10 @@ import numpy as np
 from openmill.cam.datafiles import DataFileError, check_version
 
 AXES = ("", "x", "y", "z")
+TOOL_PART = "Fräser"
+TABLE = "Tisch"
+COLLISION_TOL = 0.05
+"""So weit (mm) darf etwas die Tischoberfläche berühren, ohne dass es kracht."""
 MODEL_FILE = "aufbau.json"
 
 
@@ -36,6 +41,11 @@ class Part:
     color: tuple[float, float, float]
     mesh: np.ndarray = field(repr=False, compare=False)
 
+    @property
+    def zmin(self) -> float:
+        """Unterste Stelle der Baugruppe (gezeichnete Stellung)."""
+        return float(self.mesh[:, 2].min()) if len(self.mesh) else 0.0
+
 
 @dataclass(frozen=True)
 class MachineModel:
@@ -46,6 +56,35 @@ class MachineModel:
     """Werkzeugspitze in der gezeichneten Stellung (mm, Modellkoordinaten)."""
     work_zero: tuple[float, float] = (0.0, 0.0)
     """Vorgabe für den Werkstücknullpunkt X/Y (Maschinenkoordinaten)."""
+    table_z: float = 0.0
+    """Höhe der Tischoberfläche (mm, Modellkoordinaten)."""
+
+    def collisions(self, pos: tuple[float, float, float], zero: tuple[float, float, float],
+                   stickout: float = 0.0, radius: float = 0.0,
+                   fixtures: Sequence[tuple[str, tuple[tuple[float, float, float],
+                                                       tuple[float, float, float]]]] = (),
+                   ) -> list[tuple[str, str]]:
+        """Welche Teile wo anstoßen: Liste (Teil, Gegenstück).
+
+        Prüft Fräser und alle Baugruppen der Z-Achse gegen die Tischoberfläche,
+        den Fräser außerdem gegen Spannmittel (Quader in Werkstückkoordinaten).
+        Das Rohteil zählt nicht – dort soll der Fräser ja schneiden.
+        """
+        hits: list[tuple[str, str]] = []
+        mz = pos[2]
+        tip_model = self.tip[2] + mz - stickout
+        if stickout > 0 and tip_model < self.table_z - COLLISION_TOL:
+            hits.append((TOOL_PART, TABLE))
+        for p in self.parts:
+            if p.axis == "z" and p.zmin + mz < self.table_z - COLLISION_TOL:
+                hits.append((p.name, TABLE))
+        if stickout > 0 and fixtures:
+            tx, ty, tz = self.machine_to_work(pos, zero)
+            for name, ((ax, ay, az), (bx, by, bz)) in fixtures:
+                if (ax - radius < tx < bx + radius and ay - radius < ty < by + radius
+                        and tz < bz - COLLISION_TOL and tz + stickout > az):
+                    hits.append((TOOL_PART, name))
+        return hits
 
     def default_work_zero(self, stock_thickness: float,
                           stickout: float = 0.0) -> tuple[float, float, float]:
@@ -183,6 +222,7 @@ def load_model(folder: Path) -> MachineModel:
         parts=tuple(parts),
         tip=_triple(d.get("werkzeugspitze", [0, 0, 0]), "werkzeugspitze"),
         work_zero=(float(zero[0]), float(zero[1])),
+        table_z=float(d.get("tisch_z", 0.0)),
     )
 
 

@@ -69,6 +69,8 @@ class SimulationPage(QWidget):
 
     message = Signal(str)
     project_requested = Signal()
+    collision_found = Signal(str)
+    """Die Simulation hat wegen einer Kollision angehalten (Meldung)."""
     """„Bearbeitungen simulieren“ gedrückt: Hauptfenster liefert den G-Code."""
 
     def __init__(
@@ -234,6 +236,8 @@ class SimulationPage(QWidget):
         side.addWidget(safety)
 
         self._last: tuple[str, str | None] | None = None
+        self.collision_check: Callable[[], str] | None = None
+        """Liefert eine Meldung, wenn gerade etwas anstößt (setzt das Hauptfenster)."""
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self._tick)
@@ -451,6 +455,12 @@ class SimulationPage(QWidget):
             return
         sim.advance(self.mm_per_tick())
         self._redraw()
+        message = self.collision_check() if self.collision_check is not None else ""
+        if message:
+            # bei Kollision anhalten, Teile werden rot
+            self.timer.stop()
+            self._set_playing(False)
+            self.collision_found.emit(message)
 
     def _seek(self, value: int) -> None:
         if self._seeking or self.sim is None:

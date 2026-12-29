@@ -49,7 +49,7 @@ from PySide6.QtOpenGL import (
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QWidget
 
-from openmill.cam.machine_model import MachineModel
+from openmill.cam.machine_model import TOOL_PART, MachineModel
 from openmill.cam.toolpath import ArcXY, Linear, Move, Rapid, ToolChange
 from openmill.cam.tools import Tool
 from openmill.sim.heightmap import Heightmap, arc_points
@@ -147,6 +147,8 @@ def _block(z: np.ndarray, owner: np.ndarray, k: int) -> tuple[np.ndarray, np.nda
     return np.ascontiguousarray(zz), np.ascontiguousarray(oo)
 
 
+COLLISION_COLOR = (0.9, 0.12, 0.12)
+"""Teile, die anstoßen, werden rot."""
 FIXTURE_COLOR = (0.56, 0.60, 0.66)
 
 
@@ -468,6 +470,16 @@ class SolidSimView(QOpenGLWidget):
             return self.machine.machine_to_work(self.machine_pos, self.work_zero)
         return self.tool_pos
 
+    def collisions(self) -> list[tuple[str, str]]:
+        """Teile, die gerade anstoßen (Teil, Gegenstück) – leer ohne Maschine."""
+        m = self.machine
+        pos = self.current_machine_pos()
+        if m is None or pos is None:
+            return []
+        radius = self.tool.radius if self.tool is not None else 0.0
+        fixtures = [(f"Spannmittel {i + 1}", box) for i, box in enumerate(self.fixture_boxes)]
+        return m.collisions(pos, self.work_zero, self.stickout(), radius, fixtures)
+
     def stickout(self) -> float:
         """Ausspannlänge des aktuellen Werkzeugs (0 ohne Werkzeug)."""
         return self.tool.length if self.tool is not None else 0.0
@@ -777,8 +789,10 @@ class SolidSimView(QOpenGLWidget):
             self.lit.setUniformValue("offset", QVector3D(*tool_pos))
             self.lit.setUniformValue1f("alpha", self.alpha["tool"])
             self.tool_vao.bind()
+            tool_hit = any(part == TOOL_PART for part, _ in self.collisions())
             for first, count, color in self.tool_ranges:
-                self.lit.setUniformValue("base", QVector3D(*color))
+                self.lit.setUniformValue(
+                    "base", QVector3D(*(COLLISION_COLOR if tool_hit else color)))
                 gl.glDrawArrays(GL_TRIANGLES, first, count)
             self.tool_vao.release()
 
@@ -799,14 +813,17 @@ class SolidSimView(QOpenGLWidget):
             return
         shift = self.machine_shift()
         offsets = self.machine_offsets()
+        hit = {part for part, _ in self.collisions()}
+        names = [p.name for p in self.machine.parts] if self.machine is not None else []
         self.lit.bind()
         self.lit.setUniformValue("mvp", mvp)
         self.lit.setUniformValue1f("alpha", 1.0)
         self.mach_vao.bind()
-        for first, count, axis, color in self.machine_ranges:
+        for k, (first, count, axis, color) in enumerate(self.machine_ranges):
             d = offsets.get(axis, (0.0, 0.0, 0.0))
             self.lit.setUniformValue("offset", QVector3D(*d) + shift)
-            self.lit.setUniformValue("base", QVector3D(*color))
+            red = k < len(names) and names[k] in hit
+            self.lit.setUniformValue("base", QVector3D(*(COLLISION_COLOR if red else color)))
             self.gl.glDrawArrays(GL_TRIANGLES, first, count)
         self.mach_vao.release()
 

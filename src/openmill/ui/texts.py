@@ -813,6 +813,8 @@ JOG_GOTO = "Anfahren"
 JOG_REF = "Referenz"
 JOG_REF_TIP = ("Wie die Referenzfahrt an der Maschine: X 0, Y 0, Z ganz oben (124). "
                "Bei Z 0 ragt ein eingespannter Fräser in den Tisch.")
+MSG_COLLISION = ("Kollision! {parts} – Maschine bei X {x:.1f} Y {y:.1f} Z {z:.1f}. "
+                 "Angehalten, betroffene Teile sind rot.")
 JOG_NEED_MODEL = "Erst im Reiter Simulation „Maschine sichtbar“ einschalten."
 MACHINE_MODEL_NONE = "(keins)"
 MACHINE_MODEL_TIP = ("Ordner unter geometrie/maschinen im OpenMill-Datenordner mit den "

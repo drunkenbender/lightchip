@@ -272,7 +272,7 @@ class JogPanel(QGroupBox):
             self.timer.stop()
             return
         self.set_pos(self.motion.advance(seconds))
-        if self.motion.done:
+        if self.motion is not None and self.motion.done:  # stop() bei Kollision
             self.stop()
 
     def stop(self) -> None:

@@ -182,6 +182,12 @@ def _fmt(value: float) -> str:
     return f"{value:.3f}".replace(".", ",")
 
 
+def _part_label(name: str) -> str:
+    """Dateiname einer Baugruppe lesbar machen (spannzangenmutter.stl → Spannzangenmutter)."""
+    stem = name.rsplit(".", 1)[0]
+    return stem[:1].upper() + stem[1:]
+
+
 class MainWindow(QMainWindow):
     """Hauptfenster von OpenMill."""
 
@@ -221,6 +227,8 @@ class MainWindow(QMainWindow):
         self.jog_panel.setToolTip(texts.JOG_NEED_MODEL)
         self.jog_panel.moved.connect(self._jog_moved)
         self.jog_panel.point_changed.connect(self._point_changed)
+        self.simulation_page.collision_check = self.collision_message
+        self.simulation_page.collision_found.connect(self._collision_found)
         panel_layout = self.simulation_page.panel.layout()
         if isinstance(panel_layout, QVBoxLayout):
             panel_layout.insertWidget(5, self.jog_panel)
@@ -917,6 +925,42 @@ class MainWindow(QMainWindow):
         solid = self.simulation_page.solid
         if solid is not None:
             solid.set_machine_pos(pos)
+        message = self.collision_message(pos)
+        if message:
+            self.jog_panel.stop()
+            self._collision_found(message)
+
+    def collision_message(self, pos: tuple[float, float, float] | None = None) -> str:
+        """Meldung, wenn Fräser, Spannzangenmutter oder Spindel anstoßen (sonst "").
+
+        ``pos`` = Maschinenlage beim Handfahren; ohne ``pos`` gilt die Lage des
+        Werkzeugs in der laufenden Simulation.
+        """
+        model = self.machine_model
+        if model is None:
+            return ""
+        zero = self.sim_work_zero()
+        sim = self.simulation_page.sim
+        tool = getattr(sim, "tool", None) if sim is not None else None
+        if tool is None and self.store.tools:
+            tool = next(iter(self.store.tools.values()))
+        if pos is None:
+            work = getattr(sim, "pos", None) if sim is not None else None
+            if work is None:
+                return ""
+            pos = model.work_to_machine(work, zero)
+        stickout = tool.length if tool is not None else 0.0
+        radius = tool.radius if tool is not None else 0.0
+        fixtures = ([(f.name, f.box()) for f in self.project.fixtures]
+                    if self.canvas.show_fixtures else [])
+        hits = model.collisions(pos, zero, stickout, radius, fixtures)
+        if not hits:
+            return ""
+        parts = ", ".join(f"{_part_label(a)} ↔ {b}" for a, b in hits)
+        return texts.MSG_COLLISION.format(parts=parts, x=pos[0], y=pos[1], z=pos[2])
+
+    def _collision_found(self, message: str) -> None:
+        self.statusBar().showMessage(message, 15000)
 
     def _show_machine_in_sim(self) -> None:
         solid = self.simulation_page.solid

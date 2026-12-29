@@ -238,3 +238,20 @@ def test_shipped_machine_points() -> None:
     assert al1290.park == (750.5, 850.0, 124.0) and al1290.tool_sensor == (1229.02, 924.8)
     al1065 = load_machine(default_data_dir() / "machines" / "haase_al1065.json")
     assert al1065.tool_sensor == (984.86, 656.37)
+
+
+def test_collision_message_when_jogging_into_table(window: MainWindow) -> None:
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1065"))
+    window.set_machine_visible(True)
+    jog = window.jog_panel
+    assert window.collision_message(jog.position) == ""
+    jog.move_to((840.0, 640.0, 0.0))
+    for _ in range(2000):
+        jog.tick(0.05)
+        if jog.motion is None:
+            break
+    # angehalten, bevor Z 0 erreicht ist, Meldung in der Statuszeile
+    assert jog.position[2] > 0.0
+    assert "Kollision" in window.statusBar().currentMessage()
+    assert "Fräser" in window.collision_message(jog.position)

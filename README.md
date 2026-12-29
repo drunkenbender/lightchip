@@ -126,6 +126,12 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.22: Kollisionsanzeige. Fährt der Fräser, die Spannzangenmutter oder
+eine andere Baugruppe der Z-Achse in den Tisch (aufbau.json: `tisch_z`), hält
+die Simulation bzw. das Handfahren an, die Teile werden rot und die
+Statuszeile nennt, was wo anstößt. Der Fräser wird auch gegen sichtbare
+Spannmittel geprüft; das Rohteil zählt nicht.
+
 Ab 0.9.21: AL1065 mit Frässpindel und Spannzangenmutter; die
 Fräserspitze sitzt um die Ausspannlänge unter der Mutter. Bei Z 0 ragt ein
 Fräser in den Tisch – wie an der echten Maschine (Referenzfahrt X 0, Y 0,

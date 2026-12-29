@@ -89,3 +89,24 @@ def test_untouched_old_al1065_aufbau_gets_spindle(tmp_path: Path) -> None:
     ensure_user_data(tmp_path)
     files = [t["datei"] for t in json.loads(target.read_text(encoding="utf-8"))["teile"]]
     assert "spindel.stl" in files and "spannzangenmutter.stl" in files
+
+
+def test_collisions_with_table_and_fixtures() -> None:
+    m = load_model(AL1065)
+    assert m.table_z == pytest.approx(0.1)
+    zero = (0.0, 0.0, 120.0)
+    # oben: nichts stößt an
+    assert m.collisions((500.0, 300.0, 124.0), zero, stickout=85.0, radius=5.0) == []
+    # Z 0 mit 85 mm Fräser: Fräser im Tisch (wie an der echten Maschine)
+    hits = m.collisions((500.0, 300.0, 0.0), zero, stickout=85.0, radius=5.0)
+    assert ("Fräser", "Tisch") in hits
+    assert not any(part == "spannzangenmutter.stl" for part, _ in hits)  # 0,3 mm Luft
+    # ohne Werkzeug unter Z 0: Mutter im Tisch
+    hits = m.collisions((500.0, 300.0, -1.0), zero)
+    assert ("spannzangenmutter.stl", "Tisch") in hits
+    # Spannmittel: Quader unter der Werkzeugspitze
+    box = ((90.0, 90.0, -40.0), (110.0, 110.0, 5.0))
+    pos = m.work_to_machine((100.0, 100.0, 2.0), zero)
+    assert ("Fräser", "Vise") in m.collisions(pos, zero, 85.0, 5.0, [("Vise", box)])
+    pos = m.work_to_machine((200.0, 100.0, 2.0), zero)
+    assert m.collisions(pos, zero, 85.0, 5.0, [("Vise", box)]) == []
