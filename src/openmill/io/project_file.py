@@ -24,6 +24,7 @@ from typing import Any
 
 from openmill.cam.datafiles import DataFileError
 from openmill.cam.fixtures import Fixture, fixture_from_dict, fixture_to_dict
+from openmill.cam.machine import DEFAULT_MACHINE, machine_id
 from openmill.cam.operations import Operation, op_from_dict, op_to_dict
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, Stock
 from openmill.core.document import DocState, Document, Layer
@@ -59,7 +60,7 @@ class Project:
 
     name: str = "Neues Projekt"
     units: str = "mm"
-    machine: str = "haas"
+    machine: str = DEFAULT_MACHINE
     stock: Stock = field(default_factory=Stock)
     document: Document = field(default_factory=Document)
     background_image: BackgroundImage | None = None
@@ -278,7 +279,7 @@ def project_from_dict(data: dict[str, Any]) -> Project:
     return Project(
         name=str(data.get("name", "")),
         units=str(data.get("units", "mm")),
-        machine=str(data.get("machine", "haas")),
+        machine=machine_id(str(data.get("machine", DEFAULT_MACHINE))),
         stock=stock,
         document=doc,
         background_image=bg,

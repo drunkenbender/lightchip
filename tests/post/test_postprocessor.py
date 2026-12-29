@@ -144,14 +144,15 @@ def test_save_uses_crlf_like_alphacam(tmp_path: Path) -> None:
 
 
 def test_unknown_post_and_alias() -> None:
-    assert "haas_alphacam.j2" in available_posts()
-    assert load_post("haas.j2").name == "haas_alphacam.j2"  # alter Name aus M6
+    assert "haase_cncgraf.j2" in available_posts()
+    assert load_post("haas.j2").name == "haase_cncgraf.j2"  # alter Name aus M6
+    assert load_post("haas_alphacam.j2").name == "haase_cncgraf.j2"  # bis 0.9.16
     with pytest.raises(PostError):
         load_post("gibt_es_nicht.j2")
 
 
 def test_own_template_in_extra_dir(tmp_path: Path) -> None:
-    src = Path(__file__).resolve().parents[2] / "src/openmill/post/templates/haas_alphacam.j2"
+    src = Path(__file__).resolve().parents[2] / "src/openmill/post/templates/haase_cncgraf.j2"
     text = src.read_text(encoding="utf-8").replace("{% set number_step = 10 %}",
                                                    "{% set number_step = 5 %}")
     (tmp_path / "eigen.j2").write_text(text, encoding="utf-8")

@@ -103,7 +103,7 @@ def test_machine_warning_in_status_bar(window: MainWindow, tmp_path: Path) -> No
                    max_rpm=24000, max_feed=10000, rapid_feed=30000)
     window.project_page.save_machine(full)
     assert not window.machine_warning.isVisibleTo(window)
-    data = json.loads((tmp_path / "daten" / "machines" / "haas.json").read_text("utf-8"))
+    data = json.loads((tmp_path / "daten" / "machines" / "haase_al1290.json").read_text("utf-8"))
     assert data["max_rpm"] == 24000
 
 

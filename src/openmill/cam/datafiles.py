@@ -8,7 +8,7 @@ nur dort. So bleibt die Werkzeugbibliothek bei einem Update erhalten.
 Aufbau des Benutzerordners::
 
     tools/T01.json …     Werkzeugbibliothek
-    machines/haas.json   Maschinen
+    machines/haase_al1290.json   Maschinen
     materials.json       Materialtabelle
 """
 
@@ -32,9 +32,42 @@ def default_data_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "data"
 
 
+OLD_MACHINE_FILE = "machines/haas.json"
+NEW_MACHINE_FILE = "machines/haase_al1290.json"
+
+
+def _migrate_haas_machine(user_dir: Path) -> None:
+    """Bis 0.9.16 hieß die HAASE-Maschine fälschlich „haas“ (Datei haas.json).
+
+    Nie geänderte alte Vorgaben fallen weg (die neue Vorgabe wird danach
+    kopiert); eigene Werte bleiben erhalten und ziehen in die neue Datei um.
+    """
+    old_path = user_dir / OLD_MACHINE_FILE
+    new_path = user_dir / NEW_MACHINE_FILE
+    if not old_path.exists() or new_path.exists():
+        return
+    try:
+        data = json.loads(old_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict) or data.get("id") != "haas":
+        return
+    travel = data.get("travel", {})
+    placeholder = data in LEGACY_FILES.get(OLD_MACHINE_FILE, []) or not (
+        data.get("max_feed") or data.get("max_rpm")
+        or (isinstance(travel, dict) and any(r != [0, 0] for r in travel.values())))
+    if not placeholder:
+        data["id"] = "haase_al1290"
+        if data.get("postprocessor") in ("haas.j2", "haas_alphacam.j2"):
+            data["postprocessor"] = "haase_cncgraf.j2"
+        write_json(new_path, data)
+    old_path.unlink()
+
+
 def ensure_user_data(user_dir: Path, defaults: Path | None = None) -> None:
     """Fehlende Vorgabedateien in den Benutzerordner kopieren (vorhandene bleiben)."""
     src = defaults or default_data_dir()
+    _migrate_haas_machine(user_dir)
     tools_existed = (user_dir / "tools").exists()
     for path in sorted(src.rglob("*.json")):
         target = user_dir / path.relative_to(src)
@@ -52,14 +85,14 @@ LEGACY_DEFAULTS: dict[str, dict[str, Any]] = {
     # M8: Format des CAM-Programms (T1 D10, T2 D6, M08)
     "tools/T01.json": {"offset_number": 1, "coolant": "none"},
     "tools/T02.json": {"offset_number": 2, "coolant": "none"},
-    "machines/haas.json": {"postprocessor": "haas.j2", "decimals": 4},
 }
 """Werte früherer Vorgaben. Steht eine Benutzerdatei noch genau so da (also nie
 geändert), wird sie durch die neue Vorgabe ersetzt."""
 
 
 LEGACY_FILES: dict[str, list[dict[str, Any]]] = {
-    # bis 0.9.3: Maschine nur als Platzhalter (alles 0)
+    # bis 0.9.3: Maschine nur als Platzhalter (alles 0); nur noch für die
+    # Umstellung haas.json → haase_al1290.json (siehe _migrate_haas_machine)
     "machines/haas.json": [{
         "format_version": 1, "id": "haas", "name": "Haas (Modell eintragen)",
         "travel": {"x": [0, 0], "y": [0, 0], "z": [0, 0]},

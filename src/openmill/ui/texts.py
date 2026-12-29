@@ -26,7 +26,7 @@ ACTION_EXAMPLE = "&Beispielprojekt öffnen"
 ABOUT_TEXT = (
     "<b>OpenMill</b> {version}<br>"
     "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, "
-    "G-Code für Haas.<br><br>"
+    "G-Code für die HAASE-Fräsen (cncGraF).<br><br>"
     "Sicherheit: Jeder G-Code wird vor dem ersten Lauf simuliert und an der "
     "Maschine zuerst in der Luft mit reduziertem Eilgang gefahren."
 )

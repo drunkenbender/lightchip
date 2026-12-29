@@ -22,12 +22,24 @@ from openmill.cam.datafiles import (
 Range = tuple[float, float]
 
 
+DEFAULT_MACHINE = "haase_al1290"
+"""Kennung der HAASE-Maschine (bis 0.9.16 hieß sie fälschlich „haas“)."""
+OLD_IDS = {"haas": DEFAULT_MACHINE}
+OLD_POSTS = {"haas.j2": "haase_cncgraf.j2", "haas_alphacam.j2": "haase_cncgraf.j2"}
+"""Alte Postprozessor-Namen aus früheren Maschinendateien."""
+
+
+def machine_id(value: str) -> str:
+    """Alte Maschinenkennung auf die neue abbilden (Projekte und Dateien bis 0.9.16)."""
+    return OLD_IDS.get(value, value)
+
+
 @dataclass(frozen=True, slots=True)
 class Machine:
     """Fräsmaschine."""
 
-    id: str = "haas"
-    name: str = "Haas (Modell eintragen)"
+    id: str = DEFAULT_MACHINE
+    name: str = "HAASE (Modell eintragen)"
     travel_x: Range = (0.0, 0.0)
     travel_y: Range = (0.0, 0.0)
     travel_z: Range = (0.0, 0.0)
@@ -43,7 +55,7 @@ class Machine:
     )
     safe_z: float = 50.0
     retract: str = "G53 G49 Z0."
-    postprocessor: str = "haas_alphacam.j2"
+    postprocessor: str = "haase_cncgraf.j2"
     arc_mode: str = "IJ"
     decimals: int = 3
     program_number_digits: int = 5
@@ -82,7 +94,7 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
         travel = d.get("travel", {})
         changer = d.get("tool_changer", {})
         return Machine(
-            id=str(d.get("id", base.id)),
+            id=machine_id(str(d.get("id", base.id))),
             name=str(d.get("name", base.name)),
             travel_x=_range(travel.get("x", base.travel_x)),
             travel_y=_range(travel.get("y", base.travel_y)),
@@ -95,7 +107,8 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
             work_offsets=tuple(str(w) for w in d.get("work_offsets", base.work_offsets)),
             safe_z=float(d.get("safe_z", base.safe_z)),
             retract=str(d.get("retract", base.retract)),
-            postprocessor=str(d.get("postprocessor", base.postprocessor)),
+            postprocessor=OLD_POSTS.get(str(d.get("postprocessor", base.postprocessor)),
+                                        str(d.get("postprocessor", base.postprocessor))),
             arc_mode=str(d.get("arc_mode", base.arc_mode)),
             decimals=int(d.get("decimals", base.decimals)),
             program_number_digits=int(d.get("program_number_digits", base.program_number_digits)),

@@ -141,3 +141,9 @@ def test_bigger_icons_and_detachable_groups(window: MainWindow) -> None:
     assert group.objectName() in window.detached
     window.attach_group(group.objectName())
     assert not group.isHidden() and group.objectName() not in window.detached
+
+
+def test_old_project_with_haas_machine_loads_as_haase() -> None:
+    path = Path(__file__).resolve().parents[1] / "fixtures" / "beispiel.omp"
+    assert '"machine": "haas"' in path.read_text(encoding="utf-8")
+    assert load_project(path).machine == "haase_al1290"

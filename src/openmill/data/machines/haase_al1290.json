@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "id": "haas",
+  "id": "haase_al1290",
   "name": "HAASE AL1290 Profi",
   "travel": {
     "x": [
@@ -33,7 +33,7 @@
   ],
   "safe_z": 50.0,
   "retract": "G53 G49 Z0.",
-  "postprocessor": "haas_alphacam.j2",
+  "postprocessor": "haase_cncgraf.j2",
   "arc_mode": "IJ",
   "decimals": 3,
   "program_number_digits": 5

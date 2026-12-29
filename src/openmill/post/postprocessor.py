@@ -40,8 +40,8 @@ from openmill.cam.tools import Tool
 from openmill.core.units import EPS
 
 TEMPLATE_DIR = Path(__file__).with_name("templates")
-DEFAULT_POST = "haas_alphacam.j2"
-ALIASES = {"haas.j2": DEFAULT_POST}
+DEFAULT_POST = "haase_cncgraf.j2"
+ALIASES = {"haas.j2": DEFAULT_POST, "haas_alphacam.j2": DEFAULT_POST}
 """Alte Namen aus früheren Maschinendateien."""
 MAX_LINE = 80
 

@@ -1,7 +1,7 @@
 # OpenMill
 
 CAD/CAM: **Zeichnen → Bild vektorisieren → Fräsbahnen →
-G-Code für Haas** in einem Programm. Läuft offline auf Windows 11 und
+G-Code für die HAASE-Fräsen (cncGraF)** in einem Programm. Läuft offline auf Windows 11 und
 Linux Mint 22.3, vollständiger Quellcode in Python.
 
 > Arbeitsname. Die Umsetzung folgt der Umsetzungsspezifikation
@@ -90,7 +90,7 @@ src/openmill/
   io/        Projektdatei (.omp) und DXF
   image/     Bild vektorisieren (ab M5)
   ui/        Oberfläche (PySide6) – nur hier wird Qt importiert
-  data/      Vorgaben: Werkzeuge, Materialtabelle, Maschine (haas.json)
+  data/      Vorgaben: Werkzeuge, Materialtabelle, Maschine (haase_al1290.json)
 tests/       pytest, gegliedert wie src/
 ```
 
@@ -125,6 +125,11 @@ Toleranz, Transparenz für Rohteil, Bahnen und Werkzeug, Laufzeit, Prüfungen).
 Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
+
+Ab 0.9.17: Die Maschine heißt überall richtig HAASE statt „Haas“
+(Maschinendatei `haase_al1290.json`, Postprozessor `haase_cncgraf.j2`). Alte
+Projekte, Maschinendateien und Postprozessor-Namen werden weiter gelesen und
+umgestellt; der G-Code bleibt Zeichen für Zeichen gleich.
 
 Ab 0.9.16: Neuer Reiter „Simulation“ oben mit
 Rohteil sichtbar, Rohteilfarbe, Spannmittel sichtbar, Spannmittel einrichten
@@ -361,7 +366,7 @@ Einstellungen; beim Öffnen wird neu gerechnet.
 ## G-Code (Reiter „Projekt“, Gruppe NC)
 
 Der G-Code hat genau das Format des CAM-Programms, das in
-unverändert auf der Maschine läuft (Vorlage `post/templates/haas_alphacam.j2`):
+unverändert auf der Maschine läuft (Vorlage `post/templates/haase_cncgraf.j2`):
 
 ```
 N10 G53 G71
@@ -392,7 +397,7 @@ Referenzprogramm). Getestet wird das Format mit einem Golden-File
 Referenzprogramm (`OPENMILL_REFERENZ=<Ordner>`): Lesen und neu Schreiben ergibt
 es Zeile für Zeile wieder.
 
-Eigene Vorlage: `haas_alphacam.j2` kopieren, anpassen und den Dateinamen in der
+Eigene Vorlage: `haase_cncgraf.j2` kopieren, anpassen und den Dateinamen in der
 Maschine unter „Postprozessor“ eintragen.
 
 ## Simulation (Projektmanager → Simulation)
@@ -433,5 +438,5 @@ Siehe [LIZENZEN.md](LIZENZEN.md).
 ## Sicherheit an der Maschine
 
 Jeder erzeugte G-Code wird vor dem ersten Lauf in der Simulation geprüft und
-an der Haas zunächst mit erhöhtem Werkstücknullpunkt (Probelauf in der Luft)
+an der HAASE zunächst mit erhöhtem Werkstücknullpunkt (Probelauf in der Luft)
 und reduziertem Eilgang gefahren. Die Software ersetzt diese Prüfung nicht.

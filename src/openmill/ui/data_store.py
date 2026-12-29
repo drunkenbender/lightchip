@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QStandardPaths, Signal
 
 from openmill import APP_NAME
 from openmill.cam.datafiles import DataFileError, ensure_user_data
-from openmill.cam.machine import Machine, load_machines, save_machine
+from openmill.cam.machine import DEFAULT_MACHINE, Machine, load_machines, save_machine
 from openmill.cam.templates import (
     Template,
     load_templates,
@@ -89,7 +89,7 @@ class DataStore(QObject):
         self.machines, errors = load_machines(self.machines_dir)
         self.errors += errors
         if not self.machines:
-            self.machines = {"haas": Machine()}
+            self.machines = {DEFAULT_MACHINE: Machine()}
         try:
             self.templates = load_templates(self.templates_path)
             migrated = migrate_templates(self.templates)
