@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QStandardPaths, Signal
 
 from openmill import APP_NAME
-from openmill.cam.datafiles import DataFileError, ensure_user_data
+from openmill.cam.datafiles import GEOMETRY_DIR, DataFileError, ensure_user_data
 from openmill.cam.machine import DEFAULT_MACHINE, Machine, load_machines, save_machine
 from openmill.cam.templates import (
     Template,
@@ -63,6 +63,15 @@ class DataStore(QObject):
     @property
     def machines_dir(self) -> Path:
         return self.dir / "machines"
+
+    @property
+    def geometry_dir(self) -> Path:
+        """Austauschbare STL-Körper: maschinen/<name>/, fraeser/, spannmittel/."""
+        return self.dir / GEOMETRY_DIR
+
+    @property
+    def models_dir(self) -> Path:
+        return self.geometry_dir / "maschinen"
 
     @property
     def materials_path(self) -> Path:

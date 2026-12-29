@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from openmill.cam.machine import Machine
+from openmill.cam.machine_model import list_models
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, ORIGINS, Stock, stock_rect
 from openmill.io.project_file import Project
 from openmill.ui import texts
@@ -302,7 +303,7 @@ class ProjectPage(QWidget):
 
     def edit_machine(self) -> None:
         """Maschinen-Dialog öffnen und das Ergebnis speichern."""
-        dialog = MachineDialog(self.machine(), self)
+        dialog = MachineDialog(self.machine(), self, list_models(self.store.models_dir))
         if dialog.exec():
             self.save_machine(dialog.machine())
 

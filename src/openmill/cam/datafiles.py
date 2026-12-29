@@ -10,6 +10,8 @@ Aufbau des Benutzerordners::
     tools/T01.json …     Werkzeugbibliothek
     machines/haase_al1290.json   Maschinen
     materials.json       Materialtabelle
+    geometrie/maschinen/<name>/  STL-Baugruppen + aufbau.json (3D-Simulation)
+    geometrie/fraeser/, geometrie/spannmittel/   STL (vorgesehen)
 """
 
 from __future__ import annotations
@@ -32,6 +34,8 @@ def default_data_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "data"
 
 
+GEOMETRY_DIR = "geometrie"
+"""Ordner mit STL-Körpern: maschinen/<name>/, fraeser/, spannmittel/."""
 OLD_MACHINE_FILE = "machines/haas.json"
 NEW_MACHINE_FILE = "machines/haase_al1290.json"
 
@@ -69,10 +73,14 @@ def ensure_user_data(user_dir: Path, defaults: Path | None = None) -> None:
     src = defaults or default_data_dir()
     _migrate_haas_machine(user_dir)
     tools_existed = (user_dir / "tools").exists()
-    for path in sorted(src.rglob("*.json")):
+    geometry = [p for p in (src / GEOMETRY_DIR).rglob("*")
+                if p.is_file() and p.suffix.lower() in (".json", ".stl", ".txt")]
+    for path in sorted({*src.rglob("*.json"), *geometry}):
         target = user_dir / path.relative_to(src)
         if target.exists():
-            _update_untouched(path, target, src)
+            # Geometrien gehören dem Benutzer: nie ersetzen
+            if path not in geometry:
+                _update_untouched(path, target, src)
             continue
         # Werkzeuge nur beim allerersten Start anlegen: gelöschte bleiben gelöscht
         if path.parent.name == "tools" and tools_existed:

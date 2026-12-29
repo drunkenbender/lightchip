@@ -1,0 +1,36 @@
+OpenMill – Geometrien für die 3D-Simulation
+===========================================
+
+Hier liegen die Körper, die OpenMill in der 3D-Simulation zeigt. Die Dateien
+gehören dir: Ein Update von OpenMill legt nur fehlende Dateien neu an und
+überschreibt nichts. Zum Austauschen einfach eine Datei gleichen Namens
+hineinlegen und OpenMill neu starten (oder „Maschine sichtbar“ aus und
+wieder ein).
+
+maschinen\<name>\   eine Maschine je Ordner
+    basis.stl, x-achse.stl, y-achse.stl, z-achse.stl, eurohals.stl …
+    aufbau.json      welche Datei zu welcher Achse gehört (siehe unten)
+fraeser\            Fräser als STL (vorgesehen, noch nicht benutzt)
+spannmittel\        Spannmittel als STL (vorgesehen, noch nicht benutzt)
+
+So wird gezeichnet
+------------------
+Maschine fertig zusammengebaut zeichnen und jede Baugruppe einzeln als
+binäre STL exportieren, ohne sie zu verschieben. Alle Dateien haben dann
+denselben Nullpunkt und passen von selbst zusammen.
+
+aufbau.json
+-----------
+faktor               Maßstab der STL-Zahlen nach mm (cm → 10, mm → 1)
+drehung_z            Drehung um Z in Grad (0, 90, 180, 270), damit der
+                     Tisch nach +X/+Y zeigt
+teile                Liste: "datei", "achse" ("" = fest, "x", "y", "z"),
+                     "farbe" (#rrggbb). Die X-Achse trägt Y und Z mit,
+                     die Y-Achse trägt Z mit.
+werkzeugspitze       Wo die Werkzeugspitze in der gezeichneten Stellung
+                     sitzt (mm, nach faktor und drehung_z). Solange die
+                     Spindel fehlt: Unterkante der Eurohalsaufnahme.
+werkstueck_nullpunkt X/Y des Werkstück-Nullpunkts auf dem Tisch (mm).
+                     Die Unterseite des Rohteils liegt auf Z 0.
+hoehenraster         Versatz der Z-Baugruppe je Raster (mm), noch offen
+spindeln             Spindeln mit Andockpunkt, noch offen

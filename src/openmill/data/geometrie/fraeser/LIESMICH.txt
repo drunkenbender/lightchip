@@ -1,0 +1,1 @@
+Fräser als STL (vorgesehen). Nullpunkt = Werkzeugspitze, Achse = Z nach oben, Maße in mm.

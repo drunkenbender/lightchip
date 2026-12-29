@@ -22,11 +22,12 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QPoint, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QPoint, QSettings, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
     QColor,
+    QDesktopServices,
     QGuiApplication,
     QKeySequence,
     QPageLayout,
@@ -60,6 +61,7 @@ from PySide6.QtWidgets import (
 from openmill import __version__
 from openmill.cam.datafiles import DataFileError, default_data_dir
 from openmill.cam.fixtures import Fixture
+from openmill.cam.machine_model import MachineModel, load_model
 from openmill.cam.operations import Operation
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, stock_rect
 from openmill.cam.templates import Template, template_from_ops
@@ -196,6 +198,7 @@ class MainWindow(QMainWindow):
         self.canvas = self.draw_page.canvas
         self.vectorize_page = VectorizePage(self.project.document)
         self.store = DataStore(data_dir)
+        self.machine_model: MachineModel | None = None
         """Werkzeuge, Materialien, Maschinen aus dem Benutzerordner (M6)."""
         self.project_page = ProjectPage(self.store)
         self.project_page.set_project(self.project)
@@ -590,10 +593,10 @@ class MainWindow(QMainWindow):
                                           self.set_fixtures_visible, "fixtures")
         self.fixtures_visible_action.setCheckable(True)
         self.fixtures_visible_action.setChecked(True)
-        machine_visible = nc("machine_visible", texts.ACT_MACHINE_VISIBLE,
-                             texts.ACT_MACHINE_VISIBLE_TIP, lambda: None, "machine")
+        machine_visible = self.machine_visible_action = nc(
+            "machine_visible", texts.ACT_MACHINE_VISIBLE, texts.ACT_MACHINE_VISIBLE_TIP,
+            self.set_machine_visible, "machine")
         machine_visible.setCheckable(True)
-        machine_visible.setEnabled(False)
         page.add_group(texts.RGROUP_SIM_SHOW, [
             self.stock_visible_action,
             nc("stock_color", texts.ACT_STOCK_COLOR, texts.ACT_STOCK_COLOR_TIP,
@@ -604,6 +607,8 @@ class MainWindow(QMainWindow):
             nc("fixtures", texts.ACT_FIXTURES, texts.ACT_FIXTURES_TIP, self.edit_fixtures),
             nc("machine_setup", texts.ACT_MACHINE_SETUP, texts.ACT_MACHINE_SETUP_TIP,
                self.project_page.edit_machine, "machine"),
+            nc("geometry_folder", texts.ACT_GEOMETRY_FOLDER, texts.ACT_GEOMETRY_FOLDER_TIP,
+               self.open_geometry_folder, "open"),
         ], "grp_sim_setup")
         assert all(a in r.all_actions() for grp in GROUPS for a in g[grp] if grp in (
             texts.GROUP_LINE, texts.GROUP_CIRCLE, texts.GROUP_ARC, texts.GROUP_RECT,
@@ -812,12 +817,45 @@ class MainWindow(QMainWindow):
         self._mark_modified()
         self.statusBar().showMessage(texts.MSG_FIXTURES_SET.format(count=len(fixtures)), 6000)
 
+    def set_machine_visible(self, on: bool) -> None:
+        """Maschine in der 3D-Simulation zeigen (Modell aus dem Ordner Geometrien)."""
+        self.machine_model = None
+        if on:
+            machine = self.project_page.machine()
+            if not machine.model:
+                self.statusBar().showMessage(
+                    texts.MSG_NO_MACHINE_MODEL.format(name=machine.name), 8000)
+            else:
+                try:
+                    self.machine_model = load_model(self.store.models_dir / machine.model)
+                except (OSError, DataFileError) as exc:
+                    self.statusBar().showMessage(
+                        texts.MSG_MACHINE_MODEL_ERROR.format(error=exc), 8000)
+        self.machine_visible_action.setChecked(self.machine_model is not None)
+        self._show_machine_in_sim()
+        if self.machine_model is not None:
+            self.show_sim_view()
+            if self.simulation_page.solid is not None:
+                self.simulation_page.views.setCurrentWidget(self.simulation_page.solid)
+
+    def _show_machine_in_sim(self) -> None:
+        solid = self.simulation_page.solid
+        if solid is not None:
+            solid.set_machine(self.machine_model, self.project.stock.size[2])
+
+    def open_geometry_folder(self) -> None:
+        """Ordner mit den austauschbaren STL-Dateien im Explorer öffnen."""
+        folder = self.store.geometry_dir
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
     def _show_fixtures_in_sim(self) -> None:
         solid = self.simulation_page.solid
         if solid is None:
             return
         on = self.canvas.show_fixtures
         solid.set_fixtures([f.box() for f in self.project.fixtures] if on else [])
+        solid.set_machine(self.machine_model, self.project.stock.size[2])
         c = self.canvas.stock_color
         solid.set_wood((c.redF(), c.greenF(), c.blueF()))
 
@@ -1450,6 +1488,8 @@ class MainWindow(QMainWindow):
         self._mark_modified()
 
     def _machine_changed(self) -> None:
+        if self.machine_visible_action.isChecked():
+            self.set_machine_visible(True)  # anderes Modell oder geänderte Zuordnung
         self._show_setup()
         self._show_machine_warning()
         self._program_changed()

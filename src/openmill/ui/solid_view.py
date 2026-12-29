@@ -49,6 +49,7 @@ from PySide6.QtOpenGL import (
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QWidget
 
+from openmill.cam.machine_model import MachineModel
 from openmill.cam.toolpath import ArcXY, Linear, Move, Rapid, ToolChange
 from openmill.cam.tools import Tool
 from openmill.sim.heightmap import Heightmap, arc_points
@@ -389,6 +390,11 @@ class SolidSimView(QOpenGLWidget):
                                        tuple[float, float, float]]] = []
         self._need_fixtures = True
         self.fixture_count = 0
+        self.machine: MachineModel | None = None
+        """3D-Modell der Maschine (None = nicht zeigen)."""
+        self.stock_thickness = 0.0
+        self._need_machine = False
+        self.machine_ranges: list[tuple[int, int, str, tuple[float, float, float]]] = []
         self.moves: list[Move] = []
         self.alpha = {"stock": 1.0, "paths": 0.3, "tool": 1.0}
         self.ok = False
@@ -417,6 +423,30 @@ class SolidSimView(QOpenGLWidget):
         self.fixture_boxes = list(boxes)
         self._need_fixtures = True
         self.update()
+
+    def set_machine(self, model: MachineModel | None, stock_thickness: float = 0.0) -> None:
+        """Maschine aus STL-Baugruppen zeigen; sie fährt mit dem Werkzeug mit."""
+        if model is not self.machine:
+            self._need_machine = True
+            self._fitted = False
+        self.machine = model
+        self.stock_thickness = stock_thickness
+        self.update()
+
+    def machine_offsets(self) -> dict[str, tuple[float, float, float]]:
+        """Verschiebung je Achse (Modellkoordinaten) für die aktuelle Werkzeuglage."""
+        m = self.machine
+        if m is None:
+            return {}
+        tip = None if self.tool_pos is None else m.to_model(self.tool_pos, self.stock_thickness)
+        return m.offsets(tip)
+
+    def machine_shift(self) -> QVector3D:
+        """Verschiebung Modell → Werkstückkoordinaten (Gegenstück zu ``to_model``)."""
+        m = self.machine
+        if m is None:
+            return QVector3D(0, 0, 0)
+        return QVector3D(-m.work_zero[0], -m.work_zero[1], -self.stock_thickness)
 
     def set_wood(self, rgb: tuple[float, float, float]) -> None:
         self.wood = rgb
@@ -449,6 +479,12 @@ class SolidSimView(QOpenGLWidget):
 
     def _extent(self) -> tuple[QVector3D, float]:
         hm = self.hm
+        if self.machine is not None and self.machine.parts:
+            lo, hi = self.machine.bounds()
+            s = self.machine_shift()
+            c = (lo + hi) / 2
+            center = QVector3D(float(c[0]) + s.x(), float(c[1]) + s.y(), float(c[2]) + s.z())
+            return center, float(max(hi[0] - lo[0], hi[1] - lo[1], 10.0))
         if hm is None:
             return QVector3D(0, 0, 0), 100.0
         rows, cols = hm.z.shape
@@ -526,8 +562,12 @@ class SolidSimView(QOpenGLWidget):
         self.line_vao.create()
         self.fix_vao = QOpenGLVertexArrayObject(self)
         self.fix_vao.create()
+        self.mach_vao = QOpenGLVertexArrayObject(self)
+        self.mach_vao.create()
         self.fix_vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
         self.fix_vbo.create()
+        self.mach_vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
+        self.mach_vbo.create()
         self.line_vbo = QOpenGLBuffer(QOpenGLBuffer.Type.VertexBuffer)
         self.line_vbo.create()
         self.height_tex: QOpenGLTexture | None = None
@@ -650,11 +690,16 @@ class SolidSimView(QOpenGLWidget):
         gl.glClearColor(*BACKGROUND, 1.0)
         gl.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         hm = self.hm
-        if hm is None:
+        if hm is None and self.machine is None:
             return
         gl.glEnable(GL_DEPTH_TEST)
         gl.glEnable(GL_BLEND)
         gl.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        if self._need_machine:
+            self._upload_machine()
+        if hm is None:
+            self._draw_machine(self.matrices()[0])
+            return
         if self._need_full:
             self._need_full = False
             self._make_textures()
@@ -671,6 +716,7 @@ class SolidSimView(QOpenGLWidget):
             if self.fixture_count:
                 self._upload(self.fix_vao, self.fix_vbo, self.lit, mesh)
         mvp, eye = self.matrices()
+        self._draw_machine(mvp)
         self._draw_stock(hm, mvp, eye)
         if self.fixture_count:
             self.lit.bind()
@@ -698,6 +744,34 @@ class SolidSimView(QOpenGLWidget):
                 self.lit.setUniformValue("base", QVector3D(*color))
                 gl.glDrawArrays(GL_TRIANGLES, first, count)
             self.tool_vao.release()
+
+    def _upload_machine(self) -> None:
+        self._need_machine = False
+        self.machine_ranges = []
+        if self.machine is None or not self.machine.parts:
+            return
+        first = 0
+        for p in self.machine.parts:
+            self.machine_ranges.append((first, len(p.mesh), p.axis, p.color))
+            first += len(p.mesh)
+        mesh = np.concatenate([p.mesh for p in self.machine.parts])
+        self._upload(self.mach_vao, self.mach_vbo, self.lit, mesh)
+
+    def _draw_machine(self, mvp: QMatrix4x4) -> None:
+        if not self.machine_ranges:
+            return
+        shift = self.machine_shift()
+        offsets = self.machine_offsets()
+        self.lit.bind()
+        self.lit.setUniformValue("mvp", mvp)
+        self.lit.setUniformValue1f("alpha", 1.0)
+        self.mach_vao.bind()
+        for first, count, axis, color in self.machine_ranges:
+            d = offsets.get(axis, (0.0, 0.0, 0.0))
+            self.lit.setUniformValue("offset", QVector3D(*d) + shift)
+            self.lit.setUniformValue("base", QVector3D(*color))
+            self.gl.glDrawArrays(GL_TRIANGLES, first, count)
+        self.mach_vao.release()
 
     def _draw_stock(self, hm: Heightmap, mvp: QMatrix4x4, eye: QVector3D) -> None:
         if self.alpha["stock"] <= 0.01 or self.height_tex is None or self.owner_tex is None:

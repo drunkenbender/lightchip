@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -31,7 +33,8 @@ def _spin(lo: float, hi: float, decimals: int, suffix: str) -> QDoubleSpinBox:
 class MachineDialog(QDialog):
     """Maschine bearbeiten. ``machine()`` liefert das Ergebnis."""
 
-    def __init__(self, machine: Machine, parent: QWidget | None = None) -> None:
+    def __init__(self, machine: Machine, parent: QWidget | None = None,
+                 models: Sequence[str] = ()) -> None:
         super().__init__(parent)
         self.setWindowTitle(texts.MACHINE_DIALOG_TITLE)
         self._base = machine
@@ -107,6 +110,14 @@ class MachineDialog(QDialog):
         self.spindle_power = _spin(0, 100, 2, " kW")
         self.spindle_power.setValue(machine.spindle_power)
         form.addRow(texts.MACHINE_SPINDLE_POWER, self.spindle_power)
+        self.model = QComboBox()
+        self.model.setObjectName("machine_model")
+        self.model.addItem(texts.MACHINE_MODEL_NONE, "")
+        for name in sorted({*models, *([machine.model] if machine.model else [])}):
+            self.model.addItem(name, name)
+        self.model.setCurrentIndex(max(self.model.findData(machine.model), 0))
+        self.model.setToolTip(texts.MACHINE_MODEL_TIP)
+        form.addRow(texts.MACHINE_MODEL, self.model)
         hint = QLabel(texts.MACHINE_ZERO_HINT)
         hint.setStyleSheet("color: #6b7280;")
         buttons = QDialogButtonBox(
@@ -144,4 +155,5 @@ class MachineDialog(QDialog):
             tool_sensor=(self.sensor_x.value(), self.sensor_y.value()),
             spindle=self.spindle.text().strip(),
             spindle_power=self.spindle_power.value(),
+            model=str(self.model.currentData() or ""),
         )

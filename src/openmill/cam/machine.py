@@ -64,6 +64,8 @@ class Machine:
     spindle: str = ""
     """Spindel (Bezeichnung, z. B. „HF-Spindel 2,2 kW“)."""
     spindle_power: float = 0.0
+    model: str = ""
+    """Ordner des 3D-Modells unter geometrie/maschinen/ ("" = keins)."""
     """Spindelleistung in kW."""
 
     def missing(self) -> list[str]:
@@ -115,6 +117,7 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
             tool_sensor=_range(d.get("tool_sensor", base.tool_sensor)),
             spindle=str(d.get("spindle", {}).get("name", "")),
             spindle_power=float(d.get("spindle", {}).get("power_kw", 0.0)),
+            model=str(d.get("model", "")),
         )
     except (TypeError, ValueError, IndexError, AttributeError) as exc:
         raise DataFileError(f"Maschine: ungültiger Wert ({exc}).") from None
@@ -148,6 +151,7 @@ def machine_to_dict(m: Machine) -> dict[str, Any]:
         "program_number_digits": m.program_number_digits,
         "tool_sensor": [_n(v) for v in m.tool_sensor],
         "spindle": {"name": m.spindle, "power_kw": _n(m.spindle_power)},
+        "model": m.model,
     }
 
 

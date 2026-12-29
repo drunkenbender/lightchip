@@ -147,3 +147,21 @@ def test_old_project_with_haas_machine_loads_as_haase() -> None:
     path = Path(__file__).resolve().parents[1] / "fixtures" / "beispiel.omp"
     assert '"machine": "haas"' in path.read_text(encoding="utf-8")
     assert load_project(path).machine == "haase_al1290"
+
+
+def test_machine_visible_and_model_choice(window: MainWindow, qtbot: QtBot) -> None:
+    from openmill.ui.dialogs.machine_dialog import MachineDialog
+
+    al1290 = window.store.machines["haase_al1290"]
+    dlg = MachineDialog(al1290, window, ["haase_al1065"])
+    qtbot.addWidget(dlg)
+    assert dlg.machine().model == ""
+    dlg.model.setCurrentIndex(dlg.model.findData("haase_al1065"))
+    assert dlg.machine().model == "haase_al1065"
+    window.set_machine_visible(True)  # AL1290 hat kein Modell → Hinweis, Knopf aus
+    assert window.machine_model is None and not window.machine_visible_action.isChecked()
+    window.project_page.save_machine(dlg.machine())
+    window.set_machine_visible(True)
+    assert window.machine_model is not None and window.machine_visible_action.isChecked()
+    window.set_machine_visible(False)
+    assert window.machine_model is None

@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "name": "HAASE AL1065 Profi",
+  "faktor": 10,
+  "drehung_z": 180,
+  "teile": [
+    {"datei": "basis.stl", "achse": "", "farbe": "#5b6573"},
+    {"datei": "x-achse.stl", "achse": "x", "farbe": "#9aa5b4"},
+    {"datei": "y-achse.stl", "achse": "y", "farbe": "#d08c3c"},
+    {"datei": "z-achse.stl", "achse": "z", "farbe": "#c9ced6"},
+    {"datei": "eurohals.stl", "achse": "z", "farbe": "#e6e9ee"}
+  ],
+  "werkzeugspitze": [0, 0, 24.8],
+  "werkstueck_nullpunkt": [0, 0],
+  "hoehenraster": [0],
+  "spindeln": []
+}

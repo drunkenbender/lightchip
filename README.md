@@ -126,6 +126,17 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.18 (Maschine in 3D, 29.12.2026): Neues Maschinenprofil „HAASE AL1065
+Profi“ (Verfahrweg 1055 × 660 × 124 mm, 6000/3000 mm/min, 25000 U/min, aus
+cncGraF-Datei). Austauschbare STL-Körper liegen im Benutzerordner unter
+`geometrie/` (`maschinen/<name>/` mit `aufbau.json`, `fraeser/`,
+`spannmittel/`; Beschreibung in `geometrie/LIESMICH.txt`). Ein Update legt
+dort nur Fehlendes an. Im Fenster „Maschine“ wählt „3D-Modell“ den Ordner;
+„Maschine sichtbar“ (Reiter Simulation) zeigt sie in der 3D-Ansicht, die
+Achsen fahren mit dem Werkzeug mit. „Ordner Geometrien“ öffnet den Ordner.
+Spindel, Spannzange und Höhenraster fehlen noch; die Werkzeugspitze sitzt
+vorläufig an der Unterkante der Eurohalsaufnahme.
+
 Ab 0.9.17: Die Maschine heißt überall richtig HAASE statt „Haas“
 (Maschinendatei `haase_al1290.json`, Postprozessor `haase_cncgraf.j2`). Alte
 Projekte, Maschinendateien und Postprozessor-Namen werden weiter gelesen und

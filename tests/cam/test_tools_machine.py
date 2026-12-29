@@ -195,4 +195,4 @@ def test_old_haas_machine_file_moves_with_own_values(tmp_path: Path) -> None:
     assert m.max_feed == 5000 and m.id == "haase_al1290"
     assert m.postprocessor == "haase_cncgraf.j2" and not old.exists()
     machines, errors = load_machines(tmp_path / "machines")
-    assert errors == [] and list(machines) == ["haase_al1290"]
+    assert errors == [] and sorted(machines) == ["haase_al1065", "haase_al1290"]

@@ -788,6 +788,16 @@ RIBBON_VIEW = "Ansicht"
 RIBBON_GEOMETRY = "Geometrie"
 RIBBON_NC = "NC-Pfade"
 RIBBON_SIM = "Simulation"
+MACHINE_MODEL = "3D-Modell:"
+MACHINE_MODEL_NONE = "(keins)"
+MACHINE_MODEL_TIP = ("Ordner unter geometrie/maschinen im OpenMill-Datenordner mit den "
+                     "STL-Baugruppen der Maschine")
+ACT_GEOMETRY_FOLDER = "Ordner\nGeometrien"
+ACT_GEOMETRY_FOLDER_TIP = ("Ordner mit den austauschbaren STL-Dateien öffnen "
+                           "(Maschinen, Fräser, Spannmittel)")
+MSG_NO_MACHINE_MODEL = ("Für die Maschine „{name}“ ist kein 3D-Modell eingetragen "
+                        "(Simulation → Maschine → 3D-Modell).")
+MSG_MACHINE_MODEL_ERROR = "3D-Modell der Maschine nicht lesbar: {error}"
 TB_BACK = "↩ Menüband"
 TB_BACK_TIP = "Diese Werkzeugleiste wieder ins Menüband zurücklegen"
 RGROUP_SIM = "Simulation"
@@ -802,8 +812,8 @@ ACT_STOCK_COLOR_TIP = "Farbe des Rohteils wählen"
 ACT_FIXTURES_VISIBLE = "Spannmittel\nsichtbar"
 ACT_FIXTURES_VISIBLE_TIP = "Spannmittel zeigen oder ausblenden"
 ACT_MACHINE_VISIBLE = "Maschine\nsichtbar"
-ACT_MACHINE_VISIBLE_TIP = ("Maschine in der Simulation zeigen – kommt, sobald das 3D-Modell der "
-                           "Maschine (STL je Achse) eingebunden ist.")
+ACT_MACHINE_VISIBLE_TIP = ("Maschine in der 3D-Simulation zeigen (STL-Baugruppen aus dem "
+                           "Ordner Geometrien, fährt mit dem Werkzeug mit)")
 ACT_FIXTURES = "Spannmittel"
 ACT_FIXTURES_TIP = "Vakuumtisch, Schraubstock oder Spanneisen mit Maßen und Lage festlegen"
 ACT_MACHINE_SETUP = "Maschine"
