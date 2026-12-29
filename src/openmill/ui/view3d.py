@@ -46,7 +46,8 @@ def downsample(z: np.ndarray, size: int) -> np.ndarray:
     if r == 0 or c == 0:
         return z.copy()
     blocks = z[:r, :c].reshape(r // step, step, c // step, step)
-    return blocks.min(axis=(1, 3))
+    out: np.ndarray = np.asarray(blocks.min(axis=(1, 3)))
+    return out
 
 
 class HeightmapView3D(QWidget):

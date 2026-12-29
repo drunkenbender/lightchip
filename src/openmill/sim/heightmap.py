@@ -387,6 +387,7 @@ def depth_colors(hm: Heightmap) -> np.ndarray:
     through = z <= hm.bottom + 1e-3
     rgb = np.where(through[..., None], np.array([25, 25, 30], dtype=np.float32), rgb)
     gy, gx = np.gradient(z.astype(np.float32), hm.cell)
-    shade = np.clip(1.0 + 0.35 * (gx - gy) / np.sqrt(1 + gx * gx + gy * gy), 0.6, 1.3)
+    shade: np.ndarray = np.asarray(
+        np.clip(1.0 + 0.35 * (gx - gy) / np.sqrt(1 + gx * gx + gy * gy), 0.6, 1.3))
     rgb = np.clip(rgb * shade[..., None], 0, 255).astype(np.uint8)
     return np.ascontiguousarray(rgb[::-1])
