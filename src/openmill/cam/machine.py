@@ -65,6 +65,8 @@ class Machine:
     """Spindel (Bezeichnung, z. B. „HF-Spindel 2,2 kW“)."""
     spindle_power: float = 0.0
     model: str = ""
+    park: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """Startpunkt (Werkzeugwechselpunkt) in Maschinenkoordinaten, Z 0 = unten."""
     """Ordner des 3D-Modells unter geometrie/maschinen/ ("" = keins)."""
     """Spindelleistung in kW."""
 
@@ -86,6 +88,11 @@ class Machine:
 
 def _range(value: Any) -> Range:
     return (float(value[0]), float(value[1]))
+
+
+def _park(value: Any) -> tuple[float, float, float]:
+    x, y, z = (float(v) for v in value)
+    return (x, y, z)
 
 
 def machine_from_dict(data: dict[str, Any]) -> Machine:
@@ -118,6 +125,7 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
             spindle=str(d.get("spindle", {}).get("name", "")),
             spindle_power=float(d.get("spindle", {}).get("power_kw", 0.0)),
             model=str(d.get("model", "")),
+            park=_park(d.get("park", [0, 0, 0])),
         )
     except (TypeError, ValueError, IndexError, AttributeError) as exc:
         raise DataFileError(f"Maschine: ungültiger Wert ({exc}).") from None
@@ -152,6 +160,7 @@ def machine_to_dict(m: Machine) -> dict[str, Any]:
         "tool_sensor": [_n(v) for v in m.tool_sensor],
         "spindle": {"name": m.spindle, "power_kw": _n(m.spindle_power)},
         "model": m.model,
+        "park": [_n(v) for v in m.park],
     }
 
 

@@ -393,6 +393,9 @@ class SolidSimView(QOpenGLWidget):
         self.machine: MachineModel | None = None
         """3D-Modell der Maschine (None = nicht zeigen)."""
         self.stock_thickness = 0.0
+        self.machine_pos: tuple[float, float, float] | None = None
+        """Maschinenposition beim Handfahren (Maschinenkoordinaten); None = folgt
+        dem Werkzeug der Simulation."""
         self._need_machine = False
         self.machine_ranges: list[tuple[int, int, str, tuple[float, float, float]]] = []
         self.moves: list[Move] = []
@@ -433,13 +436,35 @@ class SolidSimView(QOpenGLWidget):
         self.stock_thickness = stock_thickness
         self.update()
 
-    def machine_offsets(self) -> dict[str, tuple[float, float, float]]:
-        """Verschiebung je Achse (Modellkoordinaten) für die aktuelle Werkzeuglage."""
+    def set_machine_pos(self, pos: tuple[float, float, float] | None) -> None:
+        """Maschine von Hand an eine Position stellen (Maschinenkoordinaten)."""
+        self.machine_pos = pos
+        self.update()
+
+    def current_machine_pos(self) -> tuple[float, float, float] | None:
+        """Wo die Maschine gerade steht (Maschinenkoordinaten)."""
         m = self.machine
         if m is None:
+            return None
+        if self.machine_pos is not None:
+            return self.machine_pos
+        if self.tool_pos is not None:
+            return m.work_to_machine(self.tool_pos, self.stock_thickness)
+        return (0.0, 0.0, 0.0)
+
+    def machine_offsets(self) -> dict[str, tuple[float, float, float]]:
+        """Verschiebung je Achse (Modellkoordinaten) für die aktuelle Lage."""
+        m = self.machine
+        pos = self.current_machine_pos()
+        if m is None or pos is None:
             return {}
-        tip = None if self.tool_pos is None else m.to_model(self.tool_pos, self.stock_thickness)
-        return m.offsets(tip)
+        return m.axis_offsets(pos)
+
+    def drawn_tool_pos(self) -> tuple[float, float, float] | None:
+        """Werkzeugspitze zum Zeichnen: beim Handfahren hängt sie an der Maschine."""
+        if self.machine is not None and self.machine_pos is not None:
+            return self.machine.machine_to_work(self.machine_pos, self.stock_thickness)
+        return self.tool_pos
 
     def machine_shift(self) -> QVector3D:
         """Verschiebung Modell → Werkstückkoordinaten (Gegenstück zu ``to_model``)."""
@@ -456,6 +481,8 @@ class SolidSimView(QOpenGLWidget):
         if tool is not self.tool:
             self._need_tool = True
         self.tool = tool
+        if pos is not None and pos != self.tool_pos:
+            self.machine_pos = None  # Simulation läuft: Maschine folgt dem Werkzeug
         self.tool_pos = pos
         self.update()
 
@@ -734,10 +761,11 @@ class SolidSimView(QOpenGLWidget):
             self.line_vao.bind()
             gl.glDrawArrays(GL_LINES, 0, self.line_count)
             self.line_vao.release()
-        if self.tool_ranges and self.tool_pos is not None and self.alpha["tool"] > 0.01:
+        tool_pos = self.drawn_tool_pos()
+        if self.tool_ranges and tool_pos is not None and self.alpha["tool"] > 0.01:
             self.lit.bind()
             self.lit.setUniformValue("mvp", mvp)
-            self.lit.setUniformValue("offset", QVector3D(*self.tool_pos))
+            self.lit.setUniformValue("offset", QVector3D(*tool_pos))
             self.lit.setUniformValue1f("alpha", self.alpha["tool"])
             self.tool_vao.bind()
             for first, count, color in self.tool_ranges:

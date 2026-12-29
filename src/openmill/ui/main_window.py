@@ -61,6 +61,7 @@ from PySide6.QtWidgets import (
 from openmill import __version__
 from openmill.cam.datafiles import DataFileError, default_data_dir
 from openmill.cam.fixtures import Fixture
+from openmill.cam.machine import Machine
 from openmill.cam.machine_model import MachineModel, list_models, load_model
 from openmill.cam.operations import Operation
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, stock_rect
@@ -84,6 +85,7 @@ from openmill.ui.draw_page import DrawPage
 from openmill.ui.gcode_page import GcodePage
 from openmill.ui.icons import icon
 from openmill.ui.operations_model import OperationsModel
+from openmill.ui.panels.jog_panel import JogPanel
 from openmill.ui.panels.layers import LayersPanel
 from openmill.ui.panels.machine_tree import MachineTree
 from openmill.ui.panels.operations import OperationsPanel
@@ -213,6 +215,14 @@ class MainWindow(QMainWindow):
         self.simulation_page = SimulationPage(
             lambda: self.store.tools, lambda: self.project.stock, self.project_page.machine
         )
+        # Maschine in der Simulation von Hand fahren
+        self.jog_panel = JogPanel()
+        self.jog_panel.setEnabled(False)
+        self.jog_panel.setToolTip(texts.JOG_NEED_MODEL)
+        self.jog_panel.moved.connect(self._jog_moved)
+        panel_layout = self.simulation_page.panel.layout()
+        if isinstance(panel_layout, QVBoxLayout):
+            panel_layout.insertWidget(5, self.jog_panel)
         self._dock_before_backstage: list[bool] | None = None
         self._extra_modified = False
         """Bild, Rohteil oder Maschine seit dem Speichern geändert (nicht im Undo der Zeichnung)."""
@@ -844,10 +854,29 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage(texts.MSG_MACHINE_NO_3D, 10000)
         self.machine_visible_action.setChecked(self.machine_model is not None)
         self._show_machine_in_sim()
+        self.jog_panel.setEnabled(self.machine_model is not None)
+        if self.machine_model is not None:
+            self._setup_jog(self.project_page.machine(), name)
         if self.machine_model is not None:
             self.show_sim_view()
             if self.simulation_page.solid is not None:
                 self.simulation_page.views.setCurrentWidget(self.simulation_page.solid)
+
+    def _setup_jog(self, machine: Machine, model: str) -> None:
+        """Fahrfeld auf die Maschine einstellen: Startpunkt, Verfahrweg, Eilgang."""
+        park = machine.park
+        if park == (0.0, 0.0, 0.0):  # eigenes Profil ohne Startpunkt: den des Modells
+            park = next((m.park for m in self.store.machines.values()
+                         if m.model == model and m.park != (0.0, 0.0, 0.0)), park)
+        spans = [abs(hi - lo) for lo, hi in (machine.travel_x, machine.travel_y,
+                                             machine.travel_z)]
+        limits = ((0.0, 0.0, 0.0), (spans[0], spans[1], spans[2])) if any(spans) else None
+        self.jog_panel.setup(park, limits, machine.rapid_feed)
+
+    def _jog_moved(self, pos: tuple[float, float, float]) -> None:
+        solid = self.simulation_page.solid
+        if solid is not None:
+            solid.set_machine_pos(pos)
 
     def _show_machine_in_sim(self) -> None:
         solid = self.simulation_page.solid

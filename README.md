@@ -126,6 +126,12 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.20: „Maschine fahren (nur Simulation)“ im Projektmanager unter
+Simulation: Knöpfe X−/X+, Y−/Y+, Z−/Z+ mit Schrittweite, Zielfelder X/Y/Z,
+Eilgang oder eigener Vorschub, Stopp und Startpunkt. Maschinenkoordinaten,
+Z 0 = unten. Neuer Wert „Startpunkt“ im Maschinenprofil (AL1065: X 840,
+Y 640, Z 124); dort steht die Maschine beim Einschalten.
+
 Ab 0.9.19: „Maschine sichtbar“ geht auch bei Maschinen ohne eingetragenes
 3D-Modell an und zeigt dann das vorhandene Modell (Hinweis in der Statuszeile).
 Fenstertitel „Projekt & Rohteil“ ohne doppeltes &.

@@ -37,5 +37,10 @@
   "arc_mode": "IJ",
   "decimals": 3,
   "program_number_digits": 5,
-  "model": "haase_al1065"
+  "model": "haase_al1065",
+  "park": [
+    840,
+    640,
+    124
+  ]
 }

@@ -52,6 +52,25 @@ class MachineModel:
         """Punkt in Werkstückkoordinaten → Modellkoordinaten (Rohteil liegt auf Z 0)."""
         return (p[0] + self.work_zero[0], p[1] + self.work_zero[1], p[2] + stock_thickness)
 
+    def work_to_machine(self, p: tuple[float, float, float],
+                        stock_thickness: float) -> tuple[float, float, float]:
+        """Werkzeugspitze in Werkstückkoordinaten → Maschinenkoordinaten (Z 0 = unten)."""
+        m = self.to_model(p, stock_thickness)
+        return (m[0] - self.tip[0], m[1] - self.tip[1], m[2] - self.tip[2])
+
+    def machine_to_work(self, pos: tuple[float, float, float],
+                        stock_thickness: float) -> tuple[float, float, float]:
+        """Maschinenkoordinaten → Werkzeugspitze in Werkstückkoordinaten."""
+        return (pos[0] + self.tip[0] - self.work_zero[0],
+                pos[1] + self.tip[1] - self.work_zero[1],
+                pos[2] + self.tip[2] - stock_thickness)
+
+    def axis_offsets(self, pos: tuple[float, float, float]
+                     ) -> dict[str, tuple[float, float, float]]:
+        """Verschiebung je Achse für eine Maschinenposition (gezeichnet = X0 Y0 Z0)."""
+        x, y, z = pos
+        return {"": (0.0, 0.0, 0.0), "x": (x, 0.0, 0.0), "y": (x, y, 0.0), "z": (x, y, z)}
+
     def offsets(self, tip: tuple[float, float, float] | None
                 ) -> dict[str, tuple[float, float, float]]:
         """Verschiebung je Achse, damit die Werkzeugspitze bei ``tip`` steht

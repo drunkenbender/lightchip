@@ -167,3 +167,43 @@ def test_machine_visible_and_model_choice(window: MainWindow, qtbot: QtBot) -> N
     assert window.machine_model is not None and window.machine_visible_action.isChecked()
     window.set_machine_visible(False)
     assert window.machine_model is None
+
+
+def test_jog_motion_and_clamp() -> None:
+    from openmill.ui.panels.jog_panel import JogMotion, clamp
+
+    m = JogMotion((0.0, 0.0, 0.0), (100.0, 0.0, 0.0), 6000.0)  # 100 mm/s
+    assert m.advance(0.5) == pytest.approx((50.0, 0.0, 0.0))
+    assert m.advance(1.0) == (100.0, 0.0, 0.0) and m.done
+    assert clamp((2000.0, -5.0, 50.0), ((0, 0, 0), (1055, 660, 124))) == (1055, 0, 50.0)
+
+
+def test_jog_panel_starts_at_park_and_steps(window: MainWindow, qtbot: QtBot) -> None:
+    from openmill.cam.machine_model import load_model
+    from openmill.ui.panels.jog_panel import JogPanel
+
+    al1065 = window.store.machines["haase_al1065"]
+    assert al1065.park == (840.0, 640.0, 124.0)
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1065"))
+    window.set_machine_visible(True)
+    jog = window.jog_panel
+    assert jog.isEnabled() and jog.position == (840.0, 640.0, 124.0)
+    seen: list[object] = []
+    jog.moved.connect(seen.append)
+    jog.findChild(type(jog.go_button), "jog_zp").click()  # oben am Anschlag
+    assert jog.position[2] == 124.0
+    jog.findChild(type(jog.go_button), "jog_xm").click()
+    assert jog.position == (830.0, 640.0, 124.0) and seen
+    jog.target[0].setValue(100.0)
+    jog.go()
+    for _ in range(1000):
+        jog.tick(0.1)
+        if jog.motion is None:
+            break
+    assert jog.position == (100.0, 640.0, 124.0)
+    # Werkzeugspitze hängt an der Maschine
+    model = load_model(window.store.models_dir / "haase_al1065")
+    work = model.machine_to_work(jog.position, 35.0)
+    assert model.work_to_machine(work, 35.0) == pytest.approx(jog.position)
+    assert isinstance(jog, JogPanel)

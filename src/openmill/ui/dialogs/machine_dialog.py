@@ -110,6 +110,16 @@ class MachineDialog(QDialog):
         self.spindle_power = _spin(0, 100, 2, " kW")
         self.spindle_power.setValue(machine.spindle_power)
         form.addRow(texts.MACHINE_SPINDLE_POWER, self.spindle_power)
+        park = QHBoxLayout()
+        self.park: list[QDoubleSpinBox] = []
+        for axis, value in zip("XYZ", machine.park, strict=True):
+            box = _spin(-10000, 10000, 1, " mm")
+            box.setValue(value)
+            box.setObjectName(f"park_{axis.lower()}")
+            park.addWidget(QLabel(axis))
+            park.addWidget(box)
+            self.park.append(box)
+        form.addRow(texts.MACHINE_PARK, park)
         self.model = QComboBox()
         self.model.setObjectName("machine_model")
         self.model.addItem(texts.MACHINE_MODEL_NONE, "")
@@ -156,4 +166,5 @@ class MachineDialog(QDialog):
             spindle=self.spindle.text().strip(),
             spindle_power=self.spindle_power.value(),
             model=str(self.model.currentData() or ""),
+            park=(self.park[0].value(), self.park[1].value(), self.park[2].value()),
         )
