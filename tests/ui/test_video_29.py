@@ -158,8 +158,10 @@ def test_machine_visible_and_model_choice(window: MainWindow, qtbot: QtBot) -> N
     assert dlg.machine().model == ""
     dlg.model.setCurrentIndex(dlg.model.findData("haase_al1065"))
     assert dlg.machine().model == "haase_al1065"
-    window.set_machine_visible(True)  # AL1290 hat kein Modell → Hinweis, Knopf aus
-    assert window.machine_model is None and not window.machine_visible_action.isChecked()
+    window.set_machine_visible(True)  # AL1290 hat kein Modell → vorhandenes zeigen
+    assert window.machine_model is not None and window.machine_visible_action.isChecked()
+    msg = window.statusBar().currentMessage()
+    assert "haase_al1065" in msg or "OpenGL" in msg
     window.project_page.save_machine(dlg.machine())
     window.set_machine_visible(True)
     assert window.machine_model is not None and window.machine_visible_action.isChecked()

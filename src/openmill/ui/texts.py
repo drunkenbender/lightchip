@@ -797,6 +797,10 @@ ACT_GEOMETRY_FOLDER_TIP = ("Ordner mit den austauschbaren STL-Dateien öffnen "
                            "(Maschinen, Fräser, Spannmittel)")
 MSG_NO_MACHINE_MODEL = ("Für die Maschine „{name}“ ist kein 3D-Modell eingetragen "
                         "(Simulation → Maschine → 3D-Modell).")
+MSG_MACHINE_MODEL_FALLBACK = ("„{name}“ hat kein eigenes 3D-Modell – gezeigt wird „{model}“ "
+                              "(Maschine → 3D-Modell).")
+MSG_MACHINE_NO_3D = ("Die 3D-Ansicht läuft auf diesem PC nicht (OpenGL 3.3 fehlt), deshalb "
+                     "kann die Maschine nicht gezeigt werden.")
 MSG_MACHINE_MODEL_ERROR = "3D-Modell der Maschine nicht lesbar: {error}"
 TB_BACK = "↩ Menüband"
 TB_BACK_TIP = "Diese Werkzeugleiste wieder ins Menüband zurücklegen"

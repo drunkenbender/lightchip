@@ -61,7 +61,7 @@ from PySide6.QtWidgets import (
 from openmill import __version__
 from openmill.cam.datafiles import DataFileError, default_data_dir
 from openmill.cam.fixtures import Fixture
-from openmill.cam.machine_model import MachineModel, load_model
+from openmill.cam.machine_model import MachineModel, list_models, load_model
 from openmill.cam.operations import Operation
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, stock_rect
 from openmill.cam.templates import Template, template_from_ops
@@ -226,7 +226,7 @@ class MainWindow(QMainWindow):
         # mit Kreuz bzw. „Schließen“. Der Platz in der Seitenleiste bleibt leer.
         self.project_window = QDialog(self)
         self.project_window.setObjectName("project_window")
-        self.project_window.setWindowTitle(texts.PAGE_PROJECT)
+        self.project_window.setWindowTitle(texts.PAGE_PROJECT.replace("&&", "&"))
         self.project_window.setModal(False)
         pw_layout = QVBoxLayout(self.project_window)
         pw_layout.addWidget(self.project_page, 1)
@@ -822,15 +822,26 @@ class MainWindow(QMainWindow):
         self.machine_model = None
         if on:
             machine = self.project_page.machine()
-            if not machine.model:
+            name = machine.model
+            available = list_models(self.store.models_dir)
+            if not name and available:
+                # Knopf ging bei der AL1290 nicht an – dann das
+                # vorhandene Modell zeigen und sagen, welches es ist
+                name = available[0]
                 self.statusBar().showMessage(
-                    texts.MSG_NO_MACHINE_MODEL.format(name=machine.name), 8000)
+                    texts.MSG_MACHINE_MODEL_FALLBACK.format(name=machine.name, model=name),
+                    10000)
+            if not name:
+                self.statusBar().showMessage(
+                    texts.MSG_NO_MACHINE_MODEL.format(name=machine.name), 10000)
             else:
                 try:
-                    self.machine_model = load_model(self.store.models_dir / machine.model)
+                    self.machine_model = load_model(self.store.models_dir / name)
                 except (OSError, DataFileError) as exc:
                     self.statusBar().showMessage(
-                        texts.MSG_MACHINE_MODEL_ERROR.format(error=exc), 8000)
+                        texts.MSG_MACHINE_MODEL_ERROR.format(error=exc), 15000)
+            if self.machine_model is not None and self.simulation_page.solid is None:
+                self.statusBar().showMessage(texts.MSG_MACHINE_NO_3D, 10000)
         self.machine_visible_action.setChecked(self.machine_model is not None)
         self._show_machine_in_sim()
         if self.machine_model is not None:

@@ -126,6 +126,10 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.19: „Maschine sichtbar“ geht auch bei Maschinen ohne eingetragenes
+3D-Modell an und zeigt dann das vorhandene Modell (Hinweis in der Statuszeile).
+Fenstertitel „Projekt & Rohteil“ ohne doppeltes &.
+
 Ab 0.9.18 (Maschine in 3D, 29.12.2026): Neues Maschinenprofil „HAASE AL1065
 Profi“ (Verfahrweg 1055 × 660 × 124 mm, 6000/3000 mm/min, 25000 U/min, aus
 cncGraF-Datei). Austauschbare STL-Körper liegen im Benutzerordner unter
