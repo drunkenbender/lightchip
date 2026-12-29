@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QComboBox,
@@ -240,6 +240,7 @@ class SimulationPage(QWidget):
         """Liefert eine Meldung, wenn gerade etwas anstößt (setzt das Hauptfenster)."""
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
+        self.clock = QElapsedTimer()
         self.timer.timeout.connect(self._tick)
         self._update_controls()
 
@@ -425,6 +426,7 @@ class SimulationPage(QWidget):
             return
         if self.sim is not None and self.sim.done:
             self.sim.reset()
+        self.clock.start()
         self.timer.start()
         self._set_playing(True)
 
@@ -453,7 +455,10 @@ class SimulationPage(QWidget):
             self.timer.stop()
             self._set_playing(False)
             return
-        sim.advance(self.mm_per_tick())
+        # lief viel zu langsam – zählt jetzt die echte Zeit, auch
+        # wenn das Zeichnen (Maschine in 3D) länger als ein Takt dauert
+        ticks = self.clock.restart() / TICK_MS if self.clock.isValid() else 1.0
+        sim.advance(self.mm_per_tick() * min(max(ticks, 1.0), 10.0))
         self._redraw()
         message = self.collision_check() if self.collision_check is not None else ""
         if message:

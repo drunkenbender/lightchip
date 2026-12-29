@@ -174,8 +174,8 @@ def tool_mesh(tool: Tool) -> tuple[np.ndarray, list[tuple[int, int, tuple[float,
     Liefert Ecken (x, y, z, nx, ny, nz) und Teile (erste Ecke, Anzahl, Farbe).
     """
     r = max(tool.diameter / 2.0, 0.2)
-    flute = max(min(tool.flute_length, tool.length), r)
-    length = max(tool.length, flute + 5.0)
+    flute = max(min(tool.flute_length, tool.stickout), r)
+    length = max(tool.stickout, flute + 5.0)
     holder_r = max(r * 2.2, 14.0)
     parts: list[tuple[float, float, float, float]] = [
         (r, r, 0.0, flute),                       # Schneide
@@ -394,8 +394,10 @@ class SolidSimView(QOpenGLWidget):
         self.fixture_count = 0
         self.machine: MachineModel | None = None
         """3D-Modell der Maschine (None = nicht zeigen)."""
-        self.work_zero: tuple[float, float, float] = (0.0, 0.0, 0.0)
-        """Werkstücknullpunkt in Maschinenkoordinaten (nur Simulation)."""
+        self.zero_xy: tuple[float, float] | None = None
+        """Werkstücknullpunkt X/Y (Maschinenkoordinaten, nur Simulation)."""
+        self.stock_thickness = 0.0
+        self.show_stock = True
         self.machine_pos: tuple[float, float, float] | None = None
         """Maschinenposition beim Handfahren (Maschinenkoordinaten); None = folgt
         dem Werkzeug der Simulation."""
@@ -430,14 +432,27 @@ class SolidSimView(QOpenGLWidget):
         self._need_fixtures = True
         self.update()
 
+    @property
+    def work_zero(self) -> tuple[float, float, float]:
+        """Werkstücknullpunkt; Z folgt der Ausspannlänge des aktuellen Fräsers."""
+        if self.machine is None:
+            return (0.0, 0.0, 0.0)
+        return self.machine.work_zero_at(self.zero_xy, self.stock_thickness, self.stickout())
+
+    def set_stock_visible(self, on: bool) -> None:
+        self.show_stock = on
+        self.update()
+
     def set_machine(self, model: MachineModel | None,
-                    work_zero: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
+                    zero_xy: tuple[float, float] | None = None,
+                    stock_thickness: float = 0.0) -> None:
         """Maschine aus STL-Baugruppen zeigen; sie fährt mit dem Werkzeug mit."""
         if model is not self.machine:
             self._need_machine = True
             self._fitted = False
         self.machine = model
-        self.work_zero = work_zero
+        self.zero_xy = zero_xy
+        self.stock_thickness = stock_thickness
         self.update()
 
     def set_machine_pos(self, pos: tuple[float, float, float] | None) -> None:
@@ -482,7 +497,7 @@ class SolidSimView(QOpenGLWidget):
 
     def stickout(self) -> float:
         """Ausspannlänge des aktuellen Werkzeugs (0 ohne Werkzeug)."""
-        return self.tool.length if self.tool is not None else 0.0
+        return self.tool.stickout if self.tool is not None else 0.0
 
     def machine_shift(self) -> QVector3D:
         """Verschiebung Modell → Werkstückkoordinaten (Gegenstück zu ``to_model``)."""
@@ -765,7 +780,8 @@ class SolidSimView(QOpenGLWidget):
                 self._upload(self.fix_vao, self.fix_vbo, self.lit, mesh)
         mvp, eye = self.matrices()
         self._draw_machine(mvp)
-        self._draw_stock(hm, mvp, eye)
+        if self.show_stock:
+            self._draw_stock(hm, mvp, eye)
         if self.fixture_count:
             self.lit.bind()
             self.lit.setUniformValue("mvp", mvp)
@@ -790,7 +806,8 @@ class SolidSimView(QOpenGLWidget):
             self.lit.setUniformValue1f("alpha", self.alpha["tool"])
             self.tool_vao.bind()
             tool_hit = any(part == TOOL_PART for part, _ in self.collisions())
-            for first, count, color in self.tool_ranges:
+            ranges = self.tool_ranges[:2] if self.machine_ranges else self.tool_ranges
+            for first, count, color in ranges:  # mit Maschine: Spannzange aus dem Modell
                 self.lit.setUniformValue(
                     "base", QVector3D(*(COLLISION_COLOR if tool_hit else color)))
                 gl.glDrawArrays(GL_TRIANGLES, first, count)

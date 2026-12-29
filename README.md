@@ -126,6 +126,15 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.23: Fahren und Abspielen laufen in echter
+Zeit. Eilgang je Achse (AL1065: X/Y 9000, Z 3000 mm/min; neues Feld „Eilgang
+Z“). Anfahren wie an der Maschine: erst Z frei, dann X/Y gemeinsam, dann Z;
+den Werkstücknullpunkt erst X/Y, dann Z. Knöpfe „↓ X/Y/Z“ übernehmen die
+aktuelle Spindelkoordinate ins Zielfeld. Werkstücknullpunkt-Z = Oberseite
+des Werkstücks, das auf dem T-Nutentisch liegt (berechnet). Fräser ragen mit
+L3 (Freischliff) aus der Spannzange, die alte Halteranzeige entfällt, wenn
+die Maschine sichtbar ist. „Rohteil sichtbar“ wirkt auch in der 3D-Simulation.
+
 Ab 0.9.22: Kollisionsanzeige. Fährt der Fräser, die Spannzangenmutter oder
 eine andere Baugruppe der Z-Achse in den Tisch (aufbau.json: `tisch_z`), hält
 die Simulation bzw. das Handfahren an, die Teile werden rot und die

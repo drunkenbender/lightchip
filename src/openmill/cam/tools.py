@@ -85,6 +85,12 @@ class Tool:
     def radius(self) -> float:
         return self.diameter / 2.0
 
+    @property
+    def stickout(self) -> float:
+        """So weit ragt der Fräser aus der Spannzange: Freischliff L3, wenn
+        bekannt (vhf-Fräser stehen mit L3 heraus), sonst Ausspannlänge."""
+        return self.reach if self.reach > 0 else self.length
+
     def problems(self) -> list[str]:
         """Unsinnige Eingaben als deutsche Meldungen (leer = alles gut)."""
         p: list[str] = []

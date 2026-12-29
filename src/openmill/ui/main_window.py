@@ -883,19 +883,23 @@ class MainWindow(QMainWindow):
         if keep_position:
             self.jog_panel.limits = limits
             self.jog_panel.rapid = machine.rapid_feed or self.jog_panel.rapid
+            self.jog_panel.rapid_z = machine.rapid_feed_z or self.jog_panel.rapid
         else:
-            self.jog_panel.setup(park, limits, machine.rapid_feed)
+            self.jog_panel.setup(park, limits, machine.rapid_feed, machine.rapid_feed_z)
         self.jog_panel.set_point("zero", self.sim_work_zero())
         self.jog_panel.set_point("park", park)
         self.jog_panel.set_point("sensor", (*machine.tool_sensor, machine.tool_sensor_z))
 
+    def _zero_xy(self) -> tuple[float, float] | None:
+        z = self.project.sim_work_zero
+        return None if z is None else (z[0], z[1])
+
     def sim_work_zero(self) -> tuple[float, float, float]:
-        """Werkstücknullpunkt der Simulation (Maschinenkoordinaten)."""
-        if self.project.sim_work_zero is not None:
-            return self.project.sim_work_zero
+        """Werkstücknullpunkt der Simulation (Maschinenkoordinaten); Z = Oberseite
+        Werkstück, das auf dem T-Nutentisch liegt."""
         if self.machine_model is not None:
-            return self.machine_model.default_work_zero(self.project.stock.size[2],
-                                                        self._sim_stickout())
+            return self.machine_model.work_zero_at(self._zero_xy(), self.project.stock.size[2],
+                                                   self._sim_stickout())
         return (0.0, 0.0, self.project.stock.size[2])
 
     def _sim_stickout(self) -> float:
@@ -903,16 +907,17 @@ class MainWindow(QMainWindow):
         Werkzeug der Bibliothek."""
         solid = self.simulation_page.solid
         if solid is not None and solid.tool is not None:
-            return solid.tool.length
+            return solid.tool.stickout
         tools = list(self.store.tools.values())
-        return tools[0].length if tools else 0.0
+        return tools[0].stickout if tools else 0.0
 
     def _point_changed(self, key: str, pos: tuple[float, float, float]) -> None:
         """Maschinenpunkt aus dem Fahrfeld übernehmen (nur Simulation, nie G-Code)."""
         if key == "zero":
-            self.project.sim_work_zero = pos
+            self.project.sim_work_zero = pos  # Z wird aus Werkstück und Tisch berechnet
             self._mark_modified()
             self._show_machine_in_sim()
+            self.jog_panel.set_point("zero", self.sim_work_zero())
             return
         machine = self.project_page.machine()
         if key == "park":
@@ -949,7 +954,7 @@ class MainWindow(QMainWindow):
             if work is None:
                 return ""
             pos = model.work_to_machine(work, zero)
-        stickout = tool.length if tool is not None else 0.0
+        stickout = tool.stickout if tool is not None else 0.0
         radius = tool.radius if tool is not None else 0.0
         fixtures = ([(f.name, f.box()) for f in self.project.fixtures]
                     if self.canvas.show_fixtures else [])
@@ -967,7 +972,7 @@ class MainWindow(QMainWindow):
         if solid is not None:
             if solid.tool is None and self.store.tools:  # Fräser in der Spannzange zeigen
                 solid.set_tool(next(iter(self.store.tools.values())), solid.tool_pos)
-            solid.set_machine(self.machine_model, self.sim_work_zero())
+            solid.set_machine(self.machine_model, self._zero_xy(), self.project.stock.size[2])
 
     def open_geometry_folder(self) -> None:
         """Ordner mit den austauschbaren STL-Dateien im Explorer öffnen."""
@@ -981,7 +986,7 @@ class MainWindow(QMainWindow):
             return
         on = self.canvas.show_fixtures
         solid.set_fixtures([f.box() for f in self.project.fixtures] if on else [])
-        solid.set_machine(self.machine_model, self.sim_work_zero())
+        solid.set_machine(self.machine_model, self._zero_xy(), self.project.stock.size[2])
         c = self.canvas.stock_color
         solid.set_wood((c.redF(), c.greenF(), c.blueF()))
 
@@ -1010,6 +1015,8 @@ class MainWindow(QMainWindow):
         self.canvas.show_stock = on
         self.canvas.update()
         self.draw_page.wire_view.update()
+        if self.simulation_page.solid is not None:  # gilt auch in der 3D-Simulation
+            self.simulation_page.solid.set_stock_visible(on)
         if hasattr(self, "stock_visible_action") and self.stock_visible_action.isChecked() != on:
             self.stock_visible_action.setChecked(on)
         if self.layers_panel.stock_visible != on:

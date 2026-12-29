@@ -131,7 +131,8 @@ LEGACY_FILES: dict[str, list[dict[str, Any]]] = {
         "work_offsets": ["G54", "G55", "G56", "G57", "G58", "G59"], "safe_z": 50.0,
         "retract": "G53 G49 Z0.", "postprocessor": "haase_cncgraf.j2", "arc_mode": "IJ",
         "decimals": 3, "program_number_digits": 5, "model": "haase_al1065", **extra,
-    } for rpm, extra in ((0, {}), (25000, {}), (25000, {"park": [840, 640, 124]}))],
+    } for rpm, extra in ((0, {}), (25000, {}), (25000, {"park": [840, 640, 124]}), (25000, {
+        "park": [840, 640, 124], "tool_sensor": [984.86, 656.37], "tool_sensor_z": 0}))],
     # 0.9.18–0.9.21: AL1065 ohne Spindel/Spannzangenmutter bzw. ohne tisch_z
     "geometrie/maschinen/haase_al1065/aufbau.json": [
         {'format_version': 1,

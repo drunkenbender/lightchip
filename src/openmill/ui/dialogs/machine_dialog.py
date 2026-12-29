@@ -84,6 +84,10 @@ class MachineDialog(QDialog):
         form.addRow(texts.MACHINE_MAX_RPM, self.max_rpm)
         form.addRow(texts.MACHINE_MAX_FEED, self.max_feed)
         form.addRow(texts.MACHINE_RAPID, self.rapid)
+        self.rapid_z = _spin(0, 200000, 0, " mm/min")
+        self.rapid_z.setValue(machine.rapid_feed_z)
+        self.rapid_z.setSpecialValueText(texts.MACHINE_RAPID_Z_SAME)
+        form.addRow(texts.MACHINE_RAPID_Z, self.rapid_z)
         form.addRow(texts.MACHINE_SLOTS, self.slots)
         form.addRow(texts.MACHINE_TC_COMMAND, self.tc_command)
         form.addRow(texts.MACHINE_WORK_OFFSETS, self.work_offsets)
@@ -153,6 +157,7 @@ class MachineDialog(QDialog):
             max_rpm=self.max_rpm.value(),
             max_feed=self.max_feed.value(),
             rapid_feed=self.rapid.value(),
+            rapid_feed_z=self.rapid_z.value(),
             tool_slots=self.slots.value(),
             tool_change_command=self.tc_command.text().strip(),
             work_offsets=offsets or self._base.work_offsets,

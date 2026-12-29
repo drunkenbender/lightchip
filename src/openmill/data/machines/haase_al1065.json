@@ -18,7 +18,7 @@
   },
   "max_rpm": 25000,
   "max_feed": 6000,
-  "rapid_feed": 6000,
+  "rapid_feed": 9000,
   "tool_changer": {
     "slots": 0,
     "command": "T{n} M06"
@@ -47,5 +47,6 @@
     984.86,
     656.37
   ],
-  "tool_sensor_z": 0
+  "tool_sensor_z": 0,
+  "rapid_feed_z": 3000
 }

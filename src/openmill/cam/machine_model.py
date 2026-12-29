@@ -86,13 +86,14 @@ class MachineModel:
                     hits.append((TOOL_PART, name))
         return hits
 
-    def default_work_zero(self, stock_thickness: float,
-                          stickout: float = 0.0) -> tuple[float, float, float]:
-        """Werkstücknullpunkt (Maschinenkoordinaten), wenn keiner festgelegt ist:
-        ``werkstueck_nullpunkt`` aus aufbau.json, Rohteil liegt auf dem Tisch,
-        Fräser mit ``stickout`` mm Ausspannlänge unter der Spannzange."""
-        return (self.work_zero[0], self.work_zero[1],
-                stock_thickness - (self.tip[2] - stickout))
+    def work_zero_at(self, xy: tuple[float, float] | None, stock_thickness: float,
+                     stickout: float = 0.0) -> tuple[float, float, float]:
+        """Werkstücknullpunkt in Maschinenkoordinaten: X/Y von oben
+        gesehen links unten (``xy``, sonst Vorgabe aus aufbau.json), Z immer auf
+        der Oberseite des Werkstücks – das Werkstück liegt auf dem T-Nutentisch.
+        Z ist die Maschinenlage, bei der die Fräserspitze die Oberseite berührt."""
+        x, y = xy if xy is not None else self.work_zero
+        return (x, y, self.table_z + stock_thickness - self.tip[2] + stickout)
 
     def to_model(self, p: tuple[float, float, float],
                  zero: tuple[float, float, float]) -> tuple[float, float, float]:

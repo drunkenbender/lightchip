@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QTimer, Signal
+from PySide6.QtCore import QElapsedTimer, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -35,27 +35,66 @@ POINTS = (("zero", texts.JOG_POINT_ZERO), ("park", texts.JOG_POINT_PARK),
 
 
 class JogMotion:
-    """Geradlinige Fahrt von ``start`` nach ``target`` mit ``feed`` mm/min."""
+    """Fahrt über Zwischenpunkte, jede Achse mit ihrem eigenen Eilgang.
 
-    def __init__(self, start: Pos, target: Pos, feed: float) -> None:
+    Ein Stück dauert so lange wie die langsamste beteiligte Achse braucht
+    (X/Y gemeinsam mit ``feed_xy``, Z mit ``feed_z``, beide in mm/min).
+    """
+
+    def __init__(self, start: Pos, target: Pos | list[Pos], feed_xy: float,
+                 feed_z: float | None = None) -> None:
+        points = target if isinstance(target, list) else [target]
+        self.points = [start, *points]
         self.start = start
-        self.target = target
-        self.length = math.dist(start, target)
-        self.feed = max(feed, 1.0)
+        self.target = self.points[-1]
+        vxy = max(feed_xy, 1.0) / 60.0
+        vz = max(feed_z if feed_z else feed_xy, 1.0) / 60.0
+        self.durations = []
+        for a, b in zip(self.points, self.points[1:], strict=False):
+            dxy = math.hypot(b[0] - a[0], b[1] - a[1])
+            self.durations.append(max(dxy / vxy, abs(b[2] - a[2]) / vz))
+        self.total = sum(self.durations)
+        self.length = sum(math.dist(a, b) for a, b in zip(self.points, self.points[1:],
+                                                          strict=False))
         self.elapsed = 0.0
 
     @property
     def done(self) -> bool:
-        return self.elapsed * self.feed / 60.0 >= self.length
+        return self.elapsed >= self.total - 1e-9
 
     def advance(self, seconds: float) -> Pos:
         """Zeit weiterzählen und die neue Lage liefern."""
         self.elapsed += seconds
-        if self.length < 1e-9 or self.done:
-            return self.target
-        t = self.elapsed * self.feed / 60.0 / self.length
-        a, b = self.start, self.target
-        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+        t = self.elapsed
+        for (a, b), d in zip(zip(self.points, self.points[1:], strict=False),
+                             self.durations, strict=True):
+            if t <= d and d > 1e-12:
+                f = t / d
+                return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f,
+                        a[2] + (b[2] - a[2]) * f)
+            t -= d
+        return self.target
+
+
+def approach(start: Pos, goal: Pos, safe_z: float, z_last: bool = False) -> list[Pos]:
+    """Anfahrweg wie an der Maschine.
+
+    Normal: erst Z freifahren (nach oben auf ``safe_z``), dann X und Y gemeinsam,
+    dann Z auf das Ziel. ``z_last`` (Werkstücknullpunkt): erst X/Y gemeinsam,
+    dann Z.
+    """
+    if z_last:
+        path = [(goal[0], goal[1], start[2]), goal]
+    else:
+        top = max(safe_z, goal[2])
+        path = [(start[0], start[1], top), (goal[0], goal[1], top), goal]
+    out: list[Pos] = []
+    prev = start
+    for p in path:
+        if math.dist(p, prev) > 1e-9:
+            out.append(p)
+            prev = p
+    return out or [goal]
 
 
 def clamp(pos: Pos, limits: tuple[Pos, Pos] | None) -> Pos:
@@ -84,10 +123,12 @@ class JogPanel(QGroupBox):
         self.park: Pos = (0.0, 0.0, 0.0)
         self.limits: tuple[Pos, Pos] | None = None
         self.rapid = 6000.0
+        self.rapid_z = 3000.0
         self.motion: JogMotion | None = None
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
-        self.timer.timeout.connect(lambda: self.tick(TICK_MS / 1000.0))
+        self.clock = QElapsedTimer()
+        self.timer.timeout.connect(self._timer_tick)
 
         layout = QVBoxLayout(self)
         hint = QLabel(texts.JOG_HINT)
@@ -116,6 +157,14 @@ class JogPanel(QGroupBox):
         layout.addLayout(grid)
 
         layout.addWidget(QLabel(texts.JOG_TARGET))
+        take_row = QHBoxLayout()
+        for i, axis in enumerate("XYZ"):
+            b = QPushButton(texts.JOG_TAKE_AXIS.format(axis=axis))
+            b.setObjectName(f"jog_take_{axis.lower()}")
+            b.setToolTip(texts.JOG_TAKE_AXIS_TIP.format(axis=axis))
+            b.clicked.connect(lambda _=False, k=i: self.take_axis(k))
+            take_row.addWidget(b)
+        layout.addLayout(take_row)
         target = QHBoxLayout()
         self.target: list[QDoubleSpinBox] = []
         for axis in "XYZ":
@@ -179,6 +228,9 @@ class JogPanel(QGroupBox):
                 box.setPrefix(f"{axis} ")
                 box.setObjectName(f"point_{key}_{axis.lower()}")
                 box.editingFinished.connect(lambda k=key: self._point_edited(k))
+                if key == "zero" and axis == "Z":
+                    box.setEnabled(False)  # Z = Oberseite Werkstück (berechnet)
+                    box.setToolTip(texts.JOG_ZERO_Z_TIP)
                 pgrid.addWidget(box, base + 1, col)
                 boxes.append(box)
             self.points[key] = boxes
@@ -189,7 +241,7 @@ class JogPanel(QGroupBox):
             go = QPushButton(texts.JOG_GOTO)
             go.setObjectName(f"point_{key}_go")
             go.clicked.connect(lambda _=False, k=key: self.move_to(
-                clamp(self.point(k), self.limits)))
+                clamp(self.point(k), self.limits), z_last=(k == "zero")))
             pgrid.addWidget(take, base + 2, 0, 1, 2)
             pgrid.addWidget(go, base + 2, 2)
         layout.addWidget(points)
@@ -221,12 +273,14 @@ class JogPanel(QGroupBox):
         self.point_changed.emit(key, pos)
 
     # --- Einstellungen ----------------------------------------------------------
-    def setup(self, park: Pos, limits: tuple[Pos, Pos] | None, rapid: float) -> None:
+    def setup(self, park: Pos, limits: tuple[Pos, Pos] | None, rapid: float,
+              rapid_z: float = 0.0) -> None:
         """Maschine übernehmen und an den Startpunkt stellen."""
         self.stop()
         self.park = park
         self.limits = limits
         self.rapid = rapid if rapid > 0 else 6000.0
+        self.rapid_z = rapid_z if rapid_z > 0 else self.rapid
         self.set_pos(clamp(park, limits))
         for box, v in zip(self.target, self.position, strict=True):
             box.setValue(v)
@@ -256,16 +310,35 @@ class JogPanel(QGroupBox):
 
     def go_reference(self) -> None:
         """Wie die Referenzfahrt der HAASE: X 0, Y 0, Z ganz oben."""
-        top = self.limits[1][2] if self.limits is not None else 124.0
-        self.move_to((0.0, 0.0, top))
+        self.move_to((0.0, 0.0, self.safe_z()))
 
     def go_park(self) -> None:
         self.move_to(clamp(self.park, self.limits))
 
-    def move_to(self, goal: Pos) -> None:
-        feed = self.rapid if self.rapid_check.isChecked() else self.feed.value()
-        self.motion = JogMotion(self.position, goal, feed)
+    def safe_z(self) -> float:
+        """Freifahrhöhe: ganz oben im Verfahrweg."""
+        return self.limits[1][2] if self.limits is not None else 124.0
+
+    def take_axis(self, axis: int) -> None:
+        """Aktuelle Koordinate einer Achse ins Zielfeld übernehmen."""
+        self.target[axis].setValue(self.position[axis])
+
+    def move_to(self, goal: Pos, z_last: bool = False) -> None:
+        """Ziel anfahren: erst Z frei, dann X/Y, dann Z (``z_last``: X/Y, dann Z)."""
+        if self.rapid_check.isChecked():
+            fxy, fz = self.rapid, self.rapid_z
+        else:
+            fxy = self.feed.value()
+            fz = min(fxy, self.rapid_z)
+        path = approach(self.position, goal, self.safe_z(), z_last)
+        self.motion = JogMotion(self.position, path, fxy, fz)
+        self.clock.start()
         self.timer.start()
+
+    def _timer_tick(self) -> None:
+        """Echtzeit: die wirklich vergangene Zeit zählt, nicht der Takt."""
+        seconds = self.clock.restart() / 1000.0
+        self.tick(min(seconds, 0.25))
 
     def tick(self, seconds: float) -> None:
         if self.motion is None:

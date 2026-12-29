@@ -205,13 +205,18 @@ def test_jog_panel_starts_at_park_and_steps(window: MainWindow, qtbot: QtBot) ->
     # Werkzeugspitze hängt an der Maschine
     model = load_model(window.store.models_dir / "haase_al1065")
     zero = window.sim_work_zero()
-    stickout = next(iter(window.store.tools.values())).length
-    assert zero == pytest.approx(model.default_work_zero(window.project.stock.size[2], stickout))
+    stickout = next(iter(window.store.tools.values())).stickout
+    assert zero == pytest.approx(model.work_zero_at(None, window.project.stock.size[2], stickout))
+    # Z = Oberseite Werkstück auf dem T-Nutentisch
+    assert zero[2] == pytest.approx(model.table_z + window.project.stock.size[2]
+                                    - model.tip[2] + stickout)
     work = model.machine_to_work(jog.position, zero)
     assert model.work_to_machine(work, zero) == pytest.approx(jog.position)
     # Maschinenpunkte: nur Simulation; Park/Messpunkt im Profil, Nullpunkt im Projekt
     jog.take_point("zero")
-    assert window.project.sim_work_zero == jog.position
+    assert window.project.sim_work_zero is not None
+    assert window.project.sim_work_zero[:2] == jog.position[:2]
+    assert window.sim_work_zero()[2] == pytest.approx(zero[2])  # Z bleibt berechnet
     jog.findChild(type(jog.go_button), "jog_ym").click()
     jog.take_point("sensor")
     m = window.store.machines["haase_al1065"]
@@ -255,3 +260,31 @@ def test_collision_message_when_jogging_into_table(window: MainWindow) -> None:
     assert jog.position[2] > 0.0
     assert "Kollision" in window.statusBar().currentMessage()
     assert "Fräser" in window.collision_message(jog.position)
+
+
+def test_approach_order_and_rapid_per_axis() -> None:
+    from openmill.ui.panels.jog_panel import JogMotion, approach
+
+    # Punkt anfahren: erst Z frei (124), dann X/Y gemeinsam, dann Z
+    path = approach((100.0, 100.0, 20.0), (840.0, 640.0, 50.0), 124.0)
+    assert path == [(100.0, 100.0, 124.0), (840.0, 640.0, 124.0), (840.0, 640.0, 50.0)]
+    # Werkstücknullpunkt: erst X/Y, dann Z
+    path = approach((840.0, 640.0, 124.0), (0.0, 0.0, 60.0), 124.0, z_last=True)
+    assert path == [(0.0, 0.0, 124.0), (0.0, 0.0, 60.0)]
+    # AL1065: Eilgang X/Y 9000 mm/min = 150 mm/s, Z 3000 mm/min = 50 mm/s
+    m = JogMotion((0.0, 0.0, 124.0), [(300.0, 0.0, 124.0), (300.0, 0.0, 24.0)], 9000, 3000)
+    assert m.durations == pytest.approx([2.0, 2.0])
+    assert m.advance(1.0) == pytest.approx((150.0, 0.0, 124.0))
+    assert m.advance(2.0) == pytest.approx((300.0, 0.0, 74.0))
+
+
+def test_take_axis_and_al1065_rapid(window: MainWindow) -> None:
+    al1065 = window.store.machines["haase_al1065"]
+    assert al1065.rapid_feed == 9000 and al1065.rapid_feed_z == 3000
+    jog = window.jog_panel
+    jog.setEnabled(True)
+    jog.setup((840.0, 640.0, 124.0), ((0, 0, 0), (1055, 660, 124)), 9000, 3000)
+    jog.target[1].setValue(0.0)
+    jog.findChild(type(jog.go_button), "jog_take_y").click()
+    assert jog.target[1].value() == 640.0
+    assert jog.rapid_z == 3000
