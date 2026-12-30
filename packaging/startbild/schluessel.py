@@ -105,8 +105,8 @@ def build(step):
     fields = np.minimum.reduce([
         np.maximum(box2(x2, y2, cx, hx, 5, 0.0), np.abs(y2) - hh) for cx, hx in
         ((-4.32, 0.42), (0.35, 4.05), (5.02, 0.42))])
-    letters = text_mask(xs, ys, [("19", -4.32, 0.40, 0.02), ("CHROM", -2.72, 0.30, 0.06),
-                                 ("OPENMILL", 0.12, 0.46, 0.06), ("VANADIUM", 3.22, 0.26, 0.04),
+    letters = text_mask(xs, ys, [("19", -4.32, 0.40, 0.02), ("CHROM", -2.82, 0.28, 0.05),
+                                 ("LIGHTCHIP", 0.13, 0.42, 0.045), ("VANADIUM", 3.30, 0.25, 0.03),
                                  ("19", 5.02, 0.38, 0.02)])
 
     def ramp(q, w):

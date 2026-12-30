@@ -232,7 +232,7 @@ def main():
     sc.view_settings.look = "AgX - Medium High Contrast"
 
     black = foam("Schwarz", (0.008, 0.008, 0.009), (0.014, 0.014, 0.015))
-    red = foam("Rot", (0.52, 0.010, 0.012), (0.72, 0.022, 0.02))
+    red = foam("Rot", (0.45, 0.006, 0.008), (0.62, 0.014, 0.013))
     metal = chrome()
     carbide, n, link, b = material("Hartmetall", (0.78, 0.78, 0.80), 0.17, metal=1)
     co = n.new("ShaderNodeTexCoord").outputs["Object"]
