@@ -123,6 +123,7 @@ ICONS: dict[str, str] = {
     "machine": "openmill/machine",
     "keyboard": "openmill/keyboard",
     "gradient": "openmill/gradient",
+    "splash": "openmill/splash",
     "sidebar": "openmill/sidebar",
     "edit_op": "openmill/edit_op",
     "print": "openmill/print",

@@ -97,6 +97,7 @@ from openmill.ui.ribbon import ICON as RIBBON_ICON
 from openmill.ui.ribbon import Ribbon, RibbonGroup, Small, Variants
 from openmill.ui.shortcuts import load_keys, save_keys
 from openmill.ui.simulation_page import SimulationPage
+from openmill.ui.splash import KEY_SPLASH, splash_enabled
 from openmill.ui.tools.base import PickTool
 from openmill.ui.tools.catalog import GROUPS
 from openmill.ui.tools_page import ToolsPage
@@ -551,13 +552,17 @@ class MainWindow(QMainWindow):
         self.gradient_action = nc("gradient", texts.ACT_GRADIENT, texts.ACT_GRADIENT_TIP,
                                   self.set_gradient)
         self.gradient_action.setCheckable(True)
+        self.splash_action = nc("splash", texts.ACT_SPLASH, texts.ACT_SPLASH_TIP,
+                                lambda on: self._settings.setValue(KEY_SPLASH, on))
+        self.splash_action.setCheckable(True)
+        self.splash_action.setChecked(splash_enabled(self._settings))
         self.text_under_action.setIcon(icon("templates"))
         self.text_under_action.setText(texts.ACT_TEXT_UNDER)
         self.text_under_action.setToolTip(texts.ACT_TEXT_UNDER_TIP)
         page.add_group(texts.RGROUP_DISPLAY_OPTIONS, [
             nc("background", texts.NC_BACKGROUND, texts.NC_BACKGROUND_TIP,
                self.choose_background),
-            self.gradient_action, self.text_under_action,
+            self.gradient_action, self.text_under_action, self.splash_action,
         ], "grp_display")
         pm = self.dock_side.toggleViewAction()
         pm.setIcon(icon("sidebar"))

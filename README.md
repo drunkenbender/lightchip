@@ -126,6 +126,11 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.24: **Startanimation** (Schlüssel im Lichtstrahl, sein Schatten wird
+aus der schwarz-roten Schaumstoffmatte gefräst). Klick oder Taste überspringt
+sie, Ansicht → „Startanimation“ schaltet sie ab. Während sie läuft, lädt das
+Programm im Hintergrund. Neu rendern: `packaging/startanimation/render.py`.
+
 Ab 0.9.23: Fahren und Abspielen laufen in echter
 Zeit. Eilgang je Achse (AL1065: X/Y 9000, Z 3000 mm/min; neues Feld „Eilgang
 Z“). Anfahren wie an der Maschine: erst Z frei, dann X/Y gemeinsam, dann Z;
