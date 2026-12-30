@@ -126,6 +126,20 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.25: Auto-Fang ist beim Start aus. Esc oder die
+rechte Maustaste beendet jeden Befehl, egal wo der Fokus steht. **Löschen** geht
+wie jeder Befehl: Löschen wählen, Konturen anklicken, rechte Maustaste löscht
+(mit Auswahl oder Entf sofort). **Messen** (Abstand, ΔX, ΔY, Winkel) im Reiter
+Bearbeiten. Drehen rastet nicht mehr in 45°-Schritten ein. Ein eingefügtes Bild
+liegt mit der linken unteren Ecke im Nullpunkt, hat einen Rahmen zum Anfassen
+und Verschieben und lässt sich entfernen (Rahmen anklicken + Entf oder Knopf
+„Bild entfernen“). Im Menüband steht nur noch „Bild einfügen“; übernommen wird
+mit „Konturen übernehmen“ unten im Bild-Fenster. Glättung mit Schieberegler,
+Spitzen bleiben spitz. Tangentenfang: beide Berührpunkte, auf der Rundung liegt
+der Punkt immer auf dem Bogen. Schnittpunktfang (F9) gilt einmal: erstes und
+zweites Element anklicken, dann schaltet er sich aus. Zahlenfelder lassen sich
+durch Ziehen an den Pfeilen nach oben/unten verstellen. Eingabefeld kürzer.
+
 Ab 0.9.24: **Startbild** beim Programmstart, dahinter lädt das Programm.
 Ansicht → „Startbild“ schaltet es ab. Neu rendern: `packaging/startbild`.
 

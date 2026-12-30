@@ -178,6 +178,10 @@ def _centers(e: Entity) -> list[tuple[Vec2, Segment]]:
     return seen
 
 
+TANGENT_REACH = 4.0
+"""Auf der Rundung rastet ein Berührpunkt schon aus so vielen Fangradien Abstand ein."""
+
+
 def _tangent_points(base: Vec2, center: Vec2, radius: float) -> list[Vec2]:
     d = base.distance_to(center)
     if d <= radius + EPS:
@@ -330,12 +334,26 @@ def snap(
         if not (SnapMode.CENTER in modes or SnapMode.TANGENT in modes):
             break
         for c, s in _centers(e):
+            same = [t for t in segments_of(e) if t.is_arc and t.center.distance_to(c) < 1e-6]
+            nearest = min(same, key=lambda t: t.distance_to(cursor))
+            on_curve = nearest.distance_to(cursor)
             if SnapMode.CENTER in modes:
-                on_curve = s.distance_to(cursor)
                 add(c, SnapMode.CENTER, e.id, min(cursor.distance_to(c), on_curve))
-            if SnapMode.TANGENT in modes and base is not None:
+            if SnapMode.TANGENT in modes:
+                # Liegt der Zeiger auf der Rundung, wird sie immer
+                # gefangen (der Punkt liegt dann auf dem Bogen); beide Berührpunkte
+                # rasten schon aus größerer Nähe ein. Ein Vollkreis besteht aus
+                # zwei Halbbögen: beide zählen (vorher fing nur der obere).
+                if on_curve <= reach:
+                    add(_closest_on(nearest, cursor), SnapMode.ON_ENTITY, e.id, on_curve)
+                if base is None:
+                    continue
                 for p in _tangent_points(base, c, s.radius):
-                    if s.contains_angle((p - c).angle_deg()):
+                    if not any(t.contains_angle((p - c).angle_deg()) for t in same):
+                        continue
+                    if on_curve <= reach and cursor.distance_to(p) <= TANGENT_REACH * reach:
+                        add(p, SnapMode.TANGENT, e.id, on_curve)
+                    else:
                         add(p, SnapMode.TANGENT, e.id)
 
     # Parallel: Richtung jeder geraden Linie der Zeichnung, auch entfernter

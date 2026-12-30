@@ -203,6 +203,12 @@ class VectorizePage(QWidget):
         self.visible_check = QCheckBox(texts.VEC_VISIBLE)
         self.visible_check.setChecked(True)
         form.addRow(self.visible_check)
+        # Bild wieder entfernen können (z. B. für das nächste Bild)
+        self.remove_button = QPushButton(texts.VEC_REMOVE)
+        self.remove_button.setObjectName("vec_remove")
+        self.remove_button.setToolTip(texts.VEC_REMOVE_TIP)
+        self.remove_button.clicked.connect(self.remove_image)
+        form.addRow(self.remove_button)
         for box in (self.scale_spin, self.rotation_spin, self.pos_x, self.pos_y):
             box.valueChanged.connect(self._placement_edited)
         self.visible_check.toggled.connect(self._placement_edited)
@@ -286,8 +292,19 @@ class VectorizePage(QWidget):
         form.addRow(self.border_check)
         self.min_area_spin = _spin(0.0, 1e6, defaults.min_area_mm2, 1, " mm²")
         form.addRow(texts.VEC_MIN_AREA, self.min_area_spin)
+        # Glättung mit Schieberegler (Zehntel-Pixel)
         self.smooth_spin = _spin(0.0, 20.0, defaults.smooth, 1, " px")
-        form.addRow(texts.VEC_SMOOTH, self.smooth_spin)
+        self.smooth_slider = QSlider(Qt.Orientation.Horizontal)
+        self.smooth_slider.setObjectName("vec_smooth_slider")
+        self.smooth_slider.setRange(0, 100)
+        self.smooth_slider.setValue(round(defaults.smooth * 10))
+        self.smooth_slider.valueChanged.connect(lambda v: self.smooth_spin.setValue(v / 10))
+        self.smooth_spin.valueChanged.connect(
+            lambda v: self.smooth_slider.setValue(round(min(v, 10.0) * 10)))
+        srow = QHBoxLayout()
+        srow.addWidget(self.smooth_slider, 1)
+        srow.addWidget(self.smooth_spin)
+        form.addRow(texts.VEC_SMOOTH, srow)
         self.simplify_spin = _spin(0.001, 5.0, defaults.simplify_tol, 3, " mm")
         form.addRow(texts.VEC_SIMPLIFY, self.simplify_spin)
         self.preview_combo = QComboBox()
@@ -341,7 +358,7 @@ class VectorizePage(QWidget):
         has = self.image is not None
         for w in (
             self.scale_spin, self.scale_2p_button, self.rotation_spin, self.pos_x,
-            self.pos_y, self.visible_check, self.apply_button,
+            self.pos_y, self.visible_check, self.apply_button, self.remove_button,
         ):
             w.setEnabled(has)
 
@@ -358,7 +375,7 @@ class VectorizePage(QWidget):
             self.load_file(Path(name))
 
     def load_file(self, path: Path) -> bool:
-        """Neues Bild laden; linke obere Ecke im Nullpunkt, Maßstab wie eingestellt."""
+        """Neues Bild laden; linke untere Ecke im Nullpunkt, Maßstab wie eingestellt."""
         try:
             image = load_image(str(path))
         except (OSError, ValueError) as exc:
@@ -387,6 +404,21 @@ class VectorizePage(QWidget):
             return False
         self._show(image, bg)
         return True
+
+    def remove_image(self) -> None:
+        """Bild aus der Zeichnung nehmen (die Bilddatei bleibt unberührt)."""
+        if self.image is None and self.bg is None:
+            return
+        self._clear()
+        self.background_changed.emit()
+        self.message.emit(texts.VEC_REMOVED)
+
+    def move_image(self, dx: float, dy: float) -> None:
+        """Bild um dx/dy mm verschieben (Ziehen am Rahmen)."""
+        if self.bg is None:
+            return
+        x, y = self.bg.offset
+        self.set_placement(replace(self.bg, offset=(x + dx, y + dy)))
 
     def _clear(self) -> None:
         self.image = None

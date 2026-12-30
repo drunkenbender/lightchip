@@ -344,6 +344,7 @@ GROUPS: tuple[str, ...] = (
     texts.GROUP_MODIFY,
     texts.GROUP_TRIM,
     texts.GROUP_CONTOUR,
+    texts.GROUP_EXTRA,
 )
 
 

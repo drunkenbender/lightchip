@@ -298,6 +298,17 @@ P_GATHER = (
 GROUP_MODIFY = "Ändern"
 GROUP_TRIM = "Trimmen"
 GROUP_CONTOUR = "Kontur"
+GROUP_EXTRA = "Zusatz"
+TOOL_DELETE = "Löschen"
+TOOL_MEASURE = "Messen"
+P_MEASURE_1 = "Ersten Punkt zum Messen angeben"
+P_MEASURE_2 = "Zweiten Punkt angeben (rechte Maustaste oder Esc beendet)"
+MSG_MEASURE = "Abstand {d} mm   ΔX {dx} mm   ΔY {dy} mm   Winkel {a}°"
+RGROUP_MEASURE = "Messen"
+P_ISECT_1 = "Schnittpunkt: erstes Element anklicken"
+P_ISECT_2 = "Schnittpunkt: zweites Element anklicken"
+MSG_ISECT_NONE = "Die beiden Elemente schneiden sich nicht."
+MSG_ISECT_NO_POINT = "Schnittpunktfang geht nur, während ein Befehl einen Punkt verlangt."
 BAR_KEYS = {"Linie": "line", "Kreis": "circle", "Bogen": "arc", "Rechteck": "rect",
             "Formen": "shapes", "Ändern": "modify", "Trimmen": "trim", "Kontur": "contour"}
 """Stabile Namen der Leisten (für das Speichern der Lage)."""
@@ -399,6 +410,10 @@ VEC_THRESHOLD = "Schwellwert"
 VEC_INVERT = "Invertieren (helles Teil auf dunklem Grund)"
 VEC_MIN_AREA = "Mindestfläche"
 VEC_SMOOTH = "Glättung"
+VEC_REMOVE = "Bild entfernen"
+VEC_REMOVE_TIP = ("Bild aus der Zeichnung nehmen; die Konturen bleiben. "
+                  "Geht auch: Rahmen anklicken und Entf.")
+VEC_REMOVED = "Bild entfernt."
 VEC_SIMPLIFY = "Genauigkeit"
 
 VEC_RESULT = "{count} Kontur(en) gefunden."

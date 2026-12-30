@@ -19,6 +19,7 @@ from dataclasses import replace
 
 from openmill.core import boolean, edit
 from openmill.core.contours import build_contours, contour_of
+from openmill.core.coords import parse_point
 from openmill.core.edit import Affine2
 from openmill.core.entities import Arc, Circle, Entity, Line, Polyline, is_closed
 from openmill.core.offset import offset
@@ -111,28 +112,17 @@ def _copy(ctx: ToolContext) -> Tool:
     )
 
 
-ANGLE_SNAP_STEP = 45.0
-ANGLE_SNAP_DEG = 4.0
-"""Drehen: im Abstand von höchstens so vielen Grad rastet der Winkel sanft auf 45°-Schritte."""
-
-
-def soft_snap_angle(deg: float) -> float:
-    """Winkel 0 … 360°, nahe an Vielfachen von 45° wird eingerastet."""
-    deg %= 360.0
-    nearest = round(deg / ANGLE_SNAP_STEP) * ANGLE_SNAP_STEP
-    if abs(deg - nearest) <= ANGLE_SNAP_DEG:
-        deg = nearest % 360.0
-    return deg
-
-
 def clockwise_deg(c: Vec2, p: Vec2) -> float:
-    """Winkel von c nach p, 0° = rechts, im Uhrzeigersinn steigend."""
-    return soft_snap_angle(-(p - c).angle_deg())
+    """Winkel von c nach p, 0° = rechts, im Uhrzeigersinn steigend.
+
+    Kein Einrasten in 45°-Schritten mehr, frei drehen.
+    """
+    return (-(p - c).angle_deg()) % 360.0
 
 
 class RotateTool(StepTool):
     """Drehen mit Hilfslinien: waagerechte Bezugslinie, Linie zum Zeiger, Winkelbogen
-    und Winkelanzeige; der Winkel rastet sanft alle 45° ein.
+    und Winkelanzeige; frei drehbar ohne Einrasten.
 
     Der Winkel steigt im Uhrzeigersinn, auch bei der Eingabe.
     """
@@ -260,6 +250,90 @@ def _join(ctx: ToolContext) -> Tool:
         return Edit([e.id for e in src], [joined])
 
     return InstantTool(ctx, texts.TOOL_JOIN, run)
+
+
+def _delete(ctx: ToolContext) -> Tool:
+    """Löschen wie in CAM: Befehl, Konturen anklicken, rechte Maustaste."""
+    def run(src: list[Entity]) -> Edit:
+        return Edit([e.id for e in src], [])
+
+    return InstantTool(ctx, texts.TOOL_DELETE, run)
+
+
+def _fmt_mm(v: float) -> str:
+    return f"{v:.3f}".replace(".", ",")
+
+
+class MeasureTool(Tool):
+    """Abstand zwischen zwei Punkten messen; ändert nichts.
+
+    Fänge wirken wie beim Zeichnen. Das Ergebnis bleibt stehen, bis der nächste
+    Punkt angeklickt wird.
+    """
+
+    def __init__(self, ctx: ToolContext) -> None:
+        super().__init__(ctx)
+        self.title = texts.TOOL_MEASURE
+        self.points: list[Vec2] = []
+
+    def prompt(self) -> str:
+        return texts.P_MEASURE_2 if len(self.points) == 1 else texts.P_MEASURE_1
+
+    def expects(self) -> StepKind:
+        return "point"
+
+    @property
+    def last_point(self) -> Vec2 | None:
+        return self.points[-1] if self.points else None
+
+    @staticmethod
+    def result(a: Vec2, b: Vec2) -> str:
+        d = b - a
+        ang = d.angle_deg() % 360.0 if d.length() > EPS else 0.0
+        return texts.MSG_MEASURE.format(d=_fmt_mm(d.length()), dx=_fmt_mm(d.x),
+                                        dy=_fmt_mm(d.y), a=f"{ang:.2f}".replace(".", ","))
+
+    def click(self, p: Vec2) -> None:
+        if len(self.points) != 1:
+            self.points = [p]
+            return
+        self.points.append(p)
+        self.ctx.message(self.result(*self.points))
+
+    def enter_text(self, text: str) -> None:
+        if not text.strip():
+            return
+        try:
+            self.click(parse_point(text, self._relative_base(), self.ctx.rel_zero))
+        except ValueError as exc:
+            self.ctx.message(str(exc))
+
+    def back(self) -> bool:
+        if not self.points:
+            return False
+        self.points = []
+        return True
+
+    def cancel(self) -> None:
+        self.points = []
+
+    def _ends(self, cursor: Vec2) -> tuple[Vec2, Vec2] | None:
+        if len(self.points) == 2:
+            return self.points[0], self.points[1]
+        if len(self.points) == 1 and self.points[0].distance_to(cursor) > EPS:
+            return self.points[0], cursor
+        return None
+
+    def preview(self, cursor: Vec2) -> list[Entity]:
+        ends = self._ends(cursor)
+        return [] if ends is None else [Line("vorschau", self.ctx.layer, *ends)]
+
+    def preview_label(self, cursor: Vec2) -> tuple[Vec2, str] | None:
+        ends = self._ends(cursor)
+        if ends is None:
+            return None
+        a, b = ends
+        return cursor, f"{_fmt_mm(a.distance_to(b))} mm"
 
 
 def _reverse(ctx: ToolContext) -> Tool:
@@ -591,6 +665,7 @@ def _xor(ctx: ToolContext) -> Tool:
 
 
 _M, _T, _K = texts.GROUP_MODIFY, texts.GROUP_TRIM, texts.GROUP_CONTOUR
+_X = texts.GROUP_EXTRA
 
 EDIT_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("move", _M, texts.TOOL_MOVE, _move, needs_selection=True),
@@ -615,6 +690,8 @@ EDIT_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("intersection", _K, texts.TOOL_INTERSECTION, _intersection,
              needs_selection=True),
     ToolSpec("xor", _K, texts.TOOL_XOR, _xor, needs_selection=True),
+    ToolSpec("delete", _X, texts.TOOL_DELETE, _delete, needs_selection=True, instant=True),
+    ToolSpec("measure", _X, texts.TOOL_MEASURE, MeasureTool),
 )
 """Alle Bearbeitungsbefehle in Menü-Reihenfolge."""
 

@@ -17,7 +17,7 @@ from openmill.io.project_file import load_project, save_project
 from openmill.ui.canvas import tool_side_marker
 from openmill.ui.draw_page import PROMPT_WIDTH
 from openmill.ui.main_window import MainWindow
-from openmill.ui.tools.edit_catalog import soft_snap_angle
+from openmill.ui.tools.edit_catalog import clockwise_deg
 
 
 @pytest.fixture
@@ -47,11 +47,11 @@ def test_window_can_shrink(window: MainWindow) -> None:
     assert window.minimumSizeHint().width() <= 1200
 
 
-def test_soft_angle_snap() -> None:
-    assert soft_snap_angle(43) == 45
-    assert soft_snap_angle(-2) == 0
-    assert soft_snap_angle(30) == 30
-    assert soft_snap_angle(272) == 270
+def test_rotate_angle_is_free() -> None:
+    # kein Einrasten in 45°-Schritten mehr
+    c = Vec2(0, 0)
+    assert abs(clockwise_deg(c, Vec2.from_polar(1, -43)) - 43) < 1e-9
+    assert abs(clockwise_deg(c, Vec2.from_polar(1, -2)) - 2) < 1e-9
 
 
 def test_rotate_shows_guides_and_angle(window: MainWindow) -> None:
@@ -63,15 +63,16 @@ def test_rotate_shows_guides_and_angle(window: MainWindow) -> None:
     dp.start_tool("rotate")
     tool = window.canvas.tool
     tool.click(Vec2(0, 0))
-    preview = tool.preview(Vec2(10, -9.2))  # ~42,6° im Uhrzeigersinn → rastet auf 45°
+    preview = tool.preview(Vec2(10, -9.2))  # ~42,6° im Uhrzeigersinn, frei
     guides = [e for e in preview if e.id.startswith("hilfe")]
     assert len(guides) == 3
-    assert tool.preview_label(Vec2(10, -9.2))[1] == "45°"
+    assert tool.preview_label(Vec2(10, -9.2))[1] == "42,6°"
     tool.click(Vec2(10, -9.2))
     moved = doc.entities[0]
     assert isinstance(moved, Polyline)
-    p = moved.vertices[1][0]  # (40, 0) um 45° im Uhrzeigersinn gedreht
-    assert p.distance_to(Vec2.from_polar(40, -45)) < 1e-6
+    p = moved.vertices[1][0]  # (40, 0) frei um ~42,6° im Uhrzeigersinn gedreht
+    ang = -Vec2(10, -9.2).angle_deg()
+    assert p.distance_to(Vec2.from_polar(40, -ang)) < 1e-6
     dp.escape()
 
 

@@ -83,7 +83,8 @@ def test_ribbon_switches_page(window: MainWindow) -> None:
     assert window.tabs.currentIndex() == TOOLS_TAB
     window.nc_actions["tools"].trigger()
     assert window.tabs.currentIndex() == DRAW_TAB
-    window.nc_actions["vectorize"].trigger()
+    assert "vectorize" not in window.nc_actions  # doppelt, entfernt
+    window.show_vectorize()
     assert window.tabs.currentIndex() == VECTORIZE_TAB
     r.tabBarClicked.emit(r.index_of("geometry"))
     assert window.tabs.currentIndex() == DRAW_TAB

@@ -21,7 +21,6 @@ MODE_OF: dict[str, SnapMode] = {
     "end": SnapMode.END,
     "middle": SnapMode.MIDDLE,
     "center": SnapMode.CENTER,
-    "intersection": SnapMode.INTERSECTION,
     "tangent": SnapMode.TANGENT,
     "perpendicular": SnapMode.PERPENDICULAR,
     "parallel": SnapMode.PARALLEL,
@@ -30,7 +29,7 @@ MODE_OF: dict[str, SnapMode] = {
 }
 ORDER = ("auto", "ortho", "grid", "end", "middle", "center", "intersection",
          "tangent", "perpendicular", "parallel", "on_entity", "distance")
-DEFAULT_ON = ("auto",)
+DEFAULT_ON: tuple[str, ...] = ()
 """Beim Start eingeschaltet."""
 
 

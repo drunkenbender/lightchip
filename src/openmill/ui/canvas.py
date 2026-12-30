@@ -41,7 +41,8 @@ from PySide6.QtWidgets import QWidget
 from openmill.cam.fixtures import Fixture
 from openmill.cam.toolpath import ArcXY, Rapid, Toolpath
 from openmill.core.document import Document
-from openmill.core.entities import Circle, Entity, Line, Polyline, bbox, segments_of
+from openmill.core.entities import Circle, Entity, Line, Polyline, bbox, distance_to, segments_of
+from openmill.core.intersect import intersections, self_intersections
 from openmill.core.selection import grips, move_grip, pick, select_in_box
 from openmill.core.snap import SnapMode, SnapResult, connected_ids, snap
 from openmill.core.vec import Vec2
@@ -119,6 +120,10 @@ class Canvas(QWidget):
     """Taste auf der Zeichenfläche getippt: soll in die Eingabezeile."""
     message = Signal(str)
     pie_requested = Signal(object)
+    intersection_finished = Signal()
+    """Einmaliger Schnittpunktfang wurde benutzt oder abgebrochen (Knopf wieder aus)."""
+    image_moved = Signal(float, float)
+    """Hintergrundbild am Rahmen um dx, dy mm gezogen."""
     """Strg + rechte Maustaste: Kreismenü an dieser Bildschirmstelle (QPoint)."""
     """Meldung für die Statuszeile."""
 
@@ -151,6 +156,13 @@ class Canvas(QWidget):
         self.rel_zero_locked = False
         self.background: tuple[QImage, BackgroundImage] | None = None
         """Hintergrundbild (M5.1) und seine Lage."""
+        self.image_selected = False
+        self.isect_armed = False
+        """Schnittpunktfang (einmalig): erst Element 1, dann Element 2 anklicken."""
+        self.isect_first: Entity | None = None
+        """Rahmen des Hintergrundbildes angeklickt (Entf entfernt das Bild)."""
+        self._image_from: Vec2 | None = None
+        self._image_delta = Vec2(0.0, 0.0)
         self.bg_color = QColor(COLOR_BG)
         self._grid = QColor(COLOR_GRID)
         self._grid_major = QColor(COLOR_GRID_MAJOR)
@@ -217,6 +229,8 @@ class Canvas(QWidget):
         if tool is not None and self.selected:
             self.selected.clear()
             self.selection_changed.emit()
+        if tool is not self.tool:
+            self.cancel_intersection()
         self.tool = tool
         self.tool_state_changed.emit()
         self.update()
@@ -339,6 +353,11 @@ class Canvas(QWidget):
             self.rel_zero_picked.emit(world)
             self.update()
             return
+        if self.tool is not None and self.isect_armed:
+            hit = self._isect_pick(self._world(pos))
+            if hit is None:
+                return
+            world = hit
         if self.tool is not None:
             self.tool.ctx.pick_tol = self.pick_tolerance()  # Zoom kann sich geändert haben
             self.tool.click(world)
@@ -348,6 +367,14 @@ class Canvas(QWidget):
             self.update()
             return
         self._grip = self._grip_at(pos)
+        if self._grip is None and self._on_image_frame(self._world(pos)):
+            # Bild am Rahmen anfassen und verschieben wie eine Geometrie
+            self._set_image_selected(True)
+            self._image_from = self._world(pos)
+            self._image_delta = Vec2(0.0, 0.0)
+            return
+        if self.image_selected:
+            self._set_image_selected(False)
         self._press_at = pos
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # Qt-Methodenname
@@ -360,7 +387,9 @@ class Canvas(QWidget):
         self.cursor_world = self.snap_point(raw)
         self.cursor_moved.emit(self.cursor_world)
         self._update_hover(raw)
-        if self._grip is not None:
+        if self._image_from is not None:
+            self._image_delta = raw - self._image_from
+        elif self._grip is not None:
             self._grip_preview = self._moved_by_grip(self.cursor_world)
         elif self._press_at is not None and _dist(pos, self._press_at) > DRAG_PX:
             self._band_to = pos
@@ -375,6 +404,14 @@ class Canvas(QWidget):
         if event.button() != Qt.MouseButton.LeftButton or self.tool is not None:
             return
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if self._image_from is not None:
+            delta = self._image_delta
+            self._image_from = None
+            self._image_delta = Vec2(0.0, 0.0)
+            if delta.length() > 1e-9:
+                self.image_moved.emit(delta.x, delta.y)
+            self.update()
+            return
         if self._grip is not None:
             self._finish_grip(self.snap_point(self._world(pos)))
         elif self._band_to is not None and self._press_at is not None:
@@ -408,6 +445,9 @@ class Canvas(QWidget):
         self.hover_id = new_id
 
     def _right_click(self) -> None:
+        if self.isect_armed:
+            self.cancel_intersection()
+            return
         if self.tool is None:
             return
         if not self.tool.back():
@@ -585,6 +625,8 @@ class Canvas(QWidget):
                 grip_list.extend(visible_grips(e))
             elif e.id in self.hover_ids:
                 p.setPen(hover_pen)
+            elif self.isect_first is not None and e.id == self.isect_first.id:
+                p.setPen(sel_pen)
             else:
                 p.setPen(cons_pen if e.layer in construction else normal_pen)
             p.drawPath(self._path(e))
@@ -688,6 +730,103 @@ class Canvas(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush)
 
 
+    # --- Schnittpunktfang (einmalig) -----------------------------------
+    def arm_intersection(self) -> bool:
+        """Schnittpunktfang für den nächsten Punkt einschalten. False = geht gerade nicht."""
+        if self.tool is None or self.tool.expects() != "point":
+            self.message.emit(texts.MSG_ISECT_NO_POINT)
+            return False
+        self.isect_armed = True
+        self.isect_first = None
+        self.tool_state_changed.emit()
+        self.update()
+        return True
+
+    def cancel_intersection(self) -> None:
+        """Schnittpunktfang abbrechen (Esc, Befehl beendet)."""
+        if not self.isect_armed:
+            return
+        self.isect_armed = False
+        self.isect_first = None
+        self.intersection_finished.emit()
+        self.tool_state_changed.emit()
+        self.update()
+
+    def intersection_prompt(self) -> str | None:
+        """Aufforderung des Schnittpunktfangs, None = nicht aktiv."""
+        if not self.isect_armed:
+            return None
+        return texts.P_ISECT_2 if self.isect_first is not None else texts.P_ISECT_1
+
+    def _isect_pick(self, world: Vec2) -> Vec2 | None:
+        """Klick beim Schnittpunktfang. Rückgabe: gefangener Schnittpunkt oder None."""
+        hit = pick(self.doc.selectable_entities(), world, self.pick_tolerance())
+        if hit is None:
+            self.message.emit(texts.ERR_NOTHING_PICKED)
+            return None
+        first = self.isect_first
+        if first is None or (first.id == hit.id and not self_intersections(hit)):
+            self.isect_first = hit
+            self.tool_state_changed.emit()
+            self.update()
+            return None
+        pts = self_intersections(hit) if first.id == hit.id else intersections(first, hit)
+        if not pts:
+            self.message.emit(texts.MSG_ISECT_NONE)
+            self.isect_first = None
+            self.tool_state_changed.emit()
+            return None
+        point = min(pts, key=world.distance_to)
+        self.isect_armed = False
+        self.isect_first = None
+        self.intersection_finished.emit()
+        return point
+
+    # --- Hintergrundbild mit Rahmen -----------------------------------------------
+    def image_corners(self) -> list[Vec2] | None:
+        """Ecken des sichtbaren Hintergrundbildes (mit laufendem Verschieben)."""
+        if self.background is None:
+            return None
+        image, bg = self.background
+        if not bg.visible or image.isNull():
+            return None
+        w, h = image.width(), image.height()
+        d = self._image_delta
+        return [pixel_to_world(bg, h, u, v) + d for u, v in ((0, h), (w, h), (w, 0), (0, 0))]
+
+    def _on_image_frame(self, world: Vec2) -> bool:
+        """Liegt der Punkt auf dem Bildrahmen (und nicht auf einer Geometrie)?"""
+        corners = self.image_corners()
+        if corners is None or self.tool is not None:
+            return False
+        tol = self.pick_tolerance()
+        if pick(self.doc.selectable_entities(), world, tol) is not None:
+            return False
+        for a, b in zip(corners, corners[1:] + corners[:1], strict=True):
+            if distance_to(Line("rahmen", "", a, b), world) <= tol:
+                return True
+        return False
+
+    def _set_image_selected(self, on: bool) -> None:
+        if on and self.selected:
+            self.selected.clear()
+            self.selection_changed.emit()
+        self.image_selected = on
+        self.update()
+
+    def _paint_image_frame(self, p: QPainter) -> None:
+        corners = self.image_corners()
+        if corners is None:
+            return
+        pts = [QPointF(*self.view.to_screen(c)) for c in corners]
+        if self.image_selected:
+            pen = QPen(COLOR_SELECTED, 2, Qt.PenStyle.DashLine)
+        else:
+            pen = QPen(COLOR_CONSTRUCTION, 1, Qt.PenStyle.DashLine)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPolygon(QPolygonF(pts))
+
     def _paint_background(self, p: QPainter) -> None:
         """Hintergrundbild halbdurchsichtig an seiner Lage zeichnen."""
         if self.background is None:
@@ -696,9 +835,10 @@ class Canvas(QWidget):
         if not bg.visible or image.isNull():
             return
         h = image.height()
-        o = self.view.to_screen(pixel_to_world(bg, h, 0.0, 0.0))
-        ex = self.view.to_screen(pixel_to_world(bg, h, 1.0, 0.0))
-        ey = self.view.to_screen(pixel_to_world(bg, h, 0.0, 1.0))
+        d = self._image_delta
+        o = self.view.to_screen(pixel_to_world(bg, h, 0.0, 0.0) + d)
+        ex = self.view.to_screen(pixel_to_world(bg, h, 1.0, 0.0) + d)
+        ey = self.view.to_screen(pixel_to_world(bg, h, 0.0, 1.0) + d)
         # Bildpixel (u, v) → Bildschirm: x' = m11·u + m21·v + dx, y' = m12·u + m22·v + dy
         t = QTransform(ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1], o[0], o[1])
         p.save()
@@ -707,6 +847,7 @@ class Canvas(QWidget):
         p.setTransform(t)
         p.drawImage(0, 0, image)
         p.restore()
+        self._paint_image_frame(p)
 
     def set_stock_rect(self, rect: tuple[Vec2, Vec2] | None) -> None:
         """Rohteil-Rahmen setzen; „Zoom Alles“ zeigt bei leerer Zeichnung das Rohteil."""
@@ -858,6 +999,8 @@ class Canvas(QWidget):
 
 def snap_name(kind: SnapMode) -> str:
     """Anzeigename einer Fangart für das Schild am Cursor."""
+    if kind == SnapMode.INTERSECTION:
+        return texts.SNAP_NAMES["intersection"]
     for key, mode in MODE_OF.items():
         if mode == kind:
             return texts.SNAP_NAMES[key]

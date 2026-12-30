@@ -62,7 +62,7 @@ def test_load_preview_and_apply(window: MainWindow, photo: Path) -> None:
     # Konturen liegen im Bild: linke obere Bildecke im Nullpunkt, Bild 80×60 mm
     for e in doc.entities_on(new_layer.id):
         for v in e.vertices:  # type: ignore[attr-defined]
-            assert -0.5 <= v[0].x <= 80.5 and -60.5 <= v[0].y <= 0.5
+            assert -0.5 <= v[0].x <= 80.5 and -0.5 <= v[0].y <= 60.5
     page.apply()
     assert doc.layers[-1].name == texts.VEC_LAYER_NAME.format(n=2)
     doc.undo()

@@ -177,7 +177,8 @@ def material_mask(img: np.ndarray, p: VectorizeParams) -> np.ndarray:
         if p.even_light:
             gray = even_out(gray)
         if p.smooth > 0:
-            gray = cv2.GaussianBlur(gray, (0, 0), sigmaX=p.smooth)
+            # nur leicht weichzeichnen, sonst werden Spitzen rund
+            gray = cv2.GaussianBlur(gray, (0, 0), sigmaX=min(p.smooth, 1.0))
         mode = cv2.THRESH_BINARY if p.invert else cv2.THRESH_BINARY_INV
         _, mask = cv2.threshold(gray, p.threshold, 255, mode)
     return clean_mask(mask, p.noise_px, p.drop_border)
@@ -206,8 +207,39 @@ def tint(img: np.ndarray, mask: np.ndarray, rgb: tuple[int, int, int] = (220, 60
     return bgr.astype(np.uint8)
 
 
+CORNER_DEG = 50.0
+"""Knickt der Umriss stärker als so viele Grad, ist dort eine Spitze."""
+
+
+def _corners(pts: np.ndarray, k: int) -> np.ndarray:
+    """Indizes der Spitzen: Richtung über ``k`` Punkte davor/dahinter knickt stark."""
+    n = len(pts)
+    if n < 2 * k + 3:
+        return np.zeros(0, dtype=np.int64)
+    p = pts.astype(np.float64)
+    before = p - np.roll(p, k, axis=0)
+    after = np.roll(p, -k, axis=0) - p
+    nb = np.linalg.norm(before, axis=1)
+    na = np.linalg.norm(after, axis=1)
+    ok = (nb > 0) & (na > 0)
+    cos = np.ones(n)
+    cos[ok] = np.sum(before[ok] * after[ok], axis=1) / (nb[ok] * na[ok])
+    turn = np.degrees(np.arccos(np.clip(cos, -1.0, 1.0)))
+    found: list[int] = []
+    for i in np.argsort(-turn):
+        if turn[i] < CORNER_DEG:
+            break
+        if all(min(abs(int(i) - j), n - abs(int(i) - j)) > k for j in found):
+            found.append(int(i))
+    return np.array(sorted(found), dtype=np.int64)
+
+
 def _smooth_ring(pts: np.ndarray, window: int) -> np.ndarray:
-    """Gleitender Mittelwert entlang eines geschlossenen Umrisses."""
+    """Gleitender Mittelwert entlang eines geschlossenen Umrisses.
+
+    Spitzen (z. B. die Spitze einer Zange) bleiben spitz: Dort wird nicht
+    über den Knick hinweg gemittelt.
+    """
     n = len(pts)
     if window < 2 or n < 2 * window:
         return pts.astype(np.float64)
@@ -216,6 +248,13 @@ def _smooth_ring(pts: np.ndarray, window: int) -> np.ndarray:
     for k in range(2):
         padded = np.concatenate([pts[-window:, k], pts[:, k], pts[:window, k]]).astype(np.float64)
         out[:, k] = np.convolve(padded, kernel, mode="same")[window:-window]
+    half = window // 2
+    raw = pts.astype(np.float64)
+    for c in _corners(pts, max(3, half)):
+        for d in range(-half, half + 1):
+            i = (c + d) % n
+            w = abs(d) / (half + 1)  # an der Spitze selbst: Originalpunkt
+            out[i] = raw[i] * (1.0 - w) + out[i] * w
     return out
 
 

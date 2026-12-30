@@ -38,6 +38,8 @@ from openmill.ui.tools.catalog import GROUPS, TOOLS, tool_by_key
 from openmill.ui.tools.edit_catalog import InstantTool
 from openmill.ui.wire_view import WireView3D
 
+INPUT_MAX_WIDTH = 560
+"""Eingabefeld höchstens so breit (px)."""
 PROMPT_WIDTH = 150
 """Feste Breite der Befehlsanzeige links unten (Pixel)."""
 
@@ -96,12 +98,18 @@ class DrawPage(QWidget):
         self.canvas.message.connect(self.message)
         self.canvas.rel_zero_picked.connect(self._rel_zero_picked)
         self.snap_bar.changed.connect(self.canvas.update)
+        # Schnittpunktfang gilt einmal: 1. Element, 2. Element, fertig
+        isect = self.snap_bar.actions_by_name["intersection"]
+        isect.toggled.connect(self._intersection_toggled)
+        self.canvas.intersection_finished.connect(lambda: isect.setChecked(False))
         self.snap_bar.set_rel_zero_requested.connect(self.pick_rel_zero)
         self.snap_bar.rel_zero_lock_changed.connect(self._rel_zero_lock)
 
         # Esc bricht ab, Enter ohne Eingabe beendet (z. B. Konturzug)
+        # Esc beendet jeden Befehl, egal wo gerade der Fokus steht
+        # (Menüband, Projektmanager, Eingabefeld …).
         esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
-        esc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        esc.setContext(Qt.ShortcutContext.WindowShortcut)
         esc.activated.connect(self.escape)
         self._update_prompt()
 
@@ -129,7 +137,7 @@ class DrawPage(QWidget):
                 action.setObjectName(f"tool_{spec.key}")
                 action.setToolTip(texts.TIP_REVERSE if spec.key == "reverse" else spec.title)
                 action.setData(spec.key)
-                if not spec.instant:
+                if not spec.instant or spec.needs_selection:
                     action.setCheckable(True)
                     self.tool_group.addAction(action)
                 action.triggered.connect(lambda _=False, k=spec.key: self.start_tool(k))
@@ -197,8 +205,10 @@ class DrawPage(QWidget):
         self.input.returnPressed.connect(self.submit)
         self.x_edit.returnPressed.connect(self.submit_xy)
         self.y_edit.returnPressed.connect(self.submit_xy)
+        # Eingabefeld nicht bis zum rechten Rand, die Knöpfe direkt daneben
+        self.input.setMaximumWidth(INPUT_MAX_WIDTH)
         row.addWidget(self.prompt_label)
-        row.addWidget(self.input, 1)
+        row.addWidget(self.input, 3)
         row.addWidget(ok)
         row.addWidget(self.scale_locked)
         row.addSpacing(6)
@@ -206,6 +216,7 @@ class DrawPage(QWidget):
         row.addWidget(self.x_edit)
         row.addWidget(QLabel(texts.INPUT_Y))
         row.addWidget(self.y_edit)
+        row.addStretch(1)
         # Die Nullpunkt-Knöpfe sitzen jetzt im Reiter Geometrie (Fangfunktionen),
         # beschriftet und mit Erklärung, in der Eingabezeile waren sie unklar.
         return bar
@@ -297,7 +308,12 @@ class DrawPage(QWidget):
             self.select_mode()
         else:
             self.canvas.set_selection(set())
+        self.canvas.cancel_intersection()
+        if self.canvas.image_selected:
+            self.canvas.image_selected = False
+            self.canvas.update()
         self.input.clear()
+        self.canvas.setFocus()
 
     def set_layer(self, layer_id: str) -> None:
         """Aktuelle Ebene für neue Elemente."""
@@ -390,6 +406,13 @@ class DrawPage(QWidget):
                 self.canvas.tool, GatherTool) and self.canvas.tool is not None:
             self._run(spec)
 
+    def _intersection_toggled(self, on: bool) -> None:
+        if not on:
+            self.canvas.cancel_intersection()
+        elif not self.canvas.arm_intersection():
+            self.snap_bar.actions_by_name["intersection"].setChecked(False)
+        self._update_prompt()
+
     def _update_prompt(self) -> None:
         tool = self.canvas.tool
         spec = self.current_spec
@@ -401,7 +424,7 @@ class DrawPage(QWidget):
             placeholder = texts.INPUT_PLACEHOLDER_SELECT
         else:
             tool.ctx.pick_tol = self.canvas.pick_tolerance()
-            prompt = tool.prompt()
+            prompt = self.canvas.intersection_prompt() or tool.prompt()
             self.prompt_label.setText(f"<b>{tool.title}</b>")
             self.prompt_label.setToolTip(f"{tool.title}: {prompt}")
             kind = tool.expects()

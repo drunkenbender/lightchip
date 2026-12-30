@@ -58,5 +58,6 @@ def scale_from_points(
 
 
 def default_background(path: str, height_px: int, scale: float = 0.2) -> BackgroundImage:
-    """Neues Hintergrundbild: linke obere Ecke im Nullpunkt (wie das Rohteil)."""
-    return BackgroundImage(path=path, scale=scale, offset=(0.0, -height_px * scale))
+    """Neues Hintergrundbild: linke untere Ecke im Nullpunkt."""
+    _ = height_px
+    return BackgroundImage(path=path, scale=scale, offset=(0.0, 0.0))

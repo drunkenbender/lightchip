@@ -72,7 +72,7 @@ from openmill.core.units import new_id
 from openmill.core.vec import Vec2
 from openmill.io.dxf_io import DxfError, export_dxf, read_dxf
 from openmill.io.project_file import Project, ProjectFileError, load_project, save_project
-from openmill.ui import texts
+from openmill.ui import spin_drag, texts
 from openmill.ui.backstage import BackstagePage, add_recent
 from openmill.ui.data_store import DataStore
 from openmill.ui.dialogs.depth_dialog import DepthDialog
@@ -194,6 +194,9 @@ class MainWindow(QMainWindow):
 
     def __init__(self, settings: QSettings | None = None, data_dir: Path | None = None) -> None:
         super().__init__()
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            spin_drag.install(app)  # Zahlen durch Ziehen an den Pfeilen
         # Tests übergeben eigene Einstellungen, damit nichts beim Benutzer landet.
         self._settings = settings if settings is not None else QSettings()
         self.project = Project()
@@ -479,9 +482,8 @@ class MainWindow(QMainWindow):
         page.add_group(texts.RGROUP_IMAGE2, [
             nc("image_load", texts.ACT_IMAGE_INSERT, texts.ACT_IMAGE_INSERT_TIP,
                self.insert_image),
-            nc("vectorize", texts.ACT_VECTORIZE, texts.ACT_VECTORIZE_TIP, self.show_vectorize),
-            nc("image_apply", texts.ACT_VECTORIZE_APPLY, texts.RIBBON_IMAGE_APPLY_TIP,
-               self._apply_vectorize, "compute_all"),
+            # „Vektorisieren“ und „Konturen übernehmen“ waren doppelt;
+            # übernommen wird nur noch mit dem Knopf unten im Bild-Fenster.
         ], "grp_image")
         page.add_group(texts.RGROUP_MACHINE, [
             nc("machine", texts.ACT_MACHINE, texts.ACT_MACHINE_TIP, self.show_machine),
@@ -515,13 +517,17 @@ class MainWindow(QMainWindow):
         # Bearbeiten
         page = r.add_page("edit", texts.RIBBON_EDIT)
         self.delete_action.setIcon(icon("delete"))
+        # Löschen wie jeder Befehl: erst Löschen, dann die Konturen
+        # anklicken, rechte Maustaste löscht. Mit Auswahl löscht es sofort.
         page.add_group(texts.RGROUP_EDIT, [self.undo_action, self.redo_action,
-                                           self.delete_action, self.select_all_action],
+                                           ta["delete"], self.select_all_action],
                        "grp_edit")
         # Auswählen gehört hierher; Reihe unter Kopieren,
         # Spiegelkopie unter Spiegeln. Das Achsen-Häkchen fürs
         # Skalieren sitzt in der Eingabeleiste.
         page.add_group(texts.RGROUP_SELECT, [dp.select_action], "grp_select")
+        # Messen gehört zu Bearbeiten
+        page.add_group(texts.RGROUP_MEASURE, [ta["measure"]], "grp_measure")
         page.add_group(texts.RGROUP_MOVE, [
             ta["move"],
             Variants(texts.VAR_COPY, [ta["copy"], ta["array"]]),
@@ -1223,10 +1229,6 @@ class MainWindow(QMainWindow):
             self.store.remove_template(name)
 
     # --- Bild --------------------------------------------------------------
-    def _apply_vectorize(self) -> None:
-        self.tabs.setCurrentIndex(VECTORIZE_TAB)
-        self.vectorize_page.apply()
-
     def show_vectorize(self) -> None:
         self.tabs.setCurrentIndex(VECTORIZE_TAB)
 
@@ -1467,6 +1469,8 @@ class MainWindow(QMainWindow):
         self.draw_page.message.connect(lambda text: self.statusBar().showMessage(text, 6000))
         self.vectorize_page.message.connect(lambda text: self.statusBar().showMessage(text, 6000))
         self.vectorize_page.background_changed.connect(self._background_changed)
+        for canvas in (self.canvas, self.vectorize_page.canvas):
+            canvas.image_moved.connect(self.vectorize_page.move_image)
         for page in (self.project_page, self.tools_page, self.gcode_page, self.simulation_page):
             page.message.connect(lambda text: self.statusBar().showMessage(text, 6000))
         self.project_page.stock_changed.connect(self._stock_changed)
@@ -1657,6 +1661,8 @@ class MainWindow(QMainWindow):
         """Bild oder Lage geändert: ins Projekt übernehmen und auch beim Zeichnen zeigen."""
         self.project.background_image = self.vectorize_page.bg
         self.canvas.background = self.vectorize_page.drawable_background()
+        if self.canvas.background is None:
+            self.canvas.image_selected = False
         self.canvas.update()
         self._extra_modified = True
         self._update_title()
@@ -1676,7 +1682,15 @@ class MainWindow(QMainWindow):
         self.project.document.redo()
 
     def delete_selected(self) -> None:
-        """Ausgewählte Elemente löschen."""
+        """Entf: Bild (Rahmen angeklickt) bzw. Auswahl löschen, sonst Befehl Löschen."""
+        for canvas in (self.canvas, self.vectorize_page.canvas):
+            if canvas.image_selected and canvas.isVisible():
+                canvas.image_selected = False
+                self.vectorize_page.remove_image()
+                return
+        if not self.canvas.selected:
+            self.draw_page.start_tool("delete")
+            return
         count = self.canvas.delete_selected()
         if count:
             self.statusBar().showMessage(texts.MSG_DELETED.format(count=count), 4000)

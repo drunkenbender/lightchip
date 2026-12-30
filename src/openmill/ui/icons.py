@@ -115,6 +115,7 @@ ICONS: dict[str, str] = {
     "image_load": "openmill/image_load",
     # 0.9.3: Menüband, Datei-Seite, Simulation
     "delete": "openmill/delete",
+    "measure": "openmill/measure",
     "zoom_in": "openmill/zoom_in",
     "zoom_out": "openmill/zoom_out",
     "gcode_load": "openmill/gcode_load",
@@ -145,6 +146,8 @@ ICONS: dict[str, str] = {
 
 # Kurze Beschriftung unter dem Symbol (der volle Name steht im Tooltip).
 SHORT: dict[str, str] = {
+    "delete": "Löschen",
+    "measure": "Messen",
     "line_2p": "Linie",
     "polyline": "Konturzug",
     "line_len_angle": "Länge/Winkel",
