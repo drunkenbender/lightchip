@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from openmill.core import boolean, edit
+from openmill.core import boolean, corners, edit
 from openmill.core.contours import build_contours, contour_of
 from openmill.core.coords import parse_point
 from openmill.core.edit import Affine2
@@ -500,6 +500,115 @@ def _fillet(ctx: ToolContext) -> Tool:
     )
 
 
+class CornerPickTool(Tool):
+    """Abrunden/Fase „einzeln“: Ecken nacheinander anklicken.
+
+    Klick auf einen Konturzug bearbeitet die nächste Ecke des angeklickten
+    Stücks. Bei einzelnen Linien/Bögen werden wie bisher zwei Elemente
+    angeklickt. Der Befehl bleibt aktiv, bis die rechte Maustaste ihn beendet.
+    """
+
+    def __init__(self, ctx: ToolContext, kind: str, radius: float = 5.0, d1: float = 4.0,
+                 d2: float = 4.0, relief: bool = False) -> None:
+        super().__init__(ctx)
+        self.kind = kind
+        self.title = texts.TOOL_FILLET if kind == "fillet" else texts.TOOL_CHAMFER
+        self.radius, self.d1, self.d2, self.relief = radius, d1, d2, relief
+        self.first: Picked | None = None
+
+    def prompt(self) -> str:
+        return texts.P_CORNER_SECOND if self.first is not None else texts.P_CORNER_PICK
+
+    def expects(self) -> StepKind:
+        return "pick"
+
+    def _corner(self, poly: Polyline, i: int) -> Polyline:
+        if self.kind == "fillet":
+            return corners.fillet_corner(poly, i, self.radius, self.relief)
+        return corners.chamfer_corner(poly, i, self.d1, self.d2)
+
+    def click(self, p: Vec2) -> None:
+        candidates = [e for e in self.ctx.doc.selectable_entities()
+                      if isinstance(e, Polyline | Line | Arc)]
+        hit = pick(candidates, p, self.ctx.pick_tol)
+        if hit is None:
+            self.ctx.message(texts.ERR_NOTHING_PICKED)
+            return
+        try:
+            if isinstance(hit, Polyline) and self.first is None:
+                new = self._corner(hit, corners.nearest_corner(hit, p))
+                self._commit(Edit([hit.id], [new]))
+                return
+            if not isinstance(hit, Line | Arc):
+                raise ValueError(texts.P_CORNER_SECOND)
+            if self.first is None:
+                self.first = Picked(hit, p)
+                return
+            a = _current(self.ctx, self.first.entity)
+            self.first = None
+            if a.id == hit.id:
+                raise ValueError("Bitte zwei verschiedene Elemente anklicken.")
+            parts: tuple[Entity, Entity, Entity]
+            if self.kind == "fillet":
+                parts = edit.fillet(a, hit, self.radius)
+            else:
+                parts = edit.chamfer(a, hit, self.d1, self.d2)
+            self._commit(Edit([a.id, hit.id], list(parts)))
+        except ValueError as exc:
+            self.ctx.message(str(exc))
+
+    def enter_text(self, text: str) -> None:
+        if text.strip():
+            self.ctx.message(texts.ERR_NEED_PICK)
+
+    def back(self) -> bool:
+        if self.first is not None:
+            self.first = None
+            return True
+        return False
+
+    def cancel(self) -> None:
+        self.first = None
+
+
+def corners_on_all(ctx: ToolContext, kind: str, ids: list[str], radius: float = 5.0,
+                   d1: float = 4.0, d2: float = 4.0, relief: bool = False) -> int:
+    """Abrunden/Fase „alle“: alle passenden Ecken der gewählten Konturzüge (ein Undo-Schritt)."""
+    title = texts.TOOL_FILLET if kind == "fillet" else texts.TOOL_CHAMFER
+    old: list[str] = []
+    new: list[Entity] = []
+    total = 0
+    for e in ctx.doc.entities:
+        if e.id not in ids or not isinstance(e, Polyline):
+            continue
+        if kind == "fillet":
+            poly, n = corners.fillet_all(e, radius, relief)
+        else:
+            poly, n = corners.chamfer_all(e, d1, d2)
+        if n:
+            old.append(e.id)
+            new.append(poly)
+            total += n
+    if total:
+        with ctx.doc.transaction(title):
+            ctx.doc.replace(old, new)
+        ctx.message(texts.MSG_CORNERS_DONE.format(what=title, count=total))
+    else:
+        ctx.message(texts.MSG_CORNERS_NONE.format(what=title))
+    return total
+
+
+def _explode(ctx: ToolContext) -> Tool:
+    """Konturzug aufbrechen: Konturen wählen, rechte Maustaste zerlegt sie."""
+    def run(src: list[Entity]) -> Edit:
+        polys = [e for e in src if isinstance(e, Polyline)]
+        parts = [p for e in polys for p in corners.explode(e)]
+        ctx.message(texts.MSG_EXPLODED.format(count=len(polys), parts=len(parts)))
+        return Edit([e.id for e in polys], parts)
+
+    return InstantTool(ctx, texts.TOOL_EXPLODE, run)
+
+
 def _chamfer(ctx: ToolContext) -> Tool:
     def build(v: Values, _layer: str) -> Edit:
         a = _current(ctx, _picked(v, 2).entity)
@@ -690,6 +799,7 @@ EDIT_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("intersection", _K, texts.TOOL_INTERSECTION, _intersection,
              needs_selection=True),
     ToolSpec("xor", _K, texts.TOOL_XOR, _xor, needs_selection=True),
+    ToolSpec("explode", _T, texts.TOOL_EXPLODE, _explode, needs_selection=True, instant=True),
     ToolSpec("delete", _X, texts.TOOL_DELETE, _delete, needs_selection=True, instant=True),
     ToolSpec("measure", _X, texts.TOOL_MEASURE, MeasureTool),
 )

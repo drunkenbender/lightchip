@@ -85,7 +85,8 @@ class OperationsModel(QObject):
         tool = self.tool(op)
         if path is None or tool is None:
             return STATE_NEW
-        sig = signature(op, self.project.document, tool, self.project.stock, self.cutting(tool))
+        sig = signature(self.with_tool_side(op), self.project.document, tool,
+                        self.project.stock, self.cutting(tool))
         return STATE_OK if sig == path.signature else STATE_STALE
 
     def warnings(self, op: Operation) -> list[str]:
@@ -121,6 +122,22 @@ class OperationsModel(QObject):
             if tool in self.store.tools else abs(depth),
         )
         return self.add(self.with_tool_side(op))
+
+    def draft(self, kind: str) -> Operation:
+        """Vorgaben für eine neue Bearbeitung ohne Geometrie (noch nicht in der Liste)."""
+        tool = next(iter(self.store.tools), "T01")
+        depth = -min(self.project.stock.size[2], 10.0)
+        return Operation(
+            id="entwurf", name=self.next_name(kind), type=kind, tool=tool, geometry=(),
+            depth=depth, direction="conventional",
+            stepdown=min(abs(depth), self.store.tools[tool].max_stepdown)
+            if tool in self.store.tools else abs(depth),
+        )
+
+    def add_draft(self, draft: Operation, geometry: list[str]) -> Operation:
+        """Entwurf aus dem Fenster mit der danach gewählten Geometrie anlegen und berechnen."""
+        return self.add(self.with_tool_side(replace(draft, id=new_id(),
+                                                    geometry=tuple(geometry))))
 
     def with_tool_side(self, op: Operation) -> Operation:
         """Kontur: festgelegte Frässeite der Geometrie übernehmen (NC-Pfade → Frässeite)."""
@@ -208,8 +225,10 @@ class OperationsModel(QObject):
             self.paths.pop(op_id, None)
             self.changed.emit()
             return None
-        path = compute_operation(op, self.project.document, tool, self.project.stock,
-                                 self.cutting(tool))
+        # Frässeite kommt immer von der Geometrie; ändert sie sich
+        # (auch per Rückgängig), wird die Bahn veraltet und mit „Berechnen“ erneuert.
+        path = compute_operation(self.with_tool_side(op), self.project.document, tool,
+                                 self.project.stock, self.cutting(tool))
         self.paths[op_id] = path
         self.changed.emit()
         return path

@@ -126,6 +126,8 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
+Ab 0.9.26 (In jedem Befehl lässt sich per Klick oder Rahmen wählen (links→rechts ganz innen, rechts→links berührt); der Knopf „Auswählen“ entfällt. Abrunden und Fase öffnen erst ein Fenster (Radius bzw. zwei Abstände, Ecken einzeln anklicken oder alle Ecken der gewählten Konturen, wo das Testwerkzeug passt, „Ecken ausstellen“ für Freimachungen) und funktionieren jetzt auch an Konturzügen. Neu: „Konturzug aufbrechen“ zerlegt Konturen in einzelne Linien und Bögen. Taschen und Konturen: ohne Auswahl erst das Einstellfenster, dann die Geometrie wählen, rechte Maustaste legt die Bearbeitung an. Taschen tauchen senkrecht ein (auch in den mitgelieferten Vorlagen). Frässeite: geschlossene Konturen standardmäßig innen und im Uhrzeigersinn, Seite bei Kreisen richtig, Rückgängig nimmt auch die Bahn mit. Simulation: Rohteil ist vor dem Abspielen unbearbeitet, die Spindelposition wird angezeigt; mit Maschine fährt die Simulation erst zum Werkzeugwechselpunkt, fragt „Werkzeug eingelegt?“ (auf Wunsch messen am Taster), fährt dann den ersten Punkt an, bei jedem Werkzeugwechsel wieder zurück und am Ende zum Wechselpunkt. Abspieltempo etwas ruhiger. Der Programmname steht im Fenstertitel nur noch einmal.
+
 Ab 0.9.25 heißt das Programm **Lightchip**; Datenordner, Einstellungen, Programmdatei und .omp-Dateien bleiben wie bisher. Aus Auto-Fang ist beim Start aus. Esc oder die
 rechte Maustaste beendet jeden Befehl, egal wo der Fokus steht. **Löschen** geht
 wie jeder Befehl: Löschen wählen, Konturen anklicken, rechte Maustaste löscht

@@ -77,7 +77,11 @@ def test_simulation_tab_removes_material(window: MainWindow) -> None:
     window.project.stock = window.project.stock  # Rohteil wie im Projekt (Standard 420×300×35)
     window.tabs.setCurrentIndex(SIM_TAB)
     page = window.simulation_page
-    assert page.sim is not None and page.sim.done
+    # vor dem Abspielen unbearbeitetes Rohteil
+    assert page.sim is not None and page.sim.index == 0
+    assert page.sim.hm.z.min() == pytest.approx(0.0)
+    page.to_end()
+    assert page.sim.done
     assert page.sim.hm.z.min() == pytest.approx(window.project.operations[0].depth)
     assert texts.SIM_RUNTIME.split("{")[0] in page.runtime_label.text()
     page.rewind()
@@ -148,6 +152,7 @@ def test_3d_view_shows_pocket(window: MainWindow) -> None:
         assert page.solid.hm is not None
         return
     assert page.views.currentWidget() is page.view3d
+    page.to_end()
     hm = page.view3d.hm
     assert hm is not None and float(hm.z.min()) < hm.top - 1  # Tasche ist tiefer
     page.view3d.repaint()

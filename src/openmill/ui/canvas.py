@@ -43,6 +43,7 @@ from openmill.cam.toolpath import ArcXY, Rapid, Toolpath
 from openmill.core.document import Document
 from openmill.core.entities import Circle, Entity, Line, Polyline, bbox, distance_to, segments_of
 from openmill.core.intersect import intersections, self_intersections
+from openmill.core.polygon import signed_area
 from openmill.core.selection import grips, move_grip, pick, select_in_box
 from openmill.core.snap import SnapMode, SnapResult, connected_ids, snap
 from openmill.core.vec import Vec2
@@ -358,6 +359,11 @@ class Canvas(QWidget):
             if hit is None:
                 return
             world = hit
+        if self.tool is not None and hasattr(self.tool, "box_pick"):
+            # Auswählen geht in jedem Befehl, einzeln oder mit Rahmen
+            self.tool.ctx.pick_tol = self.pick_tolerance()
+            self._press_at = pos
+            return
         if self.tool is not None:
             self.tool.ctx.pick_tol = self.pick_tolerance()  # Zoom kann sich geändert haben
             self.tool.click(world)
@@ -401,6 +407,10 @@ class Canvas(QWidget):
             self._pan_from = None
             self.setCursor(Qt.CursorShape.CrossCursor)
             return
+        if (event.button() == Qt.MouseButton.LeftButton and self.tool is not None
+                and self._press_at is not None and hasattr(self.tool, "box_pick")):
+            self._tool_release(pos)
+            return
         if event.button() != Qt.MouseButton.LeftButton or self.tool is not None:
             return
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -423,6 +433,27 @@ class Canvas(QWidget):
         self._band_to = None
         self._grip = None
         self._grip_preview = None
+        self.update()
+
+    def _tool_release(self, pos: QPointF) -> None:
+        """Loslassen in einem Befehl, der Elemente sammelt: Klick oder Rahmen."""
+        tool = self.tool
+        start = self._press_at
+        band = self._band_to
+        self._press_at = None
+        self._band_to = None
+        if tool is None or start is None:
+            return
+        if band is not None:
+            crossing = pos.x() < start.x()
+            ids = select_in_box(self.doc.selectable_entities(), self._world(start),
+                                self._world(pos), crossing)
+            tool.box_pick(ids)  # type: ignore[attr-defined]
+        else:
+            tool.click(self._world(start))
+        self.tool_state_changed.emit()
+        if getattr(tool, "done", False):
+            self.tool_done.emit()
         self.update()
 
     def leaveEvent(self, event: object) -> None:  # Qt-Methodenname
@@ -1025,9 +1056,8 @@ def tool_side_marker(e: Entity, side: str, direction: str) -> tuple[Vec2, Vec2, 
     left = tangent.perp_left()
     closed = segs[0].start.distance_to(segs[-1].end) < 1e-6
     if closed:
-        pts = [x.start for x in segs]
-        area = sum(a.cross(b) for a, b in zip(pts, pts[1:] + pts[:1], strict=True)) / 2
-        ccw = area > 0
+        # mit Bögen rechnen: ein Kreis besteht nur aus zwei Halbbögen
+        ccw = signed_area(e) > 0
         if side in ("left", "right"):
             side = "inside" if (side == "left") == ccw else "outside"
         if side == "on":

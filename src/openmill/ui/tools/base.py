@@ -457,6 +457,12 @@ class GatherTool(Tool):
             return
         self._toggle(hit.id)
 
+    def box_pick(self, ids: list[str]) -> None:
+        """Rahmen gezogen (links→rechts ganz innen, rechts→links berührt): alle dazu."""
+        for eid in ids:
+            if eid not in self.chosen():
+                self._toggle(eid)
+
     def enter_text(self, text: str) -> None:
         if not text.strip():
             self.finish()

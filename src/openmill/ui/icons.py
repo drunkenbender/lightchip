@@ -72,6 +72,7 @@ ICONS: dict[str, str] = {
     "trim_both": "librecad/trim2",
     "extend": "openmill/extend",
     "split": "librecad/divide",
+    "explode": "librecad/divide",
     "fillet": "librecad/fillet",
     "chamfer": "librecad/bevel",
     "offset": "librecad/offset",
@@ -171,6 +172,7 @@ SHORT: dict[str, str] = {
     "trim_both": "Beide trim.",
     "extend": "Verlängern",
     "split": "Brechen",
+    "explode": "Aufbrechen",
     "intersection": "Schnitt",
 }
 

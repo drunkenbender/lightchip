@@ -133,7 +133,7 @@ class SimulationPage(QWidget):
         self.speed = QSlider(Qt.Orientation.Horizontal)
         self.speed.setObjectName("sim_speed")
         self.speed.setRange(1, 100)
-        self.speed.setValue(40)
+        self.speed.setValue(30)  # 40 ist zum Zusehen zu schnell
         controls = QHBoxLayout()
         for b in (self.reset_button, self.play_button, self.step_button, self.end_button):
             controls.addWidget(b)
@@ -168,6 +168,10 @@ class SimulationPage(QWidget):
         row = QHBoxLayout()
         row.addWidget(self.position_label)
         row.addWidget(self.line_label, 1)
+        # aktuelle Spindelposition sehen
+        self.spindle_label = QLabel()
+        self.spindle_label.setObjectName("sim_spindle")
+        row.addWidget(self.spindle_label)
         left.addLayout(row)
 
         self.tolerance = QComboBox()
@@ -238,6 +242,14 @@ class SimulationPage(QWidget):
         self._last: tuple[str, str | None] | None = None
         self.collision_check: Callable[[], str] | None = None
         """Liefert eine Meldung, wenn gerade etwas anstößt (setzt das Hauptfenster)."""
+        self.machine_pos: Callable[[tuple[float, float, float]],
+                                   tuple[float, float, float] | None] | None = None
+        """Werkzeuglage (Werkstück) → Maschinenlage, None ohne Maschine (Hauptfenster)."""
+        self.sequence: Callable[[str, int, Callable[[], None]], None] | None = None
+        """Ablauf an der Maschine: ``sequence(ereignis, werkzeug, weiter)``
+        mit ereignis "tool" (vor jedem Werkzeugwechsel: zum Wechselpunkt, fragen,
+        anfahren; dann ``weiter``) bzw. "end" (zurück zum Wechselpunkt)."""
+        self._waiting = False
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.clock = QElapsedTimer()
@@ -290,9 +302,15 @@ class SimulationPage(QWidget):
         if self.solid is not None:
             self.solid.set_moves(self.program.moves)
             self.solid.set_heightmap(self.sim.hm)
+        # vor dem Abspielen das unbearbeitete Rohteil zeigen
+        self.sim.reset()
+        self.view.set_heightmap(self.sim.hm)
+        self.view3d.set_heightmap(self.sim.hm)
+        if self.solid is not None:
+            self.solid.set_heightmap(self.sim.hm)
         self._seeking = True
         self.position.setRange(0, len(self.program.moves))
-        self.position.setValue(len(self.program.moves))
+        self.position.setValue(0)
         self._seeking = False
         self._show_position()
 
@@ -373,10 +391,23 @@ class SimulationPage(QWidget):
         else:
             self.line_label.setText("")
         self.view.set_position(idx, self.sim.pos, self.sim.tool.diameter / 2)
+        self._show_spindle()
         if not self._seeking:
             self._seeking = True
             self.position.setValue(idx)
             self._seeking = False
+
+    def _show_spindle(self) -> None:
+        pos = self.sim.pos if self.sim is not None else None
+        if pos is None:
+            self.spindle_label.setText("")
+            return
+        machine = self.machine_pos(pos) if self.machine_pos is not None else None
+        if machine is not None:
+            self.spindle_label.setText(texts.SIM_SPINDLE_MACHINE.format(
+                x=machine[0], y=machine[1], z=machine[2]))
+        else:
+            self.spindle_label.setText(texts.SIM_SPINDLE_WORK.format(x=pos[0], y=pos[1], z=pos[2]))
 
     def _set_playing(self, on: bool) -> None:
         self.play_button.setIcon(icon("sim_pause" if on else "sim_play"))
@@ -420,15 +451,43 @@ class SimulationPage(QWidget):
         self._redraw()
 
     def toggle_play(self) -> None:
-        if self.timer.isActive():
+        if self.timer.isActive() or self._waiting:
             self.timer.stop()
+            self._waiting = False
             self._set_playing(False)
             return
         if self.sim is not None and self.sim.done:
             self.sim.reset()
+        if self.sim is not None:
+            self.sim.hold_tool_changes = self.sequence is not None
+        self._resume()
+
+    def _resume(self) -> None:
+        self._waiting = False
         self.clock.start()
         self.timer.start()
         self._set_playing(True)
+
+    def _wait_for_machine(self, event: str, tool: int) -> None:
+        """Abspielen ruht, solange die Maschine (nur Simulation) fährt bzw. gefragt wird."""
+        assert self.sequence is not None
+        self.timer.stop()
+        self._waiting = True
+        sim = self.sim
+
+        def go_on() -> None:
+            if not self._waiting:
+                return  # inzwischen angehalten
+            if event == "tool" and sim is not None:
+                sim.take_tool_change()
+                self._redraw()
+            self._resume()
+
+        def finished() -> None:
+            self._waiting = False
+            self._set_playing(False)
+
+        self.sequence(event, tool, go_on if event == "tool" else finished)
 
     def single_step(self) -> None:
         self.timer.stop()
@@ -451,6 +510,15 @@ class SimulationPage(QWidget):
 
     def _tick(self) -> None:
         sim = self.sim
+        if sim is not None and self.sequence is not None and sim.hold_tool_changes:
+            change = sim.pending_tool_change
+            if change is not None:
+                self._wait_for_machine("tool", change.tool)
+                return
+            if sim.done:
+                sim.hold_tool_changes = False
+                self._wait_for_machine("end", 0)
+                return
         if sim is None or sim.done:
             self.timer.stop()
             self._set_playing(False)

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from openmill.cam.machine import Machine
-from openmill.cam.operations import Operation
+from openmill.cam.operations import Entry, Operation
 from openmill.cam.pocket import compute_pocket
 from openmill.cam.profile import compute_profile
 from openmill.cam.stock import Stock
@@ -248,7 +248,7 @@ def test_own_pocket_and_profile_have_no_rapid_or_plunge_problems() -> None:
     a = rectangle(Vec2(10, 10), Vec2(40, 40), "L")
     b = rectangle(Vec2(55, 55), Vec2(90, 90), "L")
     pk = Operation("p", "Taschen", type="pocket", tool="T01", geometry=("x",), depth=-10,
-                   stepdown=4)
+                   stepdown=4, entry=Entry("helix"))
     pr = Operation("k", "Kontur", type="profile", tool="T02", geometry=("x",), depth=-12,
                    stepdown=4, side="outside")
     contours = [a, b]

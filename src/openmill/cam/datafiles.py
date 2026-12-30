@@ -178,7 +178,9 @@ LEGACY_FILES: dict[str, list[dict[str, Any]]] = {
 
 LEGACY_HASHES: dict[str, list[str]] = {
     # bis 0.9.3: Vorlagen im Gleichlauf (jetzt Gegenlauf)
-    "templates.json": ["1751ef0bdf8944b56d3fdef3413d546b9743149f8aa335e1aa98c86dac995941"],
+    "templates.json": ["1751ef0bdf8944b56d3fdef3413d546b9743149f8aa335e1aa98c86dac995941",
+                       # bis 0.9.25: Taschen mit Helix (jetzt senkrecht eintauchen)
+                       "03c1ce38e17e8a2a3ff3f9feca1e2138bd0bd1757a9c141d97a27dc60300ecaf"],
 }
 """Wie :data:`LEGACY_FILES`, aber als SHA-256 des JSON-Inhalts (für große Dateien)."""
 
@@ -196,7 +198,8 @@ def _update_untouched(default: Path, target: Path, src: Path) -> None:
         current = json.loads(target.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
-    if (old is not None and current == {**new, **old}) or current in LEGACY_FILES.get(key, []):
+    if ((old is not None and current == {**new, **old}) or current in LEGACY_FILES.get(key, [])
+            or json_hash(current) in LEGACY_HASHES.get(key, [])):
         shutil.copyfile(default, target)
 
 

@@ -31,7 +31,6 @@ def _app(argv: list[str]) -> QApplication:
     # Organisation und Name bestimmen, wo QSettings speichert.
     QApplication.setOrganizationName(DATA_NAME)  # Einstellungen bleiben, wo sie waren
     QApplication.setApplicationName(DATA_NAME)
-    QApplication.setApplicationDisplayName(APP_NAME)
     QApplication.setApplicationVersion(__version__)
     if ICON.exists():
         app.setWindowIcon(QIcon(str(ICON)))
@@ -107,6 +106,7 @@ def smoke_test(out: str) -> int:
         ok = ok and text.startswith("N10 ") and window.gcode_page.save_to(Path(out))
         if ok:
             window.simulation_page.load_gcode(text)
+            window.simulation_page.to_end()
             ok = window.simulation_page.sim is not None and window.simulation_page.sim.done
         window.close()
         app.processEvents()

@@ -113,6 +113,8 @@ class JogPanel(QGroupBox):
 
     moved = Signal(object)
     """Neue Maschinenlage (x, y, z)."""
+    arrived = Signal()
+    """Eine Fahrt ist am Ziel angekommen (nicht bei Abbruch oder Kollision)."""
     point_changed = Signal(str, object)
     """Ein Punkt wurde festgelegt: Name aus :data:`POINTS` und (x, y, z)."""
 
@@ -285,6 +287,11 @@ class JogPanel(QGroupBox):
         for box, v in zip(self.target, self.position, strict=True):
             box.setValue(v)
 
+    def sync_pos(self, pos: Pos) -> None:
+        """Lage übernehmen, ohne die Maschine zu bewegen (Simulation fährt selbst)."""
+        self.position = pos
+        self._show_pos()
+
     def set_pos(self, pos: Pos) -> None:
         self.position = pos
         self._show_pos()
@@ -323,9 +330,11 @@ class JogPanel(QGroupBox):
         """Aktuelle Koordinate einer Achse ins Zielfeld übernehmen."""
         self.target[axis].setValue(self.position[axis])
 
-    def move_to(self, goal: Pos, z_last: bool = False) -> None:
-        """Ziel anfahren: erst Z frei, dann X/Y, dann Z (``z_last``: X/Y, dann Z)."""
-        if self.rapid_check.isChecked():
+    def move_to(self, goal: Pos, z_last: bool = False, rapid: bool | None = None) -> None:
+        """Ziel anfahren: erst Z frei, dann X/Y, dann Z (``z_last``: X/Y, dann Z).
+
+        ``rapid`` None = wie das Häkchen Eilgang, sonst fest (Ablauf der Simulation)."""
+        if rapid if rapid is not None else self.rapid_check.isChecked():
             fxy, fz = self.rapid, self.rapid_z
         else:
             fxy = self.feed.value()
@@ -347,6 +356,7 @@ class JogPanel(QGroupBox):
         self.set_pos(self.motion.advance(seconds))
         if self.motion is not None and self.motion.done:  # stop() bei Kollision
             self.stop()
+            self.arrived.emit()
 
     def stop(self) -> None:
         self.timer.stop()

@@ -12,7 +12,7 @@ from pathlib import Path
 from openmill.cam.compute import compute_operation
 from openmill.cam.datafiles import default_data_dir
 from openmill.cam.machine import Machine
-from openmill.cam.operations import Operation
+from openmill.cam.operations import Entry, Operation
 from openmill.cam.stock import Stock
 from openmill.cam.toolpath import Toolpath
 from openmill.cam.tools import Tool, load_tools
@@ -43,9 +43,9 @@ def make_project() -> Project:
     p.document.add(hole)
     p.operations = [
         Operation("op1", "Tasche", type="pocket", tool="T01", geometry=(sq.id,),
-                  depth=-6, stepdown=6),
+                  depth=-6, stepdown=6, entry=Entry("helix")),
         Operation("op2", "Bohrung", type="pocket", tool="T02", geometry=(hole.id,),
-                  depth=-4, stepdown=4),
+                  depth=-4, stepdown=4, entry=Entry("helix")),
         Operation("op3", "Kontur", type="profile", tool="T02", geometry=(sq.id,),
                   depth=-6, stepdown=3, side="inside"),
     ]

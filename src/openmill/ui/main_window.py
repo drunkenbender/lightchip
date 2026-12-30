@@ -80,6 +80,7 @@ from openmill.ui.dialogs.fixtures_dialog import FixturesDialog
 from openmill.ui.dialogs.operation_dialog import OperationDialog
 from openmill.ui.dialogs.shortcuts_dialog import ShortcutsDialog
 from openmill.ui.dialogs.template_dialog import TemplateDialog, unique_name
+from openmill.ui.dialogs.tool_change_dialog import ToolChangeDialog
 from openmill.ui.dialogs.tool_side_dialog import ToolSideDialog, flipped
 from openmill.ui.draw_page import DrawPage
 from openmill.ui.gcode_page import GcodePage
@@ -232,6 +233,12 @@ class MainWindow(QMainWindow):
         self.jog_panel.moved.connect(self._jog_moved)
         self.jog_panel.point_changed.connect(self._point_changed)
         self.simulation_page.collision_check = self.collision_message
+        self.simulation_page.machine_pos = self._sim_machine_pos
+        self.simulation_page.sequence = self._sim_sequence
+        self.jog_panel.arrived.connect(self._jog_arrived)
+        self._after_travel: Callable[[], None] | None = None
+        self.measure_tool = True
+        """Letzte Wahl „Werkzeug messen“ im Werkzeugwechsel-Fenster."""
         self.simulation_page.collision_found.connect(self._collision_found)
         panel_layout = self.simulation_page.panel.layout()
         if isinstance(panel_layout, QVBoxLayout):
@@ -525,7 +532,8 @@ class MainWindow(QMainWindow):
         # Auswählen gehört hierher; Reihe unter Kopieren,
         # Spiegelkopie unter Spiegeln. Das Achsen-Häkchen fürs
         # Skalieren sitzt in der Eingabeleiste.
-        page.add_group(texts.RGROUP_SELECT, [dp.select_action], "grp_select")
+        # kein eigener Knopf „Auswählen“ mehr; ausgewählt wird immer,
+        # ohne Befehl wie in jedem Befehl, per Klick oder Rahmen (Esc = ohne Befehl).
         # Messen gehört zu Bearbeiten
         page.add_group(texts.RGROUP_MEASURE, [ta["measure"]], "grp_measure")
         page.add_group(texts.RGROUP_MOVE, [
@@ -536,8 +544,8 @@ class MainWindow(QMainWindow):
             ta["scale"],
         ], "grp_move")
         page.add_group(texts.RGROUP_BREAK, [
-            *(ta[k] for k in ("split", "trim", "join", "fillet", "offset")),
-            Small([ta[k] for k in ("trim_both", "extend", "chamfer", "reverse")]),
+            *(ta[k] for k in ("explode", "trim", "join", "fillet", "chamfer", "offset")),
+            Small([ta[k] for k in ("trim_both", "extend", "split", "reverse")]),
         ], "grp_break")
         page.add_group(texts.RGROUP_AREA, [
             *(ta[k] for k in ("union", "difference", "intersection")),
@@ -975,6 +983,93 @@ class MainWindow(QMainWindow):
         parts = ", ".join(f"{_part_label(a)} ↔ {b}" for a, b in hits)
         return texts.MSG_COLLISION.format(parts=parts, x=pos[0], y=pos[1], z=pos[2])
 
+    # --- Ablauf an der Maschine (nur Simulation) ------------------------
+    def _sim_machine_pos(self, work: tuple[float, float, float]
+                         ) -> tuple[float, float, float] | None:
+        model = self.machine_model
+        if model is None:
+            return None
+        pos = model.work_to_machine(work, self.sim_work_zero())
+        self.jog_panel.sync_pos(pos)
+        return pos
+
+    def _travel(self, goal: tuple[float, float, float], then: Callable[[], None],
+                z_last: bool = False) -> None:
+        """Im Eilgang hinfahren (Z frei, X/Y, Z), danach ``then``."""
+        self._after_travel = then
+        self.jog_panel.move_to(goal, z_last=z_last, rapid=True)
+        if self.jog_panel.motion is not None and self.jog_panel.motion.done:
+            self.jog_panel.stop()
+            self._jog_arrived()
+
+    def _jog_arrived(self) -> None:
+        then, self._after_travel = self._after_travel, None
+        if then is not None:
+            then()
+
+    def ask_tool_change(self, number: int, name: str) -> tuple[bool, bool]:
+        """(starten?, messen?) – Fenster am Werkzeugwechselpunkt (Tests ersetzen das)."""
+        dialog = ToolChangeDialog(number, name, self.measure_tool, self)
+        ok = dialog.exec() == QDialog.DialogCode.Accepted
+        self.measure_tool = dialog.measure.isChecked()
+        return ok, self.measure_tool
+
+    def _probe_point(self, machine: Machine) -> tuple[float, float, float]:
+        """Am Längenmesstaster so weit absenken, bis das Werkzeug ihn berührt.
+
+        Wie an der Maschine: über dem Taster nach unten fahren, bis er schaltet.
+        Hier: bis kurz vor der ersten Berührung (Tisch bzw. Messhöhe), damit der
+        Ablauf nicht als Kollision anhält.
+        """
+        x, y = machine.tool_sensor
+        top = self.jog_panel.safe_z()
+        floor = max(machine.tool_sensor_z, 0.0)
+        z = top
+        step = 1.0
+        while z - step >= floor and not self.collision_message((x, y, z - step)):
+            z -= step
+        return (x, y, z)
+
+    def _sim_sequence(self, event: str, number: int, go_on: Callable[[], None]) -> None:
+        """Wie an der Maschine: zum Werkzeugwechselpunkt, Werkzeug einlegen (fragen),
+        auf Wunsch messen, den ersten Punkt anfahren; am Ende zurück zum Wechselpunkt."""
+        model = self.machine_model
+        sim = self.simulation_page.sim
+        if model is None or sim is None:
+            go_on()
+            return
+        if sim.pos is not None:
+            self.jog_panel.sync_pos(model.work_to_machine(sim.pos, self.sim_work_zero()))
+        machine = self.project_page.machine()
+        park = self.jog_panel.park
+        if event == "end":
+            self._travel(park, go_on)
+            return
+        tool = self.simulation_page.tools_by_number().get(number)
+        name = tool.name if tool is not None else ""
+
+        def approach() -> None:
+            first = sim.next_point()
+            if first is None:
+                go_on()
+                return
+            stickout = tool.stickout if tool is not None else self._sim_stickout()
+            zero = model.work_zero_at(self._zero_xy(), self.project.stock.size[2], stickout)
+            self._travel(model.work_to_machine(first, zero), go_on)
+
+        def at_park() -> None:
+            ok, measure = self.ask_tool_change(number, name)
+            if not ok:
+                self.simulation_page.toggle_play()  # anhalten
+                self.statusBar().showMessage(texts.SIM_TOOL_STOPPED, 6000)
+                return
+            if measure and machine.tool_sensor != (0.0, 0.0):
+                self._travel(self._probe_point(machine), approach, z_last=True)
+            else:
+                approach()
+
+        self._travel(park, at_park)
+
     def _collision_found(self, message: str) -> None:
         self.statusBar().showMessage(message, 15000)
 
@@ -1097,18 +1192,22 @@ class MainWindow(QMainWindow):
 
     def _set_tool_side(self, ids: list[str], side: str, direction: str) -> None:
         self.project.document.set_tool_side(ids, side, direction)
-        for op in list(self.ops_model.ops):
-            if op.type == "profile" and set(op.geometry) <= set(ids):
-                self.ops_model.update(replace(op, side=side, direction=direction))
+        # Bahnen der betroffenen Konturbearbeitungen sind jetzt veraltet (wie CAM);
+        # „Berechnen“ bzw. „Aktualisieren“ in der Liste holt sie nach.
+        self.ops_model.changed.emit()
         self.canvas.update()
         self.statusBar().showMessage(texts.MSG_TOOL_SIDE_SET.format(count=len(ids)), 6000)
 
     def new_operation(self, kind: str) -> Operation | None:
-        """Tasche/Kontur aus den gewählten Konturen anlegen und das Einstellfenster öffnen."""
+        """Tasche/Kontur anlegen.
+
+        Mit Auswahl: sofort anlegen und das Einstellfenster öffnen. Ohne Auswahl wie
+        CAM: erst das Fenster, nach OK die Geometrie anklicken
+        oder mit Rahmen wählen, rechte Maustaste legt die Bearbeitung an.
+        """
         ids = self.selected_geometry()
         if not ids:
-            self.statusBar().showMessage(
-                texts.OP_NEED_GEOMETRY.format(kind=texts.OP_TYPE_NAMES[kind]), 6000)
+            self.new_operation_first(kind)
             return None
         op = self.ops_model.new(kind, ids)
         self.operations_panel.select(op.id)
@@ -1117,6 +1216,30 @@ class MainWindow(QMainWindow):
             texts.OPD_NEW_HINT.format(kind=texts.OP_TYPE_NAMES[kind]), 6000)
         self.open_operation_dialog(op.id)
         return op
+
+    def new_operation_first(self, kind: str) -> OperationDialog:
+        """Fenster für eine neue Bearbeitung ohne Geometrie; OK startet die Auswahl."""
+        draft = self.ops_model.draft(kind)
+        dialog = OperationDialog(draft, self.ops_model, parent=self, template_mode=True)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.accepted.connect(lambda: self._pick_for_draft(dialog.op))
+        self.operation_dialog = dialog
+        dialog.show()
+        return dialog
+
+    def _pick_for_draft(self, draft: Operation) -> None:
+        name = texts.OP_TYPE_NAMES[draft.type]
+        self.statusBar().showMessage(texts.OP_PICK_AFTER.format(kind=name), 10000)
+
+        def done(ids: list[str]) -> None:
+            if not ids:
+                return
+            op = self.ops_model.add_draft(draft, ids)
+            self.operations_panel.select(op.id)
+            self.show_operations()
+            self._report_op(op)
+
+        self.draw_page.gather(name, done)
 
     def open_operation_dialog(self, op_id: str) -> OperationDialog | None:
         """Einstellfenster einer Bearbeitung öffnen (nicht blockierend)."""

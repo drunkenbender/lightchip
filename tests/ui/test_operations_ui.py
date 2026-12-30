@@ -75,7 +75,10 @@ def test_new_operation_opens_dialog_with_tabs(window: MainWindow) -> None:
 
 
 def test_need_selection(window: MainWindow) -> None:
+    # ohne Auswahl erst das Fenster, danach Geometrie wählen
     assert window.new_operation("profile") is None
+    assert window.operation_dialog.template_mode
+    window.operation_dialog.accept()
     assert "Konturen" in window.statusBar().currentMessage()
 
 

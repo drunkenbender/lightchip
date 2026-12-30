@@ -82,7 +82,8 @@ def test_ribbon_menus_and_select_on_edit_page(window: MainWindow) -> None:
     ta = window.draw_page.tool_actions
     for key in ("copy", "array", "mirror", "mirror_copy"):
         assert ta[key] in shown
-    assert window.draw_page.select_action in shown
+    # kein Knopf „Auswählen“ mehr, gewählt wird in jedem Befehl
+    assert window.draw_page.select_action not in shown
     geo = window.ribbon.pages["geometry"]
     assert window.draw_page.select_action not in [a for g in geo.groups
                                                   for a in g.actions_shown()]
@@ -129,7 +130,8 @@ def test_tool_side_set_saved_and_used(window: MainWindow, tmp_path: Path) -> Non
     assert load_project(path).document.tool_side_of(r.id) == ("outside", "climb")
     window.apply_tool_side("inside", "conventional")  # Bearbeitung zieht mit
     made = window.ops_model.find(op.id)
-    assert made is not None and made.side == "inside"
+    assert made is not None
+    assert window.ops_model.with_tool_side(made).side == "inside"
 
 
 def test_tool_side_marker_points_outside_cw() -> None:

@@ -99,6 +99,10 @@ class _Section(QGroupBox):
         side = self.side()
         return side, direction_for(side, self.sense())
 
+    def set_side_sense(self, side: str, sense: str) -> None:
+        self.side_buttons[side].setChecked(True)
+        self.sense_buttons[sense].setChecked(True)
+
     def set_choice(self, side: str, direction: str) -> None:
         if side in self.side_buttons:
             self.side_buttons[side].setChecked(True)
@@ -122,6 +126,8 @@ class ToolSideDialog(QDialog):
         layout.addWidget(info)
         self.open_section = _Section(texts.TSD_OPEN, OPEN_SIDES, "open")
         self.closed_section = _Section(texts.TSD_CLOSED, CLOSED_SIDES, "closed")
+        # geschlossene Konturen meist innen im Uhrzeigersinn (Schaumstoff)
+        self.closed_section.set_side_sense("inside", "cw")
         layout.addWidget(self.open_section)
         layout.addWidget(self.closed_section)
         self.toggle = QCheckBox(texts.TSD_TOGGLE)

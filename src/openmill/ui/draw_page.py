@@ -11,6 +11,8 @@ Jeder Punkt lässt sich so auch ohne Maus eingeben.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtCore import QSettings, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
@@ -30,12 +32,13 @@ from openmill.core.document import Document
 from openmill.core.vec import Vec2
 from openmill.ui import texts
 from openmill.ui.canvas import Canvas
+from openmill.ui.dialogs.corner_dialog import CornerDialog, CornerSettings
 from openmill.ui.icons import icon, short_label
 from openmill.ui.ruler import Ruler, RulerCorner
 from openmill.ui.snap_bar import SnapBar
 from openmill.ui.tools.base import GatherTool, Tool, ToolContext, ToolSpec
 from openmill.ui.tools.catalog import GROUPS, TOOLS, tool_by_key
-from openmill.ui.tools.edit_catalog import InstantTool
+from openmill.ui.tools.edit_catalog import CornerPickTool, InstantTool, corners_on_all
 from openmill.ui.wire_view import WireView3D
 
 INPUT_MAX_WIDTH = 560
@@ -58,6 +61,7 @@ class DrawPage(QWidget):
         super().__init__(parent)
         self.layer_id = doc.layers[0].id
         self.canvas = Canvas(doc)
+        self._settings = settings
         self.snap_bar = SnapBar(settings)
         self.canvas.snap_source = self.snap_bar
         self.current_spec: ToolSpec | None = None
@@ -241,6 +245,9 @@ class DrawPage(QWidget):
         """Zeichenbefehl über seinen Kurznamen starten."""
         spec = tool_by_key(key)
         self.activated.emit()
+        if key in ("fillet", "chamfer"):
+            self._corner_command(key)  # erst Fenster, dann Ecken
+            return
         if spec.needs_selection and not self.canvas.selected:
             # Wie CAM: erst den Befehl, dann die Elemente anklicken,
             # rechte Maustaste schließt die Auswahl ab.
@@ -262,6 +269,27 @@ class DrawPage(QWidget):
         canvas.set_tool(gather)
         self._update_prompt()
 
+    def gather(self, title: str, done: Callable[[list[str]], None]) -> None:
+        """Elemente per Klick/Rahmen einsammeln, rechte Maustaste übergibt sie an ``done``
+        (z. B. NC-Pfade: erst Fenster, dann Geometrie)."""
+        canvas = self.canvas
+        self.activated.emit()
+
+        def toggle(entity_id: str) -> None:
+            canvas.set_selection(canvas.selected ^ {entity_id})
+            self._update_prompt()
+
+        def finish() -> None:
+            ids = [e.id for e in canvas.doc.entities if e.id in canvas.selected]
+            canvas.set_selection(set())
+            self.select_mode()
+            done(ids)
+
+        self.current_spec = None
+        canvas.set_tool(GatherTool(self.context(), title, lambda: canvas.selected, toggle,
+                                   finish))
+        self._update_prompt()
+
     def _run(self, spec: ToolSpec) -> None:
         """Befehl mit der aktuellen Auswahl starten."""
         tool = spec.make(self.context())
@@ -278,6 +306,43 @@ class DrawPage(QWidget):
         self.canvas.set_tool(tool)
         self._update_prompt()
         self.input.setFocus()
+
+    # --- Abrunden / Fase mit Fenster ------------------------------------
+    def _corner_command(self, key: str, settings: CornerSettings | None = None) -> None:
+        if settings is None:
+            dialog = CornerDialog(key, self._settings, self)
+            if not self.ask_corner(dialog):
+                self.select_mode()
+                return
+            settings = dialog.value()
+        self.corner_settings = settings
+        spec = tool_by_key(key)
+        self.current_spec = None
+        self.tool_actions[key].setChecked(True)
+        if settings.all_corners:
+            canvas = self.canvas
+
+            def toggle(entity_id: str) -> None:
+                canvas.set_selection(canvas.selected ^ {entity_id})
+                self._update_prompt()
+
+            def done() -> None:
+                ids = list(canvas.selected)
+                corners_on_all(self.context(), key, ids, settings.radius, settings.d1,
+                               settings.d2, settings.relief)
+                canvas.set_selection(set())
+                self._corner_command(key, settings)  # weiter, bis Rechtsklick ohne Auswahl
+
+            self.canvas.set_tool(GatherTool(self.context(), spec.title, lambda: canvas.selected,
+                                            toggle, done))
+        else:
+            self.canvas.set_tool(CornerPickTool(self.context(), key, settings.radius,
+                                                settings.d1, settings.d2, settings.relief))
+        self._update_prompt()
+
+    def ask_corner(self, dialog: CornerDialog) -> bool:
+        """Fenster zeigen (Tests ersetzen das)."""
+        return bool(dialog.exec())
 
     def start_custom(self, tool: Tool) -> None:
         """Eigenen Befehl starten, der nicht im Menüband steht (z. B. Frässeite)."""

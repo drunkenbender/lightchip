@@ -24,9 +24,13 @@ LEAD_TYPES = ("none", "arc", "tangent", "perpendicular")
 
 @dataclass(frozen=True, slots=True)
 class Entry:
-    """Eintauchen ins Material: senkrecht, Rampe oder Helix."""
+    """Eintauchen ins Material: senkrecht, Rampe oder Helix.
 
-    type: str = "helix"
+    Im Schaumstoff senkrecht eintauchen und von dort mit dem
+    Bahnversatz nach außen fräsen; die Helix erzeugt nur feinen Staub.
+    """
+
+    type: str = "plunge"
     radius: float = 3.0
     """Helix-Radius in mm (Bahn der Werkzeugmitte)."""
     angle: float = 3.0

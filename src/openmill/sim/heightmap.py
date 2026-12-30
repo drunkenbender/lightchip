@@ -118,6 +118,9 @@ class Simulator:
     unknown_tools: set[int] = field(init=False, default_factory=set)
     rest: list[tuple[float, float, float]] = field(init=False, default_factory=list)
     """Noch zu fahrende Punkte der angefangenen Bewegung (für langsames Abspielen)."""
+    hold_tool_changes: bool = field(init=False, default=False)
+    """Beim Abspielen vor jedem Werkzeugwechsel anhalten (erst zum
+    Werkzeugwechselpunkt fahren und fragen, ob das Werkzeug eingelegt ist)."""
 
     def __post_init__(self) -> None:
         self.reset()
@@ -135,6 +138,32 @@ class Simulator:
     @property
     def done(self) -> bool:
         return self.index >= len(self.moves)
+
+    @property
+    def pending_tool_change(self) -> ToolChange | None:
+        """Werkzeugwechsel, vor dem das Abspielen gerade wartet (sonst None)."""
+        if self.rest or self.done or not self.hold_tool_changes:
+            return None
+        m = self.moves[self.index]
+        return m if isinstance(m, ToolChange) else None
+
+    def take_tool_change(self) -> None:
+        """Wartenden Werkzeugwechsel ausführen (neues Werkzeug einsetzen)."""
+        m = self.moves[self.index] if not self.done else None
+        if isinstance(m, ToolChange):
+            tool = self.tools.get(m.tool)
+            if tool is None:
+                self.unknown_tools.add(m.tool)
+                tool = FALLBACK_TOOL
+            self.tool = tool
+            self.index += 1
+
+    def next_point(self) -> tuple[float, float, float] | None:
+        """Ziel der nächsten Fahrbewegung (Anfahrpunkt nach einem Werkzeugwechsel)."""
+        for m in self.moves[self.index:]:
+            if isinstance(m, (Rapid, Linear, ArcXY)):
+                return (m.x, m.y, m.z)
+        return None
 
     def step(self, count: int = 1) -> int:
         """Bis zu ``count`` Einträge abarbeiten; liefert die Zahl der Bewegungen."""
@@ -166,6 +195,8 @@ class Simulator:
         Sprüngen von Bewegung zu Bewegung.
         """
         while budget > 1e-9 and not self.done:
+            if self.pending_tool_change is not None:
+                return
             if not self.rest:
                 m = self.moves[self.index]
                 if not isinstance(m, (Rapid, Linear, ArcXY)) or self.pos is None:
