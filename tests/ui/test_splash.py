@@ -1,36 +1,36 @@
-"""Startanimation: Bilder da, Ablauf nach der Uhr, überspringen, abschalten."""
+"""Startbild: Bild da, Mindestzeit, wegklicken, abschalten."""
 
 import threading
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QSettings, Qt
 from pytestqt.qtbot import QtBot
 
 from openmill.ui import app as app_module
 from openmill.ui.main_window import MainWindow
-from openmill.ui.splash import FPS, SplashScreen, splash_enabled
+from openmill.ui.splash import SplashScreen, splash_enabled
 
 
-def test_all_frames_can_be_decoded(qtbot: QtBot) -> None:
+def test_image_is_packaged_and_shown(qtbot: QtBot) -> None:
     s = SplashScreen()
     qtbot.addWidget(s)
-    assert 4 <= s.duration <= 6
-    for i in range(round(s.duration * FPS)):
-        s.show_time((i + 0.5) / FPS)
-        assert s.frame_ok(), i
+    assert s.image_ok()
+    s.start()
+    assert s.isVisible()
+    assert not s.done
+    assert not s.grab().isNull()
 
 
-def test_click_skips_to_the_end(qtbot: QtBot) -> None:
+def test_click_ends_the_minimum_time(qtbot: QtBot) -> None:
     s = SplashScreen()
     qtbot.addWidget(s)
     s.start()
-    assert not s.done
-    with qtbot.waitSignal(s.finished):
-        qtbot.mouseClick(s, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(s, Qt.MouseButton.LeftButton)
     assert s.done
 
 
-def test_closing_ends_the_animation(qtbot: QtBot) -> None:
+def test_closing_ends_the_minimum_time(qtbot: QtBot) -> None:
     s = SplashScreen()
     qtbot.addWidget(s)
     s.start()
@@ -38,25 +38,20 @@ def test_closing_ends_the_animation(qtbot: QtBot) -> None:
     assert s.done
 
 
-def test_missing_file_does_not_block_the_start(qtbot: QtBot, tmp_path: Path) -> None:
-    s = SplashScreen(tmp_path / "fehlt.zip")
+def test_missing_image_does_not_block_the_start(qtbot: QtBot, tmp_path: Path) -> None:
+    s = SplashScreen(tmp_path / "fehlt.jpg")
     qtbot.addWidget(s)
-    assert s.done
     s.start()
     assert s.done
+    assert not s.isVisible()
 
 
-def test_play_splash_returns_when_skipped(qtbot: QtBot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    start = SplashScreen.start
-
-    def start_and_skip(self: SplashScreen) -> None:
-        start(self)
-        self.finish()
-
-    monkeypatch.setattr(SplashScreen, "start", start_and_skip)
-    splash = app_module._play_splash(app_module._app(["openmill"]))
+def test_show_splash_waits_for_loading(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("openmill.ui.splash.MIN_SECONDS", 0.2)
+    splash = app_module._show_splash(app_module._app(["openmill"]))
     qtbot.addWidget(splash)
     assert splash.done
+    assert splash.isVisible()  # bleibt stehen, bis das Hauptfenster da ist
     assert not any(t.name == "laden" for t in threading.enumerate())
 
 

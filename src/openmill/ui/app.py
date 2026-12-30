@@ -1,4 +1,4 @@
-"""Anwendung starten: QApplication anlegen, Startanimation und Hauptfenster zeigen."""
+"""Anwendung starten: QApplication anlegen, Startbild und Hauptfenster zeigen."""
 
 from __future__ import annotations
 
@@ -7,9 +7,10 @@ import os
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QEventLoop, QSettings
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -18,7 +19,7 @@ from openmill.cam.datafiles import default_data_dir
 from openmill.ui.splash import SplashScreen, splash_enabled
 
 # main_window erst beim Start laden (dauert auf langsamen Rechnern Sekunden):
-# so steht die Startanimation sofort auf dem Bildschirm.
+# so steht das Startbild sofort auf dem Bildschirm.
 
 ICON = default_data_dir() / "icons" / "openmill.png"
 
@@ -36,11 +37,11 @@ def _app(argv: list[str]) -> QApplication:
     return app
 
 
-def _play_splash(app: QApplication) -> SplashScreen:
-    """Startanimation abspielen und nebenher das Hauptprogramm laden.
+def _show_splash(app: QApplication) -> SplashScreen:
+    """Startbild zeigen und nebenher das Hauptprogramm laden.
 
-    Kehrt zurück, wenn die Animation zu Ende (oder weggeklickt) und das Laden
-    fertig ist. Das Fenster zeigt dann noch das Schlussbild.
+    Kehrt zurück, wenn das Laden fertig und die Mindestzeit vorbei ist. Das
+    Bild bleibt stehen, bis das Hauptfenster da ist.
     """
     splash = SplashScreen()
 
@@ -53,13 +54,12 @@ def _play_splash(app: QApplication) -> SplashScreen:
 
     loader = threading.Thread(target=load, name="laden", daemon=True)
     splash.start()
-    app.processEvents()  # erstes Bild zeigen, bevor das Laden den Rechner beschäftigt
+    app.processEvents()  # Bild zeigen, bevor das Laden den Rechner beschäftigt
     loader.start()
-    while not splash.done:
-        app.processEvents(QEventLoop.ProcessEventsFlag.WaitForMoreEvents, 50)
-    while loader.is_alive():
+    while loader.is_alive() or not splash.done:
         app.processEvents()
         loader.join(0.02)
+        time.sleep(0.01)
     return splash
 
 
@@ -70,7 +70,7 @@ def run(argv: list[str]) -> int:
     (Doppelklick im Explorer bzw. Dateimanager).
     """
     app = _app(argv)
-    splash = _play_splash(app) if splash_enabled(QSettings()) else None
+    splash = _show_splash(app) if splash_enabled(QSettings()) else None
     from openmill.ui.main_window import MainWindow
 
     window = MainWindow()
@@ -95,9 +95,7 @@ def smoke_test(out: str) -> int:
     app = _app(["openmill"])
     from openmill.ui.main_window import EXAMPLE_PROJECT, MainWindow
 
-    splash = SplashScreen()
-    splash.show_time(splash.duration)
-    splash_ok = splash.frame_ok()
+    splash_ok = SplashScreen().image_ok()
     with tempfile.TemporaryDirectory(prefix="openmill-selbsttest-") as tmp:
         settings = QSettings(str(Path(tmp) / "einstellungen.ini"), QSettings.Format.IniFormat)
         window = MainWindow(settings, data_dir=Path(tmp) / "daten")
