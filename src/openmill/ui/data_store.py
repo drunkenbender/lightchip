@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QStandardPaths, Signal
 
-from openmill import APP_NAME
+from openmill import DATA_NAME
 from openmill.cam.datafiles import GEOMETRY_DIR, DataFileError, ensure_user_data, write_json
 from openmill.cam.machine import DEFAULT_MACHINE, Machine, load_machines, save_machine
 from openmill.cam.templates import (
@@ -37,7 +37,7 @@ from openmill.cam.tools import (
 def default_user_dir() -> Path:
     """Benutzerordner (Windows: %APPDATA%\\OpenMill, Linux: ~/.local/share/OpenMill)."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
-    return Path(base) / APP_NAME
+    return Path(base) / DATA_NAME
 
 
 class DataStore(QObject):

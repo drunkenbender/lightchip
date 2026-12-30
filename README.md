@@ -126,7 +126,7 @@ Unten Eingabezeile, Fangleiste und Statusleiste mit RASTER/ORTHO/AUTO und X/Y.
 Das Element unter dem Mauszeiger leuchtet türkis auf, bevor man klickt.
 Wartet ein Befehl auf eine Zahl (z. B. Eckenradius), leuchtet das Eingabefeld gelb.
 
-Ab 0.9.25: Auto-Fang ist beim Start aus. Esc oder die
+Ab 0.9.25 heißt das Programm **Lightchip**; Datenordner, Einstellungen, Programmdatei und .omp-Dateien bleiben wie bisher. Aus Auto-Fang ist beim Start aus. Esc oder die
 rechte Maustaste beendet jeden Befehl, egal wo der Fokus steht. **Löschen** geht
 wie jeder Befehl: Löschen wählen, Konturen anklicken, rechte Maustaste löscht
 (mit Auswahl oder Entf sofort). **Messen** (Abstand, ΔX, ΔY, Winkel) im Reiter

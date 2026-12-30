@@ -6,8 +6,8 @@ Neue Texte bitte hier eintragen, nicht direkt im Oberflächen-Code.
 
 from __future__ import annotations
 
-APP_TITLE = "OpenMill"
-WINDOW_TITLE = "OpenMill – CAD/CAM"
+APP_TITLE = "Lightchip"
+WINDOW_TITLE = "Lightchip – CAD/CAM"
 UNTITLED = "Unbenannt"
 
 # Reiter = Arbeitsschritte, in dieser Reihenfolge (wie im UI-Entwurf)
@@ -21,10 +21,10 @@ DOCK_PROPERTIES = "Eigenschaften"
 MENU_FILE = "&Datei"
 MENU_HELP = "&Hilfe"
 ACTION_QUIT = "&Beenden"
-ACTION_ABOUT = "Ü&ber OpenMill"
+ACTION_ABOUT = "Ü&ber Lightchip"
 ACTION_EXAMPLE = "&Beispielprojekt öffnen"
 ABOUT_TEXT = (
-    "<b>OpenMill</b> {version}<br>"
+    "<b>Lightchip</b> {version}<br>"
     "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, "
     "G-Code für die HAASE-Fräsen (cncGraF).<br><br>"
     "Sicherheit: Jeder G-Code wird vor dem ersten Lauf simuliert und an der "
@@ -70,7 +70,7 @@ ACTION_REDO = "&Wiederholen"
 ACTION_DELETE = "&Löschen"
 ACTION_SELECT_ALL = "&Alles auswählen"
 ACTION_ZOOM_ALL = "&Zoom Alles"
-FILTER_PROJECT = "OpenMill-Projekt (*.omp)"
+FILTER_PROJECT = "Lightchip-Projekt (*.omp)"
 FILTER_DXF = "DXF-Zeichnung (*.dxf)"
 TITLE_OPEN = "Projekt öffnen"
 TITLE_SAVE = "Projekt speichern"
@@ -546,7 +546,7 @@ MACHINE_POST = "Postprozessor"
 MACHINE_ARC_MODE = "Bögen"
 MACHINE_DECIMALS = "Nachkommastellen"
 MACHINE_PROG_DIGITS = "Stellen Programmnummer"
-MACHINE_ZERO_HINT = "0 = noch nicht bekannt (OpenMill warnt dann)."
+MACHINE_ZERO_HINT = "0 = noch nicht bekannt (Lightchip warnt dann)."
 MACHINE_SAVED = "Maschine „{name}“ gespeichert."
 
 # --- M7: Bearbeitungen -----------------------------------------------------------
@@ -838,7 +838,7 @@ MSG_COLLISION = ("Kollision! {parts} – Maschine bei X {x:.1f} Y {y:.1f} Z {z:.
                  "Angehalten, betroffene Teile sind rot.")
 JOG_NEED_MODEL = "Erst im Reiter Simulation „Maschine sichtbar“ einschalten."
 MACHINE_MODEL_NONE = "(keins)"
-MACHINE_MODEL_TIP = ("Ordner unter geometrie/maschinen im OpenMill-Datenordner mit den "
+MACHINE_MODEL_TIP = ("Ordner unter geometrie/maschinen im Datenordner mit den "
                      "STL-Baugruppen der Maschine")
 ACT_GEOMETRY_FOLDER = "Ordner\nGeometrien"
 ACT_GEOMETRY_FOLDER_TIP = ("Ordner mit den austauschbaren STL-Dateien öffnen "
@@ -953,7 +953,7 @@ ACT_ZOOM_OUT = "Zoom raus"
 ACT_GRADIENT = "Farbverlauf"
 ACT_GRADIENT_TIP = "Hintergrund der Zeichnung mit Farbverlauf"
 ACT_SPLASH = "Startbild"
-ACT_SPLASH_TIP = "Bild beim Programmstart zeigen, während OpenMill lädt"
+ACT_SPLASH_TIP = "Bild beim Programmstart zeigen, während Lightchip lädt"
 SPLASH_SUBTITLE = "CAD/CAM"
 SPLASH_VERSION = "Version {version}"
 ACT_TEXT_UNDER = "Beschriftung"
@@ -1022,7 +1022,7 @@ BS_PROJECT_UNSAVED = "Noch nicht gespeichert"
 BS_YES = "ja"
 BS_NO = "nein"
 BS_HELP_TEXT = (
-    "<b>OpenMill {version}</b><br><br>"
+    "<b>Lightchip {version}</b><br><br>"
     "Zeichnen: Reiter <b>Geometrie</b>. Ändern: Reiter <b>Bearbeiten</b>. "
     "Fräsen: Reiter <b>NC-Pfade</b> (Kontur anklicken, dann Vorlage oder Bearbeitung). "
     "Simulation: links im Projektmanager unten <b>Simulation</b>.<br><br>"

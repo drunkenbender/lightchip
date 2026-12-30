@@ -218,7 +218,7 @@ def project_from_dict(data: dict[str, Any]) -> Project:
     if version > FORMAT_VERSION:
         raise ProjectFileError(
             f"Die Datei hat Formatversion {version}, dieses Programm kennt nur bis "
-            f"{FORMAT_VERSION}. Bitte OpenMill aktualisieren."
+            f"{FORMAT_VERSION}. Bitte Lightchip aktualisieren."
         )
     try:
         st = data.get("stock", {})

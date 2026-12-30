@@ -14,7 +14,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from openmill import APP_NAME, __version__
+from openmill import APP_NAME, DATA_NAME, __version__
 from openmill.cam.datafiles import default_data_dir
 from openmill.ui.splash import SplashScreen, splash_enabled
 
@@ -29,8 +29,9 @@ def _app(argv: list[str]) -> QApplication:
     if not isinstance(app, QApplication):
         app = QApplication(argv)
     # Organisation und Name bestimmen, wo QSettings speichert.
-    QApplication.setOrganizationName(APP_NAME)
-    QApplication.setApplicationName(APP_NAME)
+    QApplication.setOrganizationName(DATA_NAME)  # Einstellungen bleiben, wo sie waren
+    QApplication.setApplicationName(DATA_NAME)
+    QApplication.setApplicationDisplayName(APP_NAME)
     QApplication.setApplicationVersion(__version__)
     if ICON.exists():
         app.setWindowIcon(QIcon(str(ICON)))
@@ -110,5 +111,5 @@ def smoke_test(out: str) -> int:
         window.close()
         app.processEvents()
     if sys.stdout is not None:  # Fensterprogramm unter Windows hat keine Konsole
-        print(f"OpenMill {__version__} Selbsttest: {'OK' if ok else 'FEHLER'} ({out})")
+        print(f"{APP_NAME} {__version__} Selbsttest: {'OK' if ok else 'FEHLER'} ({out})")
     return 0 if ok else 1

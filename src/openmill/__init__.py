@@ -12,4 +12,7 @@ Aufbau (siehe README.md):
 """
 
 __version__ = "0.9.25"
-APP_NAME = "OpenMill"
+APP_NAME = "Lightchip"
+"""Angezeigter Name (ab 0.9.25 heißt das Programm Lightchip)."""
+DATA_NAME = "OpenMill"
+"""Name für Datenordner und Einstellungen: bleibt, damit Daten erhalten bleiben."""

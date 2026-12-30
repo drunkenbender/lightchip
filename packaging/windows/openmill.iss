@@ -17,13 +17,14 @@
 
 [Setup]
 AppId={{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}
-AppName=OpenMill
+AppName=Lightchip
 AppVersion={#AppVersion}
-AppVerName=OpenMill {#AppVersion}
+AppVerName=Lightchip {#AppVersion}
 AppPublisher=Lightchip
 DefaultDirName={autopf}\OpenMill
-DefaultGroupName=OpenMill
+DefaultGroupName=Lightchip
 DisableProgramGroupPage=yes
+UsePreviousGroup=no
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ChangesAssociations=yes
@@ -46,15 +47,22 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Ab 0.9.25 heißt das Programm Lightchip: alte Verknüpfungen „OpenMill“ entfernen
+Type: files; Name: "{autoprograms}\OpenMill\OpenMill.lnk"
+Type: files; Name: "{autoprograms}\OpenMill\OpenMill deinstallieren.lnk"
+Type: dirifempty; Name: "{autoprograms}\OpenMill"
+Type: files; Name: "{autodesktop}\OpenMill.lnk"
+
 [Icons]
-Name: "{group}\OpenMill"; Filename: "{app}\OpenMill.exe"
-Name: "{group}\OpenMill deinstallieren"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\OpenMill"; Filename: "{app}\OpenMill.exe"; Tasks: desktopicon
+Name: "{group}\Lightchip"; Filename: "{app}\OpenMill.exe"
+Name: "{group}\Lightchip deinstallieren"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Lightchip"; Filename: "{app}\OpenMill.exe"; Tasks: desktopicon
 
 [Registry]
 ; Dateizuordnung .omp → OpenMill (HKA = je nach Installationsart HKCU oder HKLM)
 Root: HKA; Subkey: "Software\Classes\.omp"; ValueType: string; ValueName: ""; ValueData: "OpenMill.Projekt"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\OpenMill.Projekt"; ValueType: string; ValueName: ""; ValueData: "OpenMill-Projekt"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\OpenMill.Projekt"; ValueType: string; ValueName: ""; ValueData: "Lightchip-Projekt"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\OpenMill.Projekt\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\OpenMill.exe,0"
 Root: HKA; Subkey: "Software\Classes\OpenMill.Projekt\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\OpenMill.exe"" ""%1"""
 
