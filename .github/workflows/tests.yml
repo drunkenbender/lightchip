@@ -98,7 +98,7 @@ jobs:
           path: |
             OpenMill-Windows.zip
             dist/OpenMill-Setup.exe
-          retention-days: 14
+          retention-days: 2
 
   # Linux Mint 22.3 (= Ubuntu 24.04): AppImage und .deb, M9.2.
   linux-build:
@@ -150,7 +150,7 @@ jobs:
           path: |
             dist/OpenMill-x86_64.AppImage
             dist/openmill_*_amd64.deb
-          retention-days: 14
+          retention-days: 2
 
   # Vorab-Version „testversion“ mit allen Paketen, ersetzt die vorige.
   release:
