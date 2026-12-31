@@ -3,7 +3,7 @@
 Belegung (Tasten in der Oberfläche, M3.2):
 
 ====  ==================  =================================================
-F2    Auto                End-, Mittel-, Zentrums- und Schnittpunkte
+F2    Auto                End-, Mittel-, Zentrums-, Quadranten-, Schnittpunkte
 F3    Ortho               nur waagerecht oder senkrecht zum letzten Punkt
 F5    Raster              auf das Raster
 F6    Endpunkt            Anfang oder Ende des berührten Teilstücks
@@ -12,7 +12,7 @@ F8    Zentrum             Mittelpunkt von Kreisen und Bögen
 F9    Schnittpunkt        Schnittpunkte zweier Elemente
 F10   Tangente            Berührpunkt vom letzten Punkt an Kreis/Bogen
 F11   Lot                 Lotfußpunkt vom letzten Punkt auf ein Element
-F12   Parallel            Richtung parallel zu einer Linie
+--    Parallel            Richtung parallel zu einer Linie (nicht in der Oberfläche)
 ====  ==================  =================================================
 
 Der Fangradius wird in Bildschirmpixeln angegeben (Standard 10 px) und mit
@@ -50,9 +50,11 @@ class SnapMode(Flag):
     PARALLEL = auto()
     ON_ENTITY = auto()
     DISTANCE = auto()
+    QUADRANT = auto()
 
 
-AUTO_MODES = SnapMode.END | SnapMode.MIDDLE | SnapMode.CENTER | SnapMode.INTERSECTION
+AUTO_MODES = (SnapMode.END | SnapMode.MIDDLE | SnapMode.CENTER | SnapMode.INTERSECTION
+              | SnapMode.QUADRANT)
 """Was „Auto“ (F2) einschaltet."""
 
 POINT_MODES = (
@@ -63,6 +65,7 @@ POINT_MODES = (
     | SnapMode.TANGENT
     | SnapMode.PERPENDICULAR
     | SnapMode.DISTANCE
+    | SnapMode.QUADRANT
 )
 """Markante Punkte: haben Vorrang vor Auf Element, Parallel und Raster."""
 
@@ -154,6 +157,9 @@ def _touch_points(e: Entity, cursor: Vec2, reach: float, n_div: int,
         if SnapMode.MIDDLE in modes:
             mid = min(pts[1:], key=cursor.distance_to)
             out.append((mid, SnapMode.MIDDLE, touch))
+        if SnapMode.QUADRANT in modes:
+            quarter = min(_circle_points(e, 4), key=cursor.distance_to)
+            out.append((quarter, SnapMode.QUADRANT, touch))
         return out
     for s in segments_of(e):
         touch = s.distance_to(cursor)
@@ -166,6 +172,12 @@ def _touch_points(e: Entity, cursor: Vec2, reach: float, n_div: int,
         if SnapMode.MIDDLE in modes:
             k = min(n_div - 1, max(1, round(along / total * n_div)))
             out.append((s.point_at_length(total * k / n_div), SnapMode.MIDDLE, touch))
+        if SnapMode.QUADRANT in modes and s.is_arc:
+            spots = [q for k in range(4)
+                     for q in [Vec2.from_polar(s.radius, 90.0 * k, s.center)]
+                     if s.contains_angle(90.0 * k)]
+            if spots:
+                out.append((min(spots, key=cursor.distance_to), SnapMode.QUADRANT, touch))
     return out
 
 
@@ -289,7 +301,7 @@ def snap(
     base: Vec2 | None,
     middle_divisions: int = 1,
     distance: float = 0,
-    grid: float = 0,
+    grid: float | tuple[float, float] = 0,
 ) -> SnapResult:
     """Fängt den Mauszeiger ``cursor`` (Weltkoordinaten).
 
@@ -298,7 +310,7 @@ def snap(
     ``middle_divisions`` teilt jedes Teilstück in so viele gleiche Teile
     (1 oder 2 = Mitte, 3 = Drittelpunkte). ``distance`` ist der Abstand für
     „Abstand entlang Element“ ab jedem Endpunkt. ``grid`` ist die Rasterweite
-    in mm (Ergänzung zur Spezifikation; 0 = Raster aus).
+    in mm (Ergänzung zur Spezifikation; 0 = Raster aus), auch getrennt als (X, Y).
     """
     reach = radius_px / scale
     n_div = max(2, middle_divisions)
@@ -383,8 +395,9 @@ def snap(
         return SnapResult(_restrict(best.point, base, restrict), best.kind, best.entity_id)
 
     point = _restrict(cursor, base, restrict)
-    if SnapMode.GRID in modes and grid > EPS:
-        g = Vec2(round(point.x / grid) * grid, round(point.y / grid) * grid)
+    gx, gy = grid if isinstance(grid, tuple) else (grid, grid)
+    if SnapMode.GRID in modes and gx > EPS and gy > EPS:
+        g = Vec2(round(point.x / gx) * gx, round(point.y / gy) * gy)
         return SnapResult(_restrict(g, base, restrict), SnapMode.GRID, None)
     return SnapResult(point, None, None)
 

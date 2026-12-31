@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
+    QMenu,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -38,6 +39,10 @@ class LayersPanel(QWidget):
     """ID der neuen aktuellen Ebene."""
     stock_visible_changed = Signal(bool)
     """Zeile „Rohteil“: Haken „Sichtbar“ geändert."""
+    select_requested = Signal(str)
+    """Alles auf dieser Ebene auswählen (Kontextmenü)."""
+    move_requested = Signal(str)
+    """Auswahl auf diese Ebene legen (Kontextmenü)."""
 
     def __init__(self, doc: Document, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -71,6 +76,8 @@ class LayersPanel(QWidget):
         self.table.setToolTip(texts.LAYER_CURRENT_TIP)
         self.table.itemChanged.connect(self._item_changed)
         self.table.itemSelectionChanged.connect(self._selection_changed)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._context_menu)
 
         self.new_button = QPushButton(texts.LAYER_NEW)
         self.new_button.clicked.connect(self.add_layer)
@@ -128,6 +135,40 @@ class LayersPanel(QWidget):
             QMessageBox.warning(self, texts.TITLE_ERROR, str(exc))
             return
         self.set_current(self.doc.layers[0].id)
+
+    def show_only(self, layer_id: str | None) -> None:
+        """Nur eine Ebene zeigen; None = alle."""
+        with self.doc.transaction(texts.LAYER_CTX_ONLY if layer_id else texts.LAYER_CTX_ALL):
+            for layer in self.doc.layers:
+                visible = layer_id is None or layer.id == layer_id
+                if layer.visible != visible:
+                    self.doc.update_layer(replace(layer, visible=visible))
+
+    def build_menu(self, row: int) -> QMenu:
+        """Kontextmenü einer Zeile (rechte Maustaste)."""
+        menu = QMenu(self)
+        if 0 <= row < self.stock_row():
+            layer = self._layer_at(row)
+            menu.addAction(texts.LAYER_CTX_SELECT, lambda: self.select_requested.emit(layer.id))
+            menu.addAction(texts.LAYER_CTX_MOVE, lambda: self.move_requested.emit(layer.id))
+            menu.addSeparator()
+            menu.addAction(texts.LAYER_CTX_ONLY, lambda: self.show_only(layer.id))
+        menu.addAction(texts.LAYER_CTX_ALL, lambda: self.show_only(None))
+        menu.addSeparator()
+        menu.addAction(texts.LAYER_NEW, self.add_layer)
+        if 0 <= row < self.stock_row():
+            item = self.table.item(row, COL_NAME)
+            assert item is not None
+            menu.addAction(texts.LAYER_CTX_RENAME, lambda: self.table.editItem(item))
+            menu.addAction(texts.LAYER_DELETE, lambda: self._delete(layer.id))
+        return menu
+
+    def _delete(self, layer_id: str) -> None:
+        self.set_current(layer_id)
+        self.delete_current()
+
+    def _context_menu(self, pos: QPoint) -> None:
+        self.build_menu(self.table.rowAt(pos.y())).exec(self.table.viewport().mapToGlobal(pos))
 
     # --- Anzeige --------------------------------------------------------------------
     def refresh(self) -> None:

@@ -636,6 +636,8 @@ class SolidSimView(QOpenGLWidget):
         self.height_tex: QOpenGLTexture | None = None
         self.owner_tex: QOpenGLTexture | None = None
         self.tool_ranges: list[tuple[int, int, tuple[float, float, float]]] = []
+        self.show_holder = True
+        """Spannzange und Halter zeigen (Anzeige-Optionen)."""
         self.line_count = 0
         self.ok = True
 
@@ -806,7 +808,8 @@ class SolidSimView(QOpenGLWidget):
             self.lit.setUniformValue1f("alpha", self.alpha["tool"])
             self.tool_vao.bind()
             tool_hit = any(part == TOOL_PART for part, _ in self.collisions())
-            ranges = self.tool_ranges[:2] if self.machine_ranges else self.tool_ranges
+            bare = bool(self.machine_ranges) or not self.show_holder
+            ranges = self.tool_ranges[:2] if bare else self.tool_ranges
             for first, count, color in ranges:  # mit Maschine: Spannzange aus dem Modell
                 self.lit.setUniformValue(
                     "base", QVector3D(*(COLLISION_COLOR if tool_hit else color)))

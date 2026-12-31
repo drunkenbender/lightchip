@@ -234,22 +234,24 @@ SNAP_NAMES = {
     "intersection": "Schnittpunkt",
     "tangent": "Tangente",
     "perpendicular": "Lot",
-    "parallel": "Parallel",
     "on_entity": "Auf Element",
     "distance": "Abstand",
 }
 SNAP_TIPS = {
-    "auto": "End-, Mittel-, Zentrums- und Schnittpunkte zugleich",
+    "auto": "End-, Mittel-, Zentrums-, Quadranten- und Schnittpunkte zugleich",
     "ortho": "Nur waagerecht oder senkrecht zum letzten Punkt",
     "grid": "Auf das sichtbare Raster",
     "end": "Start- oder Endpunkt einer Linie, eines Bogens oder Teilstücks",
     "middle": ("Mittelpunkt einer Linie oder eines Bogens; "
                "mit „Mitte teilen in“ auch Drittel-, Viertelpunkte …"),
     "center": "Zentrum eines Kreises oder beliebigen Bogens (Zeiger auf die Rundung)",
-    "intersection": "Schnittpunkt zweier Linien, Bögen oder Kreise",
-    "tangent": "Tangential fangen: Berührpunkt vom letzten Punkt an einen Kreis oder Bogen",
-    "perpendicular": "Lotfußpunkt vom letzten Punkt auf ein Element",
-    "parallel": "Richtung parallel zu einer Linie der Zeichnung",
+    "intersection": ("Schnittpunkt zweier Elemente nacheinander anklicken.\n"
+                     "Sie dürfen sich auch erst in der Verlängerung treffen."),
+    "tangent": ("Tangential fangen: Berührpunkt an einem Kreis oder Bogen.\n"
+                "Geht auch als erster Punkt einer Linie: Der Berührpunkt steht fest,\n"
+                "sobald der zweite Punkt gesetzt ist."),
+    "perpendicular": ("Senkrecht auf ein Element treffen.\n"
+                      "Geht auch als erster Punkt einer Linie."),
     "on_entity": "Beliebiger Punkt auf einem Element",
     "distance": "Punkt im eingestellten Abstand vom Ende eines Elements",
 }
@@ -347,13 +349,13 @@ TOOL_ROTATE = "Drehen"
 TOOL_MIRROR = "Spiegeln"
 TOOL_MIRROR_COPY = "Spiegeln (Kopie)"
 TOOL_SCALE = "Skalieren"
-TOOL_ARRAY = "Reihe"
+TOOL_ARRAY = "Mehrfach kopieren"
 TOOL_JOIN = "Verbinden"
 TOOL_REVERSE = "Richtung umkehren"
 TOOL_TRIM = "Trimmen"
 TOOL_TRIM_BOTH = "Beide trimmen"
-TOOL_EXTEND = "Kürzen/Verlängern"
-TOOL_SPLIT = "Brechen/Teilen"
+TOOL_EXTEND = "Strecken"
+TOOL_SPLIT = "Bruch"
 TOOL_FILLET = "Abrunden"
 TOOL_CHAMFER = "Fase"
 TOOL_OFFSET = "Offset"
@@ -971,7 +973,7 @@ ACT_VECTORIZE_TIP = "Bild in Konturen umwandeln (Farbe anklicken, rote Vorschau)
 ACT_VECTORIZE_APPLY = "Konturen übernehmen"
 ACT_MACHINE = "Maschine && Rohteil"
 ACT_MACHINE_TIP = "Maschine wählen, Rohteil (Werkstück) festlegen"
-ACT_KEYS = "Tastenbelegung"
+ACT_KEYS = "Tasten-\nbelegung"
 ACT_ZOOM_IN = "Zoom rein"
 ACT_ZOOM_OUT = "Zoom raus"
 ACT_GRADIENT = "Farbverlauf"
@@ -1132,3 +1134,193 @@ ACT_TOOL_SIDE_TIP = ("Seite und Richtung festlegen: Fenster öffnen, dann Geomet
                      "jeweils im oder gegen den Uhrzeigersinn.\n"
                      "Neue Konturbearbeitungen und Vorlagen übernehmen das.")
 MSG_TOOL_SIDE_SET = "Frässeite für {count} Geometrie(n) festgelegt."
+
+
+# --- 0.9.27: weitere Befehle, Anzeige-Optionen, Konfigurieren -------------------------
+GROUP_TEXT = "Text"
+P_TOUCH_NEXT = "Zweiten Punkt angeben (danach steht der Anfang fest)"
+TOOL_AREA_CUT = "Bereich Schnitt"
+TOOL_AREA_DELETE = "Bereich Löschen"
+TOOL_AREA_TRIM = "Bereich Stutzen"
+P_AREA_CUTTERS = "Schneidende Geometrien wählen, rechte Maustaste = fertig"
+P_AREA_CUT = "Geometrie anklicken, die geschnitten wird"
+P_AREA_BOUNDS = "Geschlossene Begrenzung wählen, rechte Maustaste = fertig"
+P_AREA_DELETE = "Geometrie anklicken, deren Teil innerhalb der Begrenzung wegfällt"
+P_AREA_TRIM = "Geometrie anklicken, deren Teil außerhalb der Begrenzung wegfällt"
+MSG_AREA_NONE = "Hier überschneidet sich nichts."
+ERR_AREA_SAME = "Bitte eine andere Geometrie als die Begrenzung anklicken."
+TOOL_STRETCH = "Dehnen"
+TOOL_DISTORT = "Verzerren"
+P_HANDLE = "Schwarzes Quadrat ziehen (oder anklicken und neue Lage angeben)"
+P_HANDLE_CORNER = "Ecke ziehen (oder anklicken und neue Lage angeben)"
+P_HANDLE_TO = "Neue Lage angeben"
+TOOL_GRID_ARRAY = "Reihe"
+TOOL_LENGTHEN = "Verlängern"
+P_LENGTHEN = "Geometrie nahe dem Ende anklicken, das sich ändert"
+TOOL_SPLIT_INTERVAL = "Bruch mit Intervall"
+P_SPLIT_INTERVAL = "Geometrie nahe dem Ende anklicken, ab dem gemessen wird"
+TOOL_GROUP = "Gruppieren"
+TOOL_UNGROUP = "Gruppieren rückgängig"
+ERR_GROUP_TWO = "Zum Gruppieren mindestens zwei Elemente wählen."
+ERR_NO_GROUP = "Keines der gewählten Elemente gehört zu einer Gruppe."
+TOOL_CHANGE_TYPE = "Element-Typ ändern"
+TYPE_NAMES = {"geometry": "Geometrie", "construction": "Konstruktion", "material": "Material",
+              "text": "Text"}
+TYPE_FROM = "Von"
+TYPE_TO = "Nach"
+TYPE_TIPS = {
+    "geometry": "Normale Geometrie, die gefräst werden kann",
+    "construction": "Hilfslinie, wird nie gefräst",
+    "material": "Rohteil: bekommt Länge und Breite der gewählten Geometrie",
+    "text": "Text: wird zu einzelnen Konturen und ist danach nicht mehr als Text bearbeitbar",
+}
+ERR_TYPE_NONE = "In der Auswahl ist kein Element vom Typ „{kind}“."
+ERR_TYPE_STOCK = "Die Geometrie ist zu klein für ein Rohteil."
+MSG_STOCK_FROM = "Rohteil: {x} × {y} mm."
+MSG_STOCK_FROM_SHIFT = ("Rohteil: {x} × {y} mm. Es beginnt weiterhin am Nullpunkt; die Geometrie "
+                        "liegt um X {dx} und Y {dy} daneben.")
+LAYER_NAME_CONSTRUCTION = "Hilfslinien"
+LAYER_NAME_GEOMETRY = "Konturen"
+TOOL_BOLT_CIRCLE = "Lochkreis"
+TOOL_ELLIPSE = "Ellipse"
+TOOL_TEXT = "Text"
+TOOL_TEXT_EDIT = "Text bearbeiten"
+P_TEXT_POINT = "Lage des Textes angeben (Anfang der Grundlinie)"
+P_TEXT_PATH = "Geometrie anklicken, auf der der Text läuft"
+P_TEXT_EDIT = "Text anklicken, der geändert werden soll"
+ERR_TEXT_EMPTY = "Der Text enthält nichts Druckbares."
+ERR_NO_TEXT = "Hier ist kein Text."
+F_PITCH = "Lochkreis-Durchmesser"
+F_HOLE = "Bohrungs-Durchmesser"
+F_COUNT = "Anzahl Bohrungen"
+F_START_ANGLE = "Winkel der ersten Bohrung"
+F_START_ANGLE_TIP = "0° = rechts, 90° = oben"
+F_AXIS_X = "Achse in X"
+F_AXIS_Y = "Achse in Y"
+F_ROTATION = "Drehwinkel"
+F_QUADRANTS = "Quadranten"
+F_QUADRANTS_TIP = "4 = ganze Ellipse, 2 = halbe, 1 = Viertel"
+F_COLUMNS = "Anzahl in X"
+F_ROWS = "Anzahl in Y"
+F_DX = "Abstand in X"
+F_DY = "Abstand in Y"
+F_DX_TIP = "Von Stück zu Stück gemessen; negativ geht es nach links bzw. unten"
+F_INTERVAL = "Abstand"
+F_WHOLE = "gesamte Kontur in diesem Abstand brechen"
+F_EQUAL = "in gleich lange Teile brechen"
+F_PARTS = "Anzahl Teile"
+F_LENGTH = "Länge"
+F_LENGTH_TIP = "Positiv wird die Geometrie länger, negativ kürzer"
+F_PERCENT = "Angabe in Prozent der jetzigen Länge"
+FIELDS_HINT = {
+    "grid_array": "Die Anzahl zählt das Original mit. Nach OK die Geometrien wählen und mit der "
+                  "rechten Maustaste abschließen.",
+    "split_interval": "Nach OK die Geometrien anklicken, die gebrochen werden.",
+    "lengthen": "Nach OK die Enden anklicken, die sich ändern.",
+    "bolt_circle": "Nach OK den Mittelpunkt des Lochkreises angeben.",
+    "ellipse": "Nach OK den Mittelpunkt der Ellipse angeben.",
+}
+TXT_PLACEHOLDER = "Text eingeben, auch mehrere Zeilen"
+TXT_FONT = "Schrift"
+TXT_BOLD = "Fett"
+TXT_ITALIC = "Kursiv"
+TXT_PLACE = "Lage"
+TXT_AT_POINT = "ab einem Punkt"
+TXT_ON_PATH = "auf einer Geometrie"
+TXT_ON_PATH_TIP = "Der Text folgt einer Linie, einem Bogen, Kreis oder Konturzug"
+TXT_SIZE = "Maße und Ausrichtung"
+TXT_HEIGHT = "Höhe"
+TXT_WIDTH = "Breite (Faktor)"
+TXT_GAP = "Buchstabenabstand zusätzlich"
+TXT_LINES = "Zeilenabstand"
+TXT_ALIGN_LABEL = "Ausrichtung"
+TXT_ALIGN = {"left": "links", "center": "mittig", "right": "rechts",
+             "fit": "auf Länge einpassen"}
+TXT_FIT = "Länge"
+SNAP_QUADRANT = "Quadrant"
+P_ZOOM_WINDOW = "Zoom Fenster: Rechteck aufziehen (rechte Maustaste oder Esc bricht ab)"
+INPUT_END = "Beenden (Esc)"
+INPUT_END_TIP = "Laufenden Befehl beenden"
+CFG_TITLE = "Konfigurieren"
+CFG_GENERAL = "Allgemein"
+CFG_DRAWING = "Zeichenfläche"
+CFG_DISPLAY = "Anzeige-Optionen"
+CFG_RECENT = "Dateien in „Zuletzt verwendet“"
+CFG_SPLASH = "Startbild beim Programmstart zeigen"
+CFG_TEXT_UNDER = "Beschriftung unter den Symbolen"
+CFG_WHEEL = "Mausrad umkehren"
+CFG_WHEEL_TIP = ("Aus: Rad nach vorn (vom Körper weg) vergrößert.\n"
+                 "An: Rad zum Körper hin vergrößert.")
+CFG_GRADIENT = "Hintergrund mit Farbverlauf"
+CFG_KEYS = "Tastenbelegung der Fänge …"
+CFG_FONTS = "Schrift für neue Texte …"
+CFG_BACKGROUND = "Hintergrundfarbe …"
+CFG_GRID = "Raster und Ortho …"
+ACT_CONFIG = "Konfigurieren"
+ACT_CONFIG_TIP = "Einstellungen des Programms"
+ACT_FONTS = "Schriftarten"
+ACT_FONTS_TIP = "Schrift festlegen, die für neue Texte vorgewählt ist"
+FONTS_LABEL = "Schrift für neue Texte:"
+MSG_FONT_SET = "Neue Texte beginnen mit der Schrift „{name}“."
+ACT_DRAWING_TEMPLATE_OPEN = "Vorlage\nöffnen"
+ACT_DRAWING_TEMPLATE_OPEN_TIP = ("Neues Projekt aus einer Zeichnungsvorlage beginnen "
+                                 "(Zeichnung, Rohteil, Maschine, Spannmittel, Bearbeitungen)")
+ACT_DRAWING_TEMPLATE_SAVE = "Als Vorlage\nspeichern"
+ACT_DRAWING_TEMPLATE_SAVE_TIP = "Das offene Projekt mit Rohteil und Maschine als Vorlage ablegen"
+RGROUP_DRAWING_TEMPLATES = "Zeichnungsvorlagen"
+MSG_TEMPLATE_SAVED = "Vorlage gespeichert: {name}"
+MSG_TEMPLATE_OPENED = "Neues Projekt aus der Vorlage „{name}“."
+RGROUP_TEXT = "Text"
+RGROUP_EXTRA = "Zusatz"
+ACT_ZOOM_WINDOW = "Fenster"
+ACT_ZOOM_WINDOW_TIP = "Zoom Fenster (Strg+W): Rechteck aufziehen, das die Ansicht füllen soll"
+ACT_ZOOM_PREV = "Vorher"
+ACT_ZOOM_PREV_TIP = "Zoom Vorher: zurück zum letzten Ausschnitt"
+MSG_NO_VIEW = "Es gibt keinen früheren Ausschnitt."
+MSG_ZOOM_WINDOW_2D = "Zoom Fenster geht nur in der 2D-Ansicht."
+ACT_REFRESH = "Grafik-\nRefresh"
+ACT_REFRESH_TIP = "Ansicht neu zeichnen und Fräsbahnen auf den neuesten Stand bringen"
+ACT_SHADING = "Shading"
+ACT_SHADING_TIP = "3D-Ansicht mit schattierten Flächen statt Linien (Tiefen als Vertiefung)"
+ACT_OPTIONS = "Anzeige-\nOptionen"
+ACT_OPTIONS_TIP = "Festlegen, was in der Zeichnung zusätzlich gezeigt wird"
+OPTION_NAMES = {
+    "tool_sides": "Testwerkzeug",
+    "tools": "Werkzeuge zeigen",
+    "rapids": "Eilgänge zeigen",
+    "path_arrows": "Pfeile an NC-Pfaden",
+    "rapids_white": "Eilgänge in Weiß",
+    "holder": "Werkzeughalter zeigen",
+    "solid": "Material und Spannmittel als Körper",
+    "break_points": "Konturbruchstellen",
+    "zero_in_zoom": "Nullpunkt bei Zoom Alles mit anzeigen",
+}
+OPTION_TIPS = {
+    "tool_sides": "Pfeil an der Seite, auf der gefräst wird; er zeigt auch die Fräsrichtung",
+    "tools": "Fräser in wahrer Größe am Anfang jeder Fräsbahn",
+    "rapids": "Eilgangwege gestrichelt zeichnen",
+    "path_arrows": "Fahrtrichtung auf den Fräsbahnen",
+    "rapids_white": "Eilgänge weiß statt rot",
+    "holder": "Spannzange und Halter in der 3D-Simulation",
+    "solid": "In der schattierten 3D-Ansicht Rohteil und Spannmittel als Körper zeigen",
+    "break_points": "Kreuz am Anfangspunkt jeder Kontur",
+    "zero_in_zoom": "Der Nullpunkt bleibt bei Zoom Alles immer im Bild",
+}
+ACT_GRID = "Raster\nOrtho"
+ACT_GRID_TIP = "Rasterabstand in X und Y sowie Raster- und Ortho-Fang einstellen"
+GRID_TITLE = "Raster und Ortho"
+GRID_AUTO = "Abstand passend zum Zoom"
+GRID_AUTO_TIP = "Das Raster wird beim Hineinzoomen von selbst feiner"
+GRID_X = "Abstand in X"
+GRID_Y = "Abstand in Y"
+GRID_SNAP = "Fang Modus: auf das Raster (F5)"
+GRID_ORTHO = "Ortho Modus: nur waagerecht und senkrecht (F3)"
+GRID_HINT = "Fängt der Zeiger einen Punkt an einem Element, geht dieser dem Raster vor."
+CTX_REPEAT = "Wiederholen: {name}"
+CTX_ZOOM = "Zoom"
+CTX_DESELECT = "Auswahl aufheben"
+LAYER_CTX_SELECT = "Alles auf dieser Ebene auswählen"
+LAYER_CTX_MOVE = "Auswahl auf diese Ebene legen"
+LAYER_CTX_RENAME = "Umbenennen"
+LAYER_CTX_ONLY = "Nur diese Ebene zeigen"
+LAYER_CTX_ALL = "Alle Ebenen zeigen"

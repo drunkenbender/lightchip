@@ -18,6 +18,8 @@ from dataclasses import dataclass, replace
 
 from openmill.core.entities import Entity
 from openmill.core.signal import Signal
+from openmill.core.textitem import TextItem
+from openmill.core.units import new_id
 
 MAX_UNDO = 200
 """So viele Schritte lassen sich höchstens rückgängig machen."""
@@ -49,6 +51,10 @@ class DocState:
     tool_sides: tuple[tuple[str, str, str], ...] = ()
     """Frässeite je Element: (ID, Seite, Fräsrichtung) wie in Bearbeitungen
     (Seite outside/inside/on/left/right, Richtung climb/conventional)."""
+    groups: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    """Gruppen: (Gruppen-ID, IDs der Elemente). Ein Element gehört zu höchstens einer."""
+    texts: tuple[TextItem, ...] = ()
+    """Angaben zu Texten; die Umrisse eines Textes bilden immer eine Gruppe."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +73,20 @@ def _clean(depths: dict[str, float], entities: Iterable[Entity]) -> tuple[tuple[
     """Tiefen nur für vorhandene Elemente, in fester Reihenfolge."""
     ids = {e.id for e in entities}
     return tuple(sorted((k, v) for k, v in depths.items() if k in ids))
+
+
+def clean_groups(state: DocState) -> DocState:
+    """Gruppen und Texte nur mit vorhandenen Elementen."""
+    if not state.groups and not state.texts:
+        return state
+    ids = {e.id for e in state.entities}
+    groups = tuple((g, kept) for g, members in state.groups
+                   if (kept := tuple(i for i in members if i in ids)))
+    names = {g for g, _m in groups}
+    texts = tuple(t for t in state.texts if t.group in names)
+    if groups == state.groups and texts == state.texts:
+        return state
+    return replace(state, groups=groups, texts=texts)
 
 
 class Document:
@@ -174,6 +194,57 @@ class Document:
         self._commit("Frässeite", replace(self._state, tool_sides=tuple(
             sorted((k, a, b) for k, (a, b) in sides.items() if k in known))))
 
+    # --- Gruppen und Texte -------------------------------------------------
+    def group_of(self, id: str) -> str | None:
+        """Gruppe des Elements, None = keine."""
+        for group, members in self._state.groups:
+            if id in members:
+                return group
+        return None
+
+    def group_members(self, group: str) -> tuple[str, ...]:
+        """IDs der Elemente einer Gruppe (leer, wenn es sie nicht gibt)."""
+        return dict(self._state.groups).get(group, ())
+
+    def with_groups(self, ids: Iterable[str]) -> set[str]:
+        """``ids`` und alle Elemente, die mit einem davon in einer Gruppe sind."""
+        result = set(ids)
+        for _group, members in self._state.groups:
+            if not result.isdisjoint(members):
+                result.update(members)
+        return result
+
+    def group(self, ids: list[str], group: str | None = None) -> str:
+        """Elemente gruppieren; aus bisherigen Gruppen fallen sie heraus."""
+        chosen = self._check_ids(ids)
+        name = group or new_id()
+        rest = tuple((g, tuple(i for i in m if i not in chosen))
+                     for g, m in self._state.groups if g != name)
+        order = tuple(dict.fromkeys(ids))
+        self._commit("Gruppieren", clean_groups(
+            replace(self._state, groups=(*rest, (name, order)))))
+        return name
+
+    def ungroup(self, ids: list[str]) -> int:
+        """Gruppen auflösen, zu denen die Elemente gehören. Rückgabe: Anzahl."""
+        chosen = set(ids)
+        kept = tuple(g for g in self._state.groups if chosen.isdisjoint(g[1]))
+        count = len(self._state.groups) - len(kept)
+        if count:
+            self._commit("Gruppieren rückgängig",
+                         clean_groups(replace(self._state, groups=kept)))
+        return count
+
+    def text_of(self, id: str) -> TextItem | None:
+        """Text, zu dem das Element gehört."""
+        group = self.group_of(id)
+        return next((t for t in self._state.texts if t.group == group), None)
+
+    def set_text(self, item: TextItem) -> None:
+        """Angaben zu einem Text ablegen (die Gruppe muss es schon geben)."""
+        rest = tuple(t for t in self._state.texts if t.group != item.group)
+        self._commit("Text", clean_groups(replace(self._state, texts=(*rest, item))))
+
     # --- Elemente ändern ---------------------------------------------------
     def add(self, e: Entity) -> None:
         """Element hinzufügen."""
@@ -184,7 +255,7 @@ class Document:
         """Elemente löschen."""
         drop = self._check_ids(ids)
         kept = tuple(e for e in self.entities if e.id not in drop)
-        self._commit("Löschen", replace(self._state, entities=kept))
+        self._commit("Löschen", clean_groups(replace(self._state, entities=kept)))
 
     def replace(self, old_ids: list[str], new: list[Entity]) -> None:
         """Elemente ersetzen (z. B. nach Trimmen oder Verschieben).
@@ -220,9 +291,17 @@ class Document:
             for e in new:
                 sides.setdefault(e.id, value_s)
         ids = {e.id for e in result}
-        self._commit("Ändern", replace(
-            self._state, entities=tuple(result), depths=_clean(depths, result),
-            tool_sides=tuple(sorted((k, a, b) for k, (a, b) in sides.items() if k in ids))))
+        # Neue Teilstücke bleiben in der Gruppe, wenn alles Ersetzte aus ihr stammt
+        groups = self._state.groups
+        owners = {self.group_of(i) for i in drop}
+        owner = owners.pop() if len(owners) == 1 else None
+        if owner is not None:
+            groups = tuple(
+                (g, (*m, *(e.id for e in new if e.id not in m))) if g == owner else (g, m)
+                for g, m in groups)
+        self._commit("Ändern", clean_groups(replace(
+            self._state, entities=tuple(result), depths=_clean(depths, result), groups=groups,
+            tool_sides=tuple(sorted((k, a, b) for k, (a, b) in sides.items() if k in ids)))))
 
     # --- Ebenen ändern -----------------------------------------------------
     def add_layer(self, layer: Layer) -> None:

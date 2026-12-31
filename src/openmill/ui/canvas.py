@@ -8,15 +8,17 @@ Die Umrechnung Welt ↔ Bildschirm steckt in :mod:`openmill.ui.view_transform`.
 
 Maus:
 
-* Mausrad: Zoom um den Mauszeiger
-* mittlere Taste ziehen: Ansicht verschieben (Pan)
+* Mausrad: Zoom um den Mauszeiger (Richtung umkehrbar)
+* mittlere Taste oder Strg + linke Taste ziehen: Ansicht verschieben (Pan)
 * linke Taste: Punkt für den aktiven Befehl bzw. Auswahl
-* rechte Taste: letzten Punkt zurücknehmen
+* rechte Taste: im Befehl letzten Punkt zurücknehmen bzw. beenden, sonst Kontextmenü
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
@@ -41,11 +43,13 @@ from PySide6.QtWidgets import QWidget
 from openmill.cam.fixtures import Fixture
 from openmill.cam.toolpath import ArcXY, Rapid, Toolpath
 from openmill.core.document import Document
+from openmill.core.edit import virtual
 from openmill.core.entities import Circle, Entity, Line, Polyline, bbox, distance_to, segments_of
 from openmill.core.intersect import intersections, self_intersections
 from openmill.core.polygon import signed_area
 from openmill.core.selection import grips, move_grip, pick, select_in_box
 from openmill.core.snap import SnapMode, SnapResult, connected_ids, snap
+from openmill.core.touch import Touch
 from openmill.core.vec import Vec2
 from openmill.image.background import pixel_to_world
 from openmill.io.project_file import BackgroundImage
@@ -88,6 +92,7 @@ COLOR_REL_ZERO = QColor("#ffd54f")
 COLOR_OVERLAY = QColor("#00e676")
 COLOR_STOCK = QColor("#d9a066")
 COLOR_FIXTURE = QColor("#8e99a8")
+COLOR_BREAK = QColor("#ff5cf0")
 COLOR_FEED = QColor("#3fa7ff")
 COLOR_FEED_ACTIVE = QColor("#ffb000")
 COLOR_RAPID = QColor("#ff5252")
@@ -98,6 +103,66 @@ SNAP_PX = 10.0
 """Fangradius in Bildschirmpixeln (Spezifikation: Standard 10 px)."""
 MARK_PX = 7.0
 """Halbe Größe des Fangsymbols."""
+
+
+ARROW_PX = 60.0
+"""Abstand der Richtungspfeile auf Fräsbahnen."""
+MIN_GRID_PX = 5.0
+"""Engere Rasterlinien werden nicht gezeichnet."""
+HANDLE_PX = 5.0
+"""Halbe Kantenlänge der Griffe beim Dehnen und Verzerren."""
+MAX_VIEWS = 20
+"""So viele frühere Ausschnitte merkt sich „Zoom Vorher“."""
+
+
+@dataclass
+class DisplayOptions:
+    """Was in der Zeichnung zusätzlich gezeigt wird (Ansicht → Anzeige-Optionen)."""
+
+    tool_sides: bool = True
+    """Testwerkzeug: Pfeil an der Fräserseite mit Fräsrichtung."""
+    tools: bool = False
+    """Werkzeug als Kreis am Anfang jeder Fräsbahn."""
+    rapids: bool = True
+    path_arrows: bool = False
+    rapids_white: bool = False
+    holder: bool = True
+    """Werkzeughalter in der 3D-Simulation."""
+    solid: bool = True
+    """Material und Spannmittel in der schattierten 3D-Ansicht als Körper."""
+    break_points: bool = False
+    """Kreuz am Anfangspunkt jeder Kontur."""
+    zero_in_zoom: bool = False
+    """„Zoom Alles“ zeigt auch den Nullpunkt."""
+
+
+def entity_path(view: ViewTransform, e: Entity) -> QPainterPath:
+    """Element als Qt-Pfad in Bildschirmkoordinaten."""
+    path = QPainterPath()
+    if isinstance(e, Circle):
+        cx, cy = view.to_screen(e.center)
+        r = e.radius * view.scale
+        path.addEllipse(QPointF(cx, cy), r, r)
+        return path
+    first = True
+    for seg in segments_of(e):
+        sx, sy = view.to_screen(seg.start)
+        if first:
+            path.moveTo(sx, sy)
+            first = False
+        if seg.is_arc:
+            c = seg.center
+            r = seg.radius * view.scale
+            cx, cy = view.to_screen(c)
+            start_deg = math.degrees(math.atan2(seg.start.y - c.y, seg.start.x - c.x))
+            # Y-Achse ist gespiegelt, Qt zählt Winkel aber auf dem Bildschirm
+            # gegen den Uhrzeigersinn: Welt-Winkel passen also direkt.
+            path.arcTo(QRectF(cx - r, cy - r, 2 * r, 2 * r), start_deg,
+                       math.degrees(seg.sweep_rad))
+        else:
+            ex, ey = view.to_screen(seg.end)
+            path.lineTo(ex, ey)
+    return path
 
 
 class Canvas(QWidget):
@@ -121,6 +186,8 @@ class Canvas(QWidget):
     """Taste auf der Zeichenfläche getippt: soll in die Eingabezeile."""
     message = Signal(str)
     pie_requested = Signal(object)
+    context_requested = Signal(object)
+    """Rechte Maustaste ohne Befehl: Kontextmenü an dieser Bildschirmstelle (QPoint)."""
     intersection_finished = Signal()
     """Einmaliger Schnittpunktfang wurde benutzt oder abgebrochen (Knopf wieder aus)."""
     image_moved = Signal(float, float)
@@ -193,6 +260,15 @@ class Canvas(QWidget):
         self.active_op: str | None = None
         """Bahn dieser Bearbeitung hervorheben."""
         """Rohteil (linke untere, rechte obere Ecke) als Rahmen (M6.2)."""
+        self.options = DisplayOptions()
+        self.tool_radius: Callable[[str], float] = lambda _id: 0.0
+        """Fräserradius zu einer Werkzeug-ID (für „Werkzeuge zeigen“)."""
+        self.wheel_inverted = False
+        self.grid_spacing: tuple[float, float] | None = None
+        """Eigener Rasterabstand in X und Y; None = passend zum Zoom."""
+        self.zoom_window_armed = False
+        """Zoom Fenster: das nächste aufgezogene Rechteck füllt die Zeichenfläche."""
+        self._views: list[tuple[float, Vec2]] = []
         doc.changed.connect(self._on_doc_changed)
 
     # --- Dokument und Befehl ----------------------------------------------------
@@ -250,6 +326,12 @@ class Canvas(QWidget):
         self.selection_changed.emit()
         self.update()
 
+    def toggle(self, entity_id: str) -> None:
+        """Element dazunehmen bzw. abwählen, immer mit seiner ganzen Gruppe."""
+        ids = self.doc.with_groups([entity_id])
+        self.set_selection(self.selected - ids if entity_id in self.selected
+                           else self.selected | ids)
+
     def select_all(self) -> None:
         """Alle wählbaren Elemente auswählen."""
         self.set_selection({e.id for e in self.doc.selectable_entities()})
@@ -276,12 +358,60 @@ class Canvas(QWidget):
         if entities and self.stock_rect is not None:
             entities.append(Line("rohteil", "", *self.stock_rect))
         if entities:
+            if self.options.zero_in_zoom:
+                entities.append(Line("null", "", Vec2(0.0, 0.0), Vec2(0.0, 0.0)))
             boxes = [bbox(e) for e in entities]
             lo = Vec2(min(b[0].x for b in boxes), min(b[0].y for b in boxes))
             hi = Vec2(max(b[1].x for b in boxes), max(b[1].y for b in boxes))
         else:
             lo, hi = self.home_rect
+        self.remember_view()
         self.view.fit(lo, hi)
+        self.update()
+
+    def remember_view(self) -> None:
+        """Jetzigen Ausschnitt für „Zoom Vorher“ merken."""
+        now = (self.view.scale, self.view.center)
+        if not self._views or self._views[-1] != now:
+            self._views.append(now)
+            del self._views[:-MAX_VIEWS]
+
+    def zoom_previous(self) -> bool:
+        """Zurück zum vorigen Ausschnitt. False = es gibt keinen."""
+        now = (self.view.scale, self.view.center)
+        while self._views:
+            view = self._views.pop()
+            if view != now:
+                self.view.scale, self.view.center = view
+                self.update()
+                return True
+        return False
+
+    def arm_zoom_window(self) -> None:
+        """Zoom Fenster einschalten: der laufende Befehl wartet so lange."""
+        self.zoom_window_armed = True
+        self.message.emit(texts.P_ZOOM_WINDOW)
+        self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+
+    def cancel_zoom_window(self) -> bool:
+        """Zoom Fenster abbrechen. False = war nicht aktiv."""
+        if not self.zoom_window_armed:
+            return False
+        self.zoom_window_armed = False
+        self._press_at = self._band_to = None
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        self.update()
+        return True
+
+    def _finish_zoom_window(self, pos: QPointF) -> None:
+        start = self._press_at
+        self.cancel_zoom_window()
+        if start is None or _dist(start, pos) <= DRAG_PX:
+            return
+        a, b = self._world(start), self._world(pos)
+        self.remember_view()
+        self.view.fit(Vec2(min(a.x, b.x), min(a.y, b.y)), Vec2(max(a.x, b.x), max(a.y, b.y)),
+                      margin=0.0)
         self.update()
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # Qt-Methodenname
@@ -320,12 +450,14 @@ class Canvas(QWidget):
             base,
             middle_divisions=src.divisions.value(),
             distance=src.distance.value(),
-            grid=grid_step(self.scale_override or self.view.scale),
+            grid=self.grid_spacing or grid_step(self.scale_override or self.view.scale),
         )
         return self.snap_result.point
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # Qt-Methodenname
         steps = event.angleDelta().y() / 120.0
+        if self.wheel_inverted:
+            steps = -steps
         if steps:
             pos = event.position()
             self.view.zoom_at(ZOOM_STEP**steps, pos.x(), pos.y())
@@ -335,17 +467,27 @@ class Canvas(QWidget):
     def mousePressEvent(self, event: QMouseEvent) -> None:  # Qt-Methodenname
         pos = event.position()
         button = event.button()
-        if button == Qt.MouseButton.MiddleButton:
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        if button == Qt.MouseButton.MiddleButton or (
+                button == Qt.MouseButton.LeftButton and ctrl):
             self._pan_from = pos
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             return
         if button == Qt.MouseButton.RightButton:
-            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            if ctrl:
                 self.pie_requested.emit(event.globalPosition().toPoint())
+                return
+            if self.cancel_zoom_window():
+                return
+            if self.tool is None and not self.isect_armed and not self.picking_rel_zero:
+                self.open_context(self._world(pos), event.globalPosition().toPoint())
                 return
             self._right_click()
             return
         if button != Qt.MouseButton.LeftButton:
+            return
+        if self.zoom_window_armed:
+            self._press_at = pos
             return
         world = self.snap_point(self._world(pos))
         if self.picking_rel_zero:
@@ -366,10 +508,9 @@ class Canvas(QWidget):
             return
         if self.tool is not None:
             self.tool.ctx.pick_tol = self.pick_tolerance()  # Zoom kann sich geändert haben
-            self.tool.click(world)
-            self.tool_state_changed.emit()
-            if getattr(self.tool, "done", False):
-                self.tool_done.emit()  # z. B. Verschieben: einmal ausgeführt
+            if getattr(self.tool, "drag", False):
+                self._press_at = pos  # Griff mit gedrückter Taste ziehen
+            self.tool_click(world, self._world(pos))
             self.update()
             return
         self._grip = self._grip_at(pos)
@@ -382,6 +523,47 @@ class Canvas(QWidget):
         if self.image_selected:
             self._set_image_selected(False)
         self._press_at = pos
+
+    def open_context(self, world: Vec2, at: object) -> None:
+        """Kontextmenü verlangen; ein nicht gewähltes Element unter dem Zeiger wird gewählt."""
+        hit = pick(self.doc.selectable_entities(), world, self.pick_tolerance())
+        if hit is not None and hit.id not in self.selected:
+            self.set_selection(self.doc.with_groups([hit.id]))
+        self.context_requested.emit(at)
+
+    def tool_click(self, world: Vec2, raw: Vec2) -> None:
+        """Klick an den Befehl geben. ``raw`` ist die Stelle ohne Fang."""
+        tool = self.tool
+        if tool is None:
+            return
+        touch = self._touch_at(raw)
+        if touch is not None:
+            tool.touch_click(touch)  # type: ignore[attr-defined]
+        else:
+            tool.click(world)
+        self.tool_state_changed.emit()
+        if getattr(tool, "done", False):
+            self.tool_done.emit()  # z. B. Verschieben: einmal ausgeführt
+
+    def _touch_at(self, raw: Vec2) -> Touch | None:
+        """Tangente bzw. Lot ohne Bezugspunkt: das angeklickte Element vormerken."""
+        tool, src = self.tool, self.snap_source
+        if src is None or tool is None or not getattr(tool, "wants_touch", lambda: False)():
+            return None
+        r = self.snap_result
+        if r is not None and r.kind not in (None, SnapMode.ON_ENTITY, SnapMode.GRID):
+            return None  # ein markanter Punkt geht vor
+        modes = src.modes()
+        for mode, kind in ((SnapMode.TANGENT, "tangent"),
+                           (SnapMode.PERPENDICULAR, "perpendicular")):
+            if mode not in modes:
+                continue
+            found = [e for e in self.doc.visible_entities()
+                     if kind != "tangent" or any(s.is_arc for s in segments_of(e))]
+            hit = pick(found, raw, self.pick_tolerance())
+            if hit is not None:
+                return Touch(kind, hit, raw)
+        return None
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # Qt-Methodenname
         pos = event.position()
@@ -397,15 +579,29 @@ class Canvas(QWidget):
             self._image_delta = raw - self._image_from
         elif self._grip is not None:
             self._grip_preview = self._moved_by_grip(self.cursor_world)
-        elif self._press_at is not None and _dist(pos, self._press_at) > DRAG_PX:
+        elif self._press_at is not None and _dist(pos, self._press_at) > DRAG_PX and (
+                self.zoom_window_armed or not getattr(self.tool, "drag", False)):
             self._band_to = pos
         self.update()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # Qt-Methodenname
         pos = event.position()
-        if event.button() == Qt.MouseButton.MiddleButton:
+        if self._pan_from is not None and event.button() in (
+                Qt.MouseButton.MiddleButton, Qt.MouseButton.LeftButton):
             self._pan_from = None
             self.setCursor(Qt.CursorShape.CrossCursor)
+            return
+        if self.zoom_window_armed and event.button() == Qt.MouseButton.LeftButton:
+            self._finish_zoom_window(pos)
+            return
+        if (event.button() == Qt.MouseButton.LeftButton and getattr(self.tool, "drag", False)
+                and self._press_at is not None):
+            dragged = _dist(pos, self._press_at) > DRAG_PX
+            self._press_at = self._band_to = None
+            if dragged:
+                raw = self._world(pos)
+                self.tool_click(self.snap_point(raw), raw)
+            self.update()
             return
         if (event.button() == Qt.MouseButton.LeftButton and self.tool is not None
                 and self._press_at is not None and hasattr(self.tool, "box_pick")):
@@ -505,10 +701,9 @@ class Canvas(QWidget):
                 self.selection_changed.emit()
             return
         if shift:
-            self.selected ^= {hit.id}  # Umschalt-Klick: hinzufügen bzw. abwählen
+            self.toggle(hit.id)  # Umschalt-Klick: hinzufügen bzw. abwählen
         else:
-            self.selected = {hit.id}
-        self.selection_changed.emit()
+            self.set_selection(self.doc.with_groups([hit.id]))
 
     def _finish_band(self, start: QPointF, end: QPointF, shift: bool) -> bool:
         """Auswahlfenster auswerten; False = es hat nichts getroffen."""
@@ -520,8 +715,8 @@ class Canvas(QWidget):
         )
         if not ids:
             return False
-        self.selected = (self.selected | ids) if shift else ids
-        self.selection_changed.emit()
+        ids = self.doc.with_groups(ids)
+        self.set_selection((self.selected | ids) if shift else ids)
         return True
 
     # --- Griffe ----------------------------------------------------------------------
@@ -567,6 +762,7 @@ class Canvas(QWidget):
         self._paint_entities(p)
         self._paint_tool_sides(p)
         self._paint_directions(p)
+        self._paint_break_points(p)
         self._paint_rel_zero(p)
         self._paint_overlay(p)
         self._paint_preview(p)
@@ -587,10 +783,14 @@ class Canvas(QWidget):
         p.fillRect(self.rect(), grad)
 
     def _paint_grid(self, p: QPainter) -> None:
-        step = grid_step(self.view.scale)
         lo, hi = self.view.visible_rect()
-        major = step * 10.0
         for vertical in (True, False):
+            step = grid_step(self.view.scale)
+            if self.grid_spacing is not None:
+                step = self.grid_spacing[0 if vertical else 1]
+                while step * self.view.scale < MIN_GRID_PX:
+                    step *= 10.0  # zu eng zum Zeichnen: nur jede zehnte Linie
+            major = step * 10.0
             a0, a1 = (lo.x, hi.x) if vertical else (lo.y, hi.y)
             i = math.floor(a0 / step)
             while i * step <= a1:
@@ -614,31 +814,7 @@ class Canvas(QWidget):
 
     def _path(self, e: Entity) -> QPainterPath:
         """Element als Qt-Pfad in Bildschirmkoordinaten."""
-        path = QPainterPath()
-        if isinstance(e, Circle):
-            cx, cy = self.view.to_screen(e.center)
-            r = e.radius * self.view.scale
-            path.addEllipse(QPointF(cx, cy), r, r)
-            return path
-        first = True
-        for seg in segments_of(e):
-            sx, sy = self.view.to_screen(seg.start)
-            if first:
-                path.moveTo(sx, sy)
-                first = False
-            if seg.is_arc:
-                c = seg.center
-                r = seg.radius * self.view.scale
-                cx, cy = self.view.to_screen(c)
-                start_deg = math.degrees(math.atan2(seg.start.y - c.y, seg.start.x - c.x))
-                # Y-Achse ist gespiegelt, Qt zählt Winkel aber auf dem Bildschirm
-                # gegen den Uhrzeigersinn: Welt-Winkel passen also direkt.
-                path.arcTo(QRectF(cx - r, cy - r, 2 * r, 2 * r), start_deg,
-                           math.degrees(seg.sweep_rad))
-            else:
-                ex, ey = self.view.to_screen(seg.end)
-                path.lineTo(ex, ey)
-        return path
+        return entity_path(self.view, e)
 
     def _paint_entities(self, p: QPainter) -> None:
         construction = {layer.id for layer in self.doc.layers if layer.construction}
@@ -709,7 +885,7 @@ class Canvas(QWidget):
     def _paint_tool_sides(self, p: QPainter) -> None:
         """Pfeil für festgelegte Frässeite: liegt auf der Fräserseite, zeigt die Richtung."""
         state = self.doc.state.tool_sides
-        if not state:
+        if not state or not self.options.tool_sides:
             return
         sides = {k: (a, b) for k, a, b in state}
         p.setPen(QPen(COLOR_TOOL_SIDE, 2.0))
@@ -734,7 +910,31 @@ class Canvas(QWidget):
             p.drawPolygon(QPolygonF([tip, left, right]))
         p.setBrush(Qt.BrushStyle.NoBrush)
 
+    def _paint_break_points(self, p: QPainter) -> None:
+        """Kreuz am Anfangspunkt jeder Kontur (dort beginnt und endet sie)."""
+        if not self.options.break_points:
+            return
+        p.setPen(QPen(COLOR_BREAK, 1.6))
+        for e in self.doc.visible_entities():
+            segs = segments_of(e)
+            if segs:
+                x, y = self.view.to_screen(segs[0].start)
+                p.drawLine(QPointF(x - 5, y - 5), QPointF(x + 5, y + 5))
+                p.drawLine(QPointF(x - 5, y + 5), QPointF(x + 5, y - 5))
+
+    def _paint_handles(self, p: QPainter) -> None:
+        """Griffe von Dehnen und Verzerren."""
+        spots = self.tool.handles()  # type: ignore[union-attr]
+        p.setPen(QPen(QColor("white"), 1.2))
+        p.setBrush(QColor("black"))
+        for q in spots:
+            x, y = self.view.to_screen(q)
+            p.drawRect(QRectF(x - HANDLE_PX, y - HANDLE_PX, 2 * HANDLE_PX, 2 * HANDLE_PX))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
     def _paint_preview(self, p: QPainter) -> None:
+        if hasattr(self.tool, "handles"):
+            self._paint_handles(p)
         if self.tool is None or self.cursor_world is None:
             return
         p.setPen(QPen(COLOR_PREVIEW, 1.4, Qt.PenStyle.DashLine))
@@ -801,7 +1001,10 @@ class Canvas(QWidget):
             self.tool_state_changed.emit()
             self.update()
             return None
-        pts = self_intersections(hit) if first.id == hit.id else intersections(first, hit)
+        if first.id == hit.id:
+            pts = self_intersections(hit)
+        else:  # treffen sie sich nicht, zählt die gedachte Verlängerung
+            pts = intersections(first, hit) or intersections(virtual(first), virtual(hit))
         if not pts:
             self.message.emit(texts.MSG_ISECT_NONE)
             self.isect_first = None
@@ -956,10 +1159,58 @@ class Canvas(QWidget):
         for tp in self.toolpaths:
             active = tp.op_id == self.active_op
             feed, rapid = self._toolpath_paths(tp)
-            p.setPen(QPen(COLOR_RAPID, 1.0, Qt.PenStyle.DashLine))
-            p.drawPath(rapid)
-            p.setPen(QPen(COLOR_FEED_ACTIVE if active else COLOR_FEED, 1.6 if active else 1.1))
+            opt = self.options
+            if opt.rapids:
+                color = QColor("white") if opt.rapids_white else COLOR_RAPID
+                p.setPen(QPen(color, 1.0, Qt.PenStyle.DashLine))
+                p.drawPath(rapid)
+            color = COLOR_FEED_ACTIVE if active else COLOR_FEED
+            p.setPen(QPen(color, 1.6 if active else 1.1))
             p.drawPath(feed)
+            if opt.path_arrows:
+                self._paint_path_arrows(p, tp, color)
+            if opt.tools:
+                self._paint_tool_circle(p, tp)
+
+    def _paint_path_arrows(self, p: QPainter, tp: Toolpath, color: QColor) -> None:
+        """Pfeile in Fahrtrichtung auf den Vorschubwegen, mit Abstand zueinander."""
+        p.setBrush(color)
+        p.setPen(QPen(color, 1.0))
+        pos: Vec2 | None = None
+        since = ARROW_PX
+        for m in tp.motions():
+            end = Vec2(m.x, m.y)
+            if pos is not None and not isinstance(m, Rapid) and pos.distance_to(end) > 1e-9:
+                since += pos.distance_to(end) * self.view.scale
+                if since >= ARROW_PX:
+                    since = 0.0
+                    if isinstance(m, ArcXY):
+                        radial = end - Vec2(pos.x + m.i, pos.y + m.j)
+                        d = (-radial.perp_left() if m.cw else radial.perp_left()).normalized()
+                        x, y = self.view.to_screen(end)
+                    else:
+                        d = (end - pos).normalized()
+                        x, y = self.view.to_screen((pos + end) * 0.5)
+                    t = QPointF(d.x, -d.y)
+                    side = QPointF(-t.y(), t.x()) * 4
+                    c = QPointF(x, y)
+                    p.drawPolygon(QPolygonF([c + t * 5, c - t * 5 + side, c - t * 5 - side]))
+            pos = end
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _paint_tool_circle(self, p: QPainter, tp: Toolpath) -> None:
+        """Fräser in wahrer Größe dort, wo die Bahn beginnt."""
+        first = next(iter(tp.motions()), None)
+        radius = self.tool_radius(tp.tool_id)
+        if first is None or radius <= 0:
+            return
+        x, y = self.view.to_screen(Vec2(first.x, first.y))
+        fill = QColor(COLOR_FEED_ACTIVE)
+        fill.setAlpha(70)
+        p.setBrush(fill)
+        p.setPen(QPen(COLOR_FEED_ACTIVE, 1.2))
+        p.drawEllipse(QPointF(x, y), radius * self.view.scale, radius * self.view.scale)
+        p.setBrush(Qt.BrushStyle.NoBrush)
 
     def _paint_overlay(self, p: QPainter) -> None:
         if not self.overlay:
@@ -1032,6 +1283,8 @@ def snap_name(kind: SnapMode) -> str:
     """Anzeigename einer Fangart für das Schild am Cursor."""
     if kind == SnapMode.INTERSECTION:
         return texts.SNAP_NAMES["intersection"]
+    if kind == SnapMode.QUADRANT:
+        return texts.SNAP_QUADRANT
     for key, mode in MODE_OF.items():
         if mode == kind:
             return texts.SNAP_NAMES[key]

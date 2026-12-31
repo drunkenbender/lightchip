@@ -108,3 +108,50 @@ def test_cannot_remove_layer_with_entities() -> None:
     doc.add(line("a"))
     with pytest.raises(ValueError):
         doc.remove_layer("L1")
+
+
+def test_groups_follow_changes_and_undo():
+    from openmill.core.document import Document
+    from openmill.core.entities import Line
+    from openmill.core.textitem import TextItem
+    from openmill.core.vec import Vec2
+
+    doc = Document()
+    for k in range(4):
+        doc.add(Line(f"e{k}", "L1", Vec2(k, 0), Vec2(k, 5)))
+    g = doc.group(["e0", "e1"])
+    assert doc.with_groups(["e1"]) == {"e0", "e1"} and doc.group_of("e3") is None
+    doc.set_text(TextItem(g, "Hallo"))
+    # neues Teilstück eines Mitglieds gehört dazu
+    doc.replace(["e0"], [Line("e0", "L1", Vec2(0, 0), Vec2(0, 1)),
+                         Line("neu", "L1", Vec2(0, 2), Vec2(0, 5))])
+    assert set(doc.group_members(g)) == {"e0", "e1", "neu"}
+    doc.group(["e1", "e2"])  # wechselt die Gruppe
+    assert set(doc.group_members(g)) == {"e0", "neu"}
+    doc.remove(["e0", "neu"])
+    assert doc.group_members(g) == () and doc.state.texts == ()
+    doc.undo()
+    assert doc.text_of("neu").text == "Hallo"
+    assert doc.ungroup(["e1"]) == 1 and doc.group_of("e2") is None
+
+
+def test_groups_and_texts_are_saved(tmp_path):
+    from openmill.core.entities import Line
+    from openmill.core.textitem import TextItem
+    from openmill.core.vec import Vec2
+    from openmill.io.project_file import Project, dumps, load_project, save_project
+
+    project = Project()
+    doc = project.document
+    doc.add(Line("a", "L1", Vec2(0, 0), Vec2(9, 0)))
+    doc.add(Line("b", "L1", Vec2(0, 1), Vec2(9, 1)))
+    g = doc.group(["b", "a"])
+    item = TextItem(g, "Ä\nB", "DejaVu Sans", True, False, 8.0, 0.9, 0.5, 1.5, 30.0, "center",
+                    0.0, Vec2(1, 2), Line("p", "L1", Vec2(0, 0), Vec2(50, 0)))
+    doc.set_text(item)
+    path = tmp_path / "t.omp"
+    save_project(path, project)
+    again = load_project(path)
+    assert again.document.state.groups == ((g, ("b", "a")),)
+    assert again.document.text_of("a") == item
+    assert dumps(again) == dumps(project)

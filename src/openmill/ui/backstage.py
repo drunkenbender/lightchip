@@ -38,6 +38,7 @@ from openmill.ui.icons import icon
 
 KEY_RECENT = "files/recent"
 KEY_PINNED = "files/pinned"
+KEY_LIMIT = "files/recent_limit"
 MAX_RECENT = 12
 PREVIEW = QSize(360, 260)
 
@@ -63,8 +64,17 @@ def pinned(settings: QSettings) -> list[str]:
     return _as_list(settings.value(KEY_PINNED))
 
 
-def add_recent(settings: QSettings, path: Path, limit: int = MAX_RECENT) -> None:
+def recent_limit(settings: QSettings) -> int:
+    """So viele Dateien stehen in der Liste (Projekt → Konfigurieren)."""
+    try:
+        return max(1, int(settings.value(KEY_LIMIT, MAX_RECENT)))  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return MAX_RECENT
+
+
+def add_recent(settings: QSettings, path: Path, limit: int | None = None) -> None:
     """Datei vorne in die Liste setzen (angeheftete bleiben immer drin)."""
+    limit = recent_limit(settings) if limit is None else limit
     name = str(path)
     items = [p for p in _as_list(settings.value(KEY_RECENT)) if p != name]
     items.insert(0, name)

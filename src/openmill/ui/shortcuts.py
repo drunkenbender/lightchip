@@ -21,7 +21,6 @@ DEFAULT_KEYS: dict[str, str] = {
     "intersection": "F9",
     "tangent": "F10",
     "perpendicular": "F11",
-    "parallel": "F12",
     "on_entity": "",
     "distance": "",
 }

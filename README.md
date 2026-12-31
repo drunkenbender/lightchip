@@ -40,14 +40,15 @@ Windows 11 und Linux Mint 22.3 und liegt vollständig als Quellcode vor
 
 | Bereich | Umfang |
 |---|---|
-| Zeichnen | Linien, Konturzüge, Kreise, Bögen, Rechtecke, Langloch, Vieleck; Eingabe per Maus oder Koordinaten; Ebenen; Objektfänge mit Tasten |
-| Bearbeiten | Verschieben, Kopieren, Drehen, Spiegeln, Skalieren, Reihe, Trimmen, Verlängern, Abrunden, Fase, Offset, Konturzug aufbrechen, Vereinigen/Abziehen/Schnittmenge/XOR, Messen; alles rückgängig machbar |
+| Zeichnen | Linien, Konturzüge, Kreise, Bögen, Rechtecke, Langloch, Vieleck, Lochkreis, Ellipse, Text; Eingabe per Maus oder Koordinaten; Ebenen; Objektfänge mit Tasten |
+| Bearbeiten | Verschieben, Kopieren, Drehen, Spiegeln, Skalieren, Dehnen, Verzerren, Reihe, Trimmen, Strecken, Verlängern, Bruch, Abrunden, Fase, Offset, Konturzug aufbrechen, Vereinigen/Abziehen/Schnittmenge/XOR, Bereiche schneiden und stutzen, Gruppieren, Element-Typ ändern, Messen; alles rückgängig machbar |
+| Ansicht | Zoom, 3D-Drahtmodell, schattierte Ansicht, Anzeige-Optionen, einstellbares Raster |
 | Bild vektorisieren | PNG, JPG, BMP, TIFF; Erkennung nach Farbe oder Helligkeit, Ausgleich für ungleichmäßiges Licht, Rauschfilter, Glättung, rote Vorschau |
 | Fräsbahnen | Konturparallele Taschen mit Inseln; Konturfräsen innen, außen oder auf der Linie mit Aufmaß, Anfahrbogen und Haftstellen; 27 mitgelieferte Vorlagen, eigene Vorlagen |
 | Werkzeuge | Bibliothek mit Schnittdaten je Material; Schaumstofffräser vhf DS-FO mit 3, 6 und 10 mm |
 | Simulation | Materialabtrag in 3D, bewegte Maschine, Werkzeugwechsel-Ablauf, Spannmittel, Kollisionsstopp, Laufzeit, Handfahren |
 | G-Code | DIN-Format für cncGraF; vorhandene Programme lassen sich laden und simulieren |
-| Dateien | Projekt `.omp`, DXF lesen und schreiben, G-Code `.anc` |
+| Dateien | Projekt `.omp`, Zeichnungsvorlagen, DXF lesen und schreiben, G-Code `.anc` |
 
 ![Simulation mit der HAASE AL1065](docs/bilder/maschine.png)
 
@@ -65,15 +66,14 @@ Bearbeitung des Werkstücks, das Einrichten übernimmt cncGraF.
 
 ## Stand
 
-Aktuelle Version: **0.9.26**. Der Weg vom Foto bis zum G-Code ist durchgängig
+Aktuelle Version: **0.9.27**. Der Weg vom Foto bis zum G-Code ist durchgängig
 nutzbar. Gefräst wurde mit einem Programm aus Lightchip noch nicht; die
 [Abnahme an der Maschine](docs/ABNAHME.md) steht aus.
 
 Noch nicht enthalten:
 
-- Bohren als eigene Bearbeitung, Text und Gravurschriften
-- Lochkreis, Ellipse, Gruppieren, Zwischenablage
-- gemeinsames Einstellungsfenster, Vorlagen für Maschine und Rohteil
+- Bohren als eigene Bearbeitung, einstrichige Gravurschriften
+- Zwischenablage
 - mitgelieferte Fräsvorlagen unter 3 mm und über 30 mm Tiefe
 - 3D-Modell und Höchstdrehzahl der AL1290, Höhenraster der Z-Achse
 

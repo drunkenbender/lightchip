@@ -86,7 +86,8 @@ def _transform_tool(
         m = make_matrix(v)  # type: ignore[operator]
         src = _selected(ctx)
         if copy:
-            return Edit([], [replace(edit.transform(e, m), id=new_id()) for e in src])
+            return Edit([], [replace(edit.transform(e, m), id=new_id()) for e in src],
+                        sources=[e.id for e in src])
         return Edit([e.id for e in src], [edit.transform(e, m) for e in src])
 
     keep = (lambda v, _c: v[:1]) if copy else None
@@ -211,7 +212,8 @@ def _scale(ctx: ToolContext) -> Tool:
 def _array(ctx: ToolContext) -> Tool:
     def build(v: Values, _layer: str) -> Edit:
         d = _pt(v, 2) - _pt(v, 1)
-        return Edit([], edit.array(_selected(ctx), int(_num(v, 0)), d.x, d.y))
+        src = _selected(ctx)
+        return Edit([], edit.array(src, int(_num(v, 0)), d.x, d.y), sources=[e.id for e in src])
 
     return StepTool(
         ctx,

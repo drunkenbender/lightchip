@@ -1,4 +1,4 @@
-"""M3.2: Fang-Oberfläche, Tasten F2–F12, Tastenbelegung, relativer Nullpunkt."""
+"""M3.2: Fang-Oberfläche, Tasten F2–F11, Tastenbelegung, relativer Nullpunkt."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -51,7 +51,7 @@ def test_f6_toggles_end_snap(qtbot: QtBot, window: MainWindow) -> None:
 def test_default_keys() -> None:
     expected = {"auto": "F2", "ortho": "F3", "grid": "F5", "end": "F6", "middle": "F7",
                 "center": "F8", "intersection": "F9", "tangent": "F10",
-                "perpendicular": "F11", "parallel": "F12"}
+                "perpendicular": "F11"}
     for name, key in expected.items():
         assert DEFAULT_KEYS[name] == key
 
@@ -88,7 +88,8 @@ def test_center_snap_on_circle(qtbot: QtBot, window: MainWindow) -> None:
     window.draw_page.start_tool("line_2p")
     qtbot.mouseMove(window.canvas, screen(window, 30.5, 20))
     r = window.canvas.snap_result
-    assert r is not None and r.kind in (SnapMode.CENTER, SnapMode.END)
+    assert r is not None and r.kind == SnapMode.QUADRANT
+    assert r.point.distance_to(Vec2(30, 20)) < 1e-6
 
 
 def test_ortho_restricts(qtbot: QtBot, window: MainWindow) -> None:

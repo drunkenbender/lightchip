@@ -1,8 +1,10 @@
 # Bedienung von Lightchip
 
-Stand: Version 0.9.26
+Stand: Version 0.9.27
 
 ## Fenster
+
+![Programmfenster mit laufendem Befehl Linie](bilder/fenster.png)
 
 Oben liegt das Menüband. Jede Gruppe lässt sich an ihrer Überschrift als
 eigene Werkzeugleiste herausziehen und mit „↩ Menüband“ zurücklegen.
@@ -10,16 +12,20 @@ eigene Werkzeugleiste herausziehen und mit „↩ Menüband“ zurücklegen.
 | Reiter | Inhalt |
 |---|---|
 | Datei | Neu, Öffnen, Speichern, Drucken, Info, Hilfe, zuletzt verwendete Dateien mit Vorschau |
-| Projekt | Projekt einfügen, DXF, NC-Code anzeigen/laden/speichern, Bild einfügen, Maschine & Rohteil, Tastenbelegung, Beispielprojekt |
-| Geometrie | Objektfänge, Linien, Bögen, Kreise, Rechtecke, Langloch, Vieleck, Tiefe |
-| Bearbeiten | Rückgängig, Löschen, Messen, Verschieben/Kopieren, Bruch/Verbinden, Vereinigen/Abziehen/Schnittmenge |
-| Ansicht | Zoom, 3D-Drahtmodell, Hintergrund, Beschriftung, Startbild, Projektmanager |
+| Projekt | Projekt einfügen, DXF, NC-Code anzeigen/laden/speichern, Bild einfügen, Maschine & Rohteil, Zeichnungsvorlagen, Konfigurieren, Schriftarten, Tastenbelegung, Beispielprojekt |
+| Geometrie | Objektfänge, Linien, Bögen, Kreise, Rechtecke, Langloch, Vieleck, Lochkreis, Ellipse, Text, Tiefe |
+| Bearbeiten | Rückgängig, Löschen, Messen, Verschieben/Kopieren, Bruch/Verbinden, Bereiche, Vereinigen/Abziehen/Schnittmenge, Element-Typ, Gruppieren |
+| Ansicht | Zoom, Grafik-Refresh, 3D-Drahtmodell, Shading, Anzeige-Optionen, Hintergrund, Beschriftung, Startbild, Projektmanager |
 | NC-Pfade | Werkzeug definieren, Frässeite, Vorlagen, Schruppen/Schlichten, Taschen- und Inselfräsen, Berechnen, Ausgabe |
 | Simulation | Simulation öffnen, Rohteil/Spannmittel/Maschine sichtbar, Spannmittel und Maschine einrichten |
 
 Links sitzt der **Projektmanager** mit den Seiten Ebenen, Vorlagen,
 Bearbeitungen und Simulation, rechts stehen die **Eigenschaften** des gewählten
 Elements zum Eintippen. Unten liegen Eingabezeile, Fangleiste und Statuszeile.
+Die Eingabezeile sagt, was der Befehl als Nächstes braucht. Punkte lassen sich
+anklicken, in die Zeile tippen oder in die Felder **X** und **Y** eintragen und
+mit **OK** bestätigen. **Beenden (Esc)** schließt den Befehl.
+
 Strg + rechte Maustaste öffnet ein Kreismenü mit allen Reitern und Befehlen.
 
 ## Grundregeln
@@ -32,11 +38,35 @@ Strg + rechte Maustaste öffnet ein Kreismenü mit allen Reitern und Befehlen.
   Maustaste den letzten Schritt zurück.
 - **Rahmen** von links nach rechts wählt nur, was ganz innen liegt; von rechts
   nach links alles, was berührt wird. Umschalt + Klick ergänzt die Auswahl.
-- Mausrad zoomt am Mauszeiger, die mittlere Maustaste verschiebt, **Strg+0**
-  zeigt alles.
-- **Strg+Z** macht jede Änderung rückgängig, **Strg+Y** wiederholt sie,
-  **Entf** löscht die Auswahl.
 - Leuchtet das Eingabefeld gelb, wartet der Befehl auf eine Zahl.
+
+## Maus und Tastatur
+
+| Maus | Wirkung |
+|---|---|
+| Linke Taste | Punkt setzen, Element wählen, Rahmen aufziehen |
+| Rechte Taste im Befehl | Auswahl abschließen, letzten Schritt zurück oder Befehl beenden |
+| Rechte Taste ohne Befehl | Menü mit den passenden Befehlen |
+| Mausrad | Zoom am Mauszeiger |
+| Mittlere Taste oder Strg + linke Taste, ziehen | Ansicht verschieben |
+| Strg + rechte Taste | Kreismenü |
+
+Das Mausrad lässt sich unter **Projekt → Konfigurieren → Zeichenfläche**
+umkehren.
+
+| Taste | Wirkung | Taste | Wirkung |
+|---|---|---|---|
+| Strg+A, Strg+0 | Zoom Alles | Strg+Z | Rückgängig |
+| Strg+W | Zoom Fenster | Strg+Y | Wiederholen |
+| Strg+G | Testwerkzeug ein/aus | Entf, Strg+Entf | Auswahl löschen |
+| Strg+Umschalt+A | Alles auswählen | Esc | Befehl beenden |
+
+![Menü der rechten Maustaste bei ausgewähltem Text](bilder/rechtsklick.png)
+
+Das Menü der rechten Maustaste wiederholt den letzten Befehl und bietet an, was
+mit der Auswahl geht. Auch die Ebenen links im Projektmanager haben eines:
+alles auf der Ebene auswählen, die Auswahl dorthin legen, nur diese Ebene
+zeigen, umbenennen, löschen.
 
 ## Koordinaten und Zahlen
 
@@ -52,22 +82,80 @@ Strg + rechte Maustaste öffnet ein Kreismenü mit allen Reitern und Befehlen.
 
 | Taste | Fang | Taste | Fang |
 |---|---|---|---|
-| F2 | Auto (End-, Mittel-, Zentrums-, Schnittpunkt) | F8 | Zentrum |
+| F2 | Auto (End-, Mittel-, Zentrums-, Schnitt- und Quadrantenpunkt) | F8 | Zentrum |
 | F3 | Ortho | F9 | Schnittpunkt |
 | F5 | Raster | F10 | Tangente |
 | F6 | Endpunkt | F11 | Lot |
-| F7 | Mitte | F12 | Parallel |
+| F7 | Mitte | | |
 
 Es genügt, das Element irgendwo zu berühren; gefangen wird der passende Punkt,
 der entlang des Elements am nächsten liegt. Der Start- und Endpunkt eines
-Vollkreises liegt oben. Der Schnittpunktfang gilt einmal: beide Elemente
-nacheinander anklicken, danach schaltet er sich aus. Auto ist beim Start
-ausgeschaltet. Die Tasten lassen sich unter **Projekt → Tastenbelegung** ändern.
+Vollkreises liegt oben. Auto ist beim Start ausgeschaltet. Die Tasten lassen
+sich unter **Projekt → Tastenbelegung** ändern.
 
-## Zeichnen und Bearbeiten
+- **Schnittpunkt** gilt einmal: beide Elemente nacheinander anklicken, danach
+  schaltet er sich aus. Treffen sich die Elemente nicht, zählt der Punkt, an
+  dem sich ihre Verlängerungen schneiden.
+- **Tangente** und **Lot** gelten auch für den ersten Punkt einer Linie. Das
+  Element anklicken, dann den zweiten Punkt angeben; der Berührpunkt ergibt
+  sich daraus.
+- **Raster Ortho** öffnet das Fenster für den Rasterabstand in X und Y und die
+  Schalter für Raster und Ortho.
 
-- Ein geschlossener Linienzug wird automatisch zu einem Element. „Konturzug
-  aufbrechen“ zerlegt ihn wieder in einzelne Linien und Bögen.
+![Fenster Raster und Ortho](bilder/raster-ortho.png)
+
+## Zeichnen
+
+![Reiter Geometrie](bilder/reiter-geometrie.png)
+
+- Ein Pfeil neben einem Knopf öffnet die Varianten, zum Beispiel alle Arten,
+  einen Kreis zu zeichnen. Die zuletzt benutzte liegt danach auf dem Knopf.
+- Ein geschlossener Linienzug wird automatisch zu einem Element. „Aufbrechen“
+  im Reiter Bearbeiten zerlegt ihn wieder in einzelne Linien und Bögen.
+- **Lochkreis** und **Ellipse** öffnen ein Fenster mit Vorschau. Nach OK den
+  Mittelpunkt angeben. Die Ellipse besteht aus Bögen und lässt sich dadurch
+  ohne Umwandlung fräsen.
+- **Tiefe** gibt einer Geometrie eine Ausdehnung in Z. Sichtbar wird sie unter
+  Ansicht → 3D.
+- Neue Elemente landen auf der markierten Ebene. Gesperrte Ebenen lassen sich
+  nicht wählen, Hilfslinien werden nie gefräst.
+
+![Fenster Lochkreis](bilder/lochkreis.png)
+
+### Text
+
+![Fenster Text](bilder/text.png)
+
+Text eingeben, Schrift, Höhe und Ausrichtung wählen, nach OK den Bezugspunkt
+anklicken. Die Höhe gilt für Großbuchstaben. Bei „auf Länge einpassen“ füllt
+die Zeile genau das angegebene Maß. Auf Wunsch läuft der Text an einer Linie,
+einem Bogen oder einer Kontur entlang.
+
+Gezeichnet werden die Umrisse der Buchstaben, also gewöhnliche Konturen, die
+eine Gruppe bilden. **Text bearbeiten** ändert Wortlaut und Schrift
+nachträglich; Lage und Größe nach Verschieben, Drehen oder Skalieren bleiben
+erhalten. Einstrichige Gravurschriften gibt es nicht.
+
+## Bearbeiten
+
+![Reiter Bearbeiten](bilder/reiter-bearbeiten.png)
+
+| Befehl | Wirkung |
+|---|---|
+| Mehrfach kopieren | mehrere Kopien mit gleichem Versatz |
+| Reihe | Kopien in Spalten und Zeilen |
+| Dehnen | am umschließenden Rechteck ziehen, Breite oder Höhe ändern |
+| Verzerren | einzelne Ecken des umschließenden Rechtecks ziehen |
+| Bruch | an einem Punkt teilen |
+| Bruch mit Intervall | in Stücke mit festem Abstand oder in gleiche Teile zerlegen |
+| Trimmen | an der nächsten Kreuzung abschneiden |
+| Strecken | bis zu einer anderen Geometrie führen |
+| Verlängern | ein Ende um ein Maß oder um Prozent länger oder kürzer machen |
+| Bereich Schnitt | Geometrien an anderen Geometrien zerschneiden |
+| Bereich Löschen | entfernen, was innerhalb einer Begrenzung liegt |
+| Bereich Stutzen | entfernen, was außerhalb einer Begrenzung liegt |
+| Gruppieren | ein Klick wählt alle Teile der Gruppe |
+
 - **Abrunden** und **Fase** öffnen zuerst ein Fenster für die Maße. Bearbeitet
   werden einzelne Ecken oder alle passenden Ecken einer Kontur. „Ecken
   ausstellen“ erzeugt stattdessen Freimachungen.
@@ -76,10 +164,55 @@ ausgeschaltet. Die Tasten lassen sich unter **Projekt → Tastenbelegung** ände
 - **Drehen** zählt im Uhrzeigersinn.
 - **Skalieren:** Das Häkchen „X/Y verriegeln“ in der Eingabeleiste bestimmt,
   ob ein gemeinsamer Faktor oder je einer für X und Y gilt.
-- **Tiefe** gibt einer Geometrie eine Ausdehnung in Z. Sichtbar wird sie unter
-  Ansicht → 3D.
-- Neue Elemente landen auf der markierten Ebene. Gesperrte Ebenen lassen sich
-  nicht wählen, Hilfslinien werden nie gefräst.
+- **Bereich Schnitt, Löschen, Stutzen:** zuerst die schneidenden Geometrien
+  oder die Begrenzung wählen, rechte Maustaste, dann anklicken, was geändert
+  werden soll.
+- **Element-Typ ändern** macht aus Geometrie Konstruktion (Hilfslinien) und
+  umgekehrt. „Nach Material“ setzt Länge und Breite des Rohteils auf die
+  gewählte Fläche, „Von Material“ zeichnet den Umriss des Rohteils. „Von Text“
+  macht aus einem Text gewöhnliche Konturen.
+
+![Fenster Element-Typ ändern](bilder/element-typ.png)
+
+## Ansicht
+
+![Reiter Ansicht](bilder/reiter-ansicht.png)
+
+- **Zoom Alles** zeigt die ganze Zeichnung, **Fenster** ein aufgezogenes
+  Rechteck, **Vorher** den letzten Ausschnitt. Ein laufender Befehl geht danach
+  weiter.
+- **Grafik-Refresh** zeichnet neu und berechnet veraltete Fräsbahnen.
+- **3D** zeigt Linien und Tiefen räumlich, **Shading** füllt die Flächen.
+- **Anzeige-Optionen** bleiben eingeschaltet, bis man sie wieder abwählt, auch
+  nach einem Neustart.
+
+![Schattierte Ansicht mit Tiefen](bilder/shading.png)
+
+| Anzeige-Option | Zeigt |
+|---|---|
+| Testwerkzeug | Pfeil an der Seite, auf der gefräst wird |
+| Werkzeuge zeigen | Fräser in wahrer Größe am Anfang der Bahn |
+| Eilgänge zeigen | Eilgangwege gestrichelt |
+| Pfeile an NC-Pfaden | Fahrtrichtung auf den Fräsbahnen |
+| Eilgänge in Weiß | Eilgänge weiß statt rot |
+| Werkzeughalter zeigen | Spannzange und Halter in der 3D-Simulation |
+| Material und Spannmittel als Körper | Rohteil und Spannmittel bei Shading |
+| Konturbruchstellen | Kreuz am Anfangspunkt jeder Kontur |
+| Nullpunkt bei Zoom Alles mit anzeigen | Nullpunkt bleibt immer im Bild |
+
+## Vorlagen und Einstellungen
+
+![Reiter Projekt](bilder/reiter-projekt.png)
+
+- **Als Vorlage speichern** legt das offene Projekt mit Zeichnung, Rohteil,
+  Maschine, Spannmitteln und Bearbeitungen als Zeichnungsvorlage ab. **Vorlage
+  öffnen** beginnt daraus ein neues Projekt; die Vorlage bleibt unverändert.
+- **Konfigurieren** fasst die Einstellungen des Programms zusammen: Länge der
+  Dateiliste, Startbild, Beschriftung, Richtung des Mausrads, Hintergrund,
+  Raster und Anzeige-Optionen.
+- **Schriftarten** legt fest, mit welcher Schrift neue Texte beginnen.
+
+![Fenster Konfigurieren](bilder/konfigurieren.png)
 
 ## Bild vektorisieren
 

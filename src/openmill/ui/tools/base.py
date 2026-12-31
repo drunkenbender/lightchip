@@ -32,6 +32,7 @@ from openmill.core.coords import eval_number, parse_point
 from openmill.core.document import Document
 from openmill.core.entities import Arc, Entity, Line, Polyline
 from openmill.core.selection import pick
+from openmill.core.textitem import TextItem
 from openmill.core.units import EPS, new_id
 from openmill.core.vec import ORIGIN, Vec2
 from openmill.ui import texts
@@ -72,6 +73,31 @@ class ToolContext:
     scale_locked: bool = True
     """Skalieren: ein Faktor für beide Achsen (sonst erst X, dann Y)."""
     """Gesperrt: @-Eingaben beziehen sich immer auf ``rel_zero``, sonst auf den letzten Punkt."""
+    params: dict[str, Any] = field(default_factory=dict)
+    """Werte aus dem Fenster, das der Befehl beim Start zeigt."""
+    outline: Callable[[TextItem, str], list[Entity]] | None = None
+    """Umrisse eines Textes auf einer Ebene (kommt aus der Oberfläche, braucht Schriften)."""
+    edit_text: Callable[[TextItem], None] | None = None
+    """Fenster zum Bearbeiten eines Textes öffnen."""
+    stock: tuple[Vec2, Vec2] | None = None
+    """Rohteil in der Draufsicht (links unten, rechts oben)."""
+    set_stock: Callable[[Vec2, Vec2], None] | None = None
+    """Rohteil auf diese Fläche setzen."""
+
+
+@dataclass(frozen=True, slots=True)
+class Field:
+    """Eingabe im Fenster eines Befehls."""
+
+    key: str
+    label: str
+    default: float | bool = 0.0
+    kind: Literal["mm", "number", "int", "angle", "bool"] = "mm"
+    low: float = -100000.0
+    high: float = 100000.0
+    tip: str = ""
+    active: str = ""
+    """Nur bedienbar, wenn dieses Häkchen an ist (mit ``!`` davor: aus ist)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +126,11 @@ class Edit:
 
     remove: list[str]
     add: list[Entity]
+    sources: list[str] = field(default_factory=list)
+    """Bei Kopien: IDs der Originale in der Reihenfolge von ``add`` (mehrere Kopien
+    hintereinander). Kopierte Gruppen und Texte bleiben so Gruppen und Texte."""
+    after: Callable[[Document], None] | None = None
+    """Weitere Änderung im selben Undo-Schritt (z. B. gruppieren)."""
 
 
 Builder = Callable[[Values, str], "list[Entity] | Edit"]
@@ -160,7 +191,7 @@ class Tool:
         """Neue Elemente bzw. eine Änderung als ein Undo-Schritt ins Dokument."""
         doc = self.ctx.doc
         if isinstance(new, Edit):
-            if not new.remove and not new.add:
+            if not new.remove and not new.add and new.after is None:
                 return
             with doc.transaction(self.title):
                 if new.remove:
@@ -168,6 +199,10 @@ class Tool:
                 else:
                     for e in new.add:
                         doc.add(e)
+                if new.sources:
+                    copy_groups(doc, new.sources, [e.id for e in new.add])
+                if new.after is not None:
+                    new.after(doc)
             self.ctx.message(texts.MSG_DONE.format(what=self.title))
             return
         if not new:
@@ -180,6 +215,19 @@ class Tool:
                 doc.add(e)
             closed = _close_chains(doc, [e.id for e in new if isinstance(e, (Line, Arc))])
         self.ctx.message(texts.MSG_CLOSED if closed else texts.MSG_CREATED.format(what=self.title))
+
+
+def copy_groups(doc: Document, sources: list[str], copies: list[str]) -> None:
+    """Gruppen und Texte der Originale auch für die Kopien anlegen."""
+    groups = doc.state.groups
+    for start in range(0, len(copies), len(sources)):
+        new_ids = dict(zip(sources, copies[start:start + len(sources)], strict=True))
+        for _group, members in groups:
+            if all(m in new_ids for m in members):
+                item = doc.text_of(members[0])
+                name = doc.group([new_ids[m] for m in members])
+                if item is not None:
+                    doc.set_text(replace(item, group=name))
 
 
 def _close_chains(doc: Document, ids: list[str]) -> bool:
@@ -534,3 +582,7 @@ class ToolSpec:
     """True: arbeitet mit der vorher getroffenen Auswahl (z. B. Verschieben)."""
     instant: bool = False
     """True: wird sofort ausgeführt, ohne weitere Eingaben (z. B. Verbinden)."""
+    fields: tuple[Field, ...] = ()
+    """Eingaben, nach denen ein Fenster fragt, bevor der Befehl beginnt."""
+    preview: Callable[[dict[str, Any]], list[Entity]] | None = None
+    """Vorschaubild im Fenster."""

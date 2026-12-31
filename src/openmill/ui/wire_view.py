@@ -13,11 +13,13 @@ dort wird gefangen, gewählt und gezeichnet wie in 2D.
 
 Linke Maustaste: wählen bzw. Punkte für den Befehl; mit gedrückter Taste
 ziehen (ohne Befehl) dreht. Mittlere Taste dreht, mit Umschalt verschiebt.
+Strg und linke Taste verschiebt ebenfalls.
 Rechte Maustaste wie in 2D. Mausrad zoomt, Doppelklick stellt zurück.
 """
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -28,6 +30,7 @@ from PySide6.QtGui import (
     QKeyEvent,
     QMouseEvent,
     QPainter,
+    QPainterPath,
     QPaintEvent,
     QPen,
     QPolygonF,
@@ -36,7 +39,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from openmill.core.document import Document
-from openmill.core.entities import Circle, Entity, Segment, segments_of
+from openmill.core.entities import Circle, Entity, Segment, is_closed, segments_of
 from openmill.core.vec import Vec2
 
 if TYPE_CHECKING:
@@ -49,6 +52,7 @@ COLOR_TOP = QColor("#e8e8e8")
 COLOR_BOTTOM = QColor("#4fc3f7")
 COLOR_EDGE = QColor("#7f8c99")
 COLOR_STOCK = QColor("#e0a050")
+COLOR_BODY = QColor("#9db4c8")
 COLOR_FIXTURE = QColor("#8e99a8")
 COLOR_SELECTED = QColor("#ffb000")
 COLOR_HOVER = QColor("#00e5ff")
@@ -73,6 +77,11 @@ def sample_segment(s: Segment) -> list[Vec2]:
     n = max(2, math.ceil(abs(math.degrees(s.sweep_rad)) / ARC_STEP_DEG))
     total = s.length()
     return [s.point_at_length(total * k / n) for k in range(n)]
+
+
+def _ring_area(pts: list[Vec2]) -> float:
+    """Fläche einer Punktfolge (positiv = gegen den Uhrzeigersinn)."""
+    return 0.5 * sum(a.cross(b) for a, b in zip(pts, pts[1:] + pts[:1], strict=True))
 
 
 def outline(e: Entity) -> tuple[list[Vec2], list[Vec2]]:
@@ -109,6 +118,8 @@ class WireView3D(QWidget):
         self.azimuth = DEFAULT_AZIMUTH
         self.elevation = DEFAULT_ELEVATION
         self.zoom = 1.0
+        self.shaded = False
+        """Schattierte Flächen statt Drahtmodell (Ansicht → Shading)."""
         self.pan = QPointF(0, 0)
         self._drag: QPointF | None = None
         self._pan_from: QPointF | None = None
@@ -234,13 +245,110 @@ class WireView3D(QWidget):
         p.fillRect(self.rect(), COLOR_BG)
         lines = self.lines()
         project = self.projector(lines)
+        if self.shaded:
+            self._paint_shaded(p, project)
         for pts, color in lines:
+            if self.shaded and any(q[2] < 0 for q in pts):
+                continue  # verdeckt bzw. schon als Fläche zu sehen
             width = 2.4 if color in (COLOR_SELECTED, COLOR_HOVER) else 1.4
             p.setPen(QPen(color, width))
             p.drawPolyline(QPolygonF([project(q) for q in pts]))
         self._paint_tool(p, project)
         self._paint_axes(p)
         p.end()
+
+    # --- Schattiert ------------------------------------------------------------
+    def _paint_shaded(self, p: QPainter, project: Callable[[Point3], QPointF]) -> None:
+        """Rohteil mit Vertiefungen bzw. ohne Rohteil die Körper selbst als Flächen.
+
+        Gemalt wird von hinten nach vorn; Vertiefungen sieht man nur durch ihre
+        Öffnung, deshalb wird dort auf den oberen Umriss begrenzt.
+        """
+        construction = {layer.id for layer in self.doc.layers if layer.construction}
+        bodies = [(outline(e)[0], self.entity_depth(e.id)) for e in self.doc.visible_entities()
+                  if e.layer not in construction and is_closed(e)]
+        bodies = sorted(((pts, d) for pts, d in bodies if d > 0),
+                        key=lambda b: -abs(_ring_area(b[0])))
+        solid = self.canvas.options.solid
+        boxes = []
+        if solid and self.canvas.show_fixtures:
+            boxes = [f.box() for f in self.canvas.fixtures]
+        middle = 0.0
+        if self.stock is not None:
+            lo, hi, _t = self.stock
+            middle = self._away((lo.x + hi.x) / 2, (lo.y + hi.y) / 2)
+        behind = [b for b in boxes if self._box_away(b) >= middle]
+        for box in sorted(behind, key=self._box_away, reverse=True):
+            self._paint_box(p, project, box, COLOR_FIXTURE)
+        if solid and self.stock is not None and self.canvas.show_stock:
+            lo, hi, t = self.stock
+            color = self.canvas.stock_color
+            self._paint_box(p, project, ((lo.x, lo.y, -t), (hi.x, hi.y, 0.0)), color)
+            for pts, d in bodies:
+                self._paint_hole(p, project, pts, min(d, t), color, through=d >= t)
+        else:
+            for pts, d in bodies:
+                self._paint_walls(p, project, pts, d, COLOR_BODY, inside=False)
+                self._fill(p, [project((q.x, q.y, 0.0)) for q in pts], COLOR_BODY)
+        for box in sorted((b for b in boxes if b not in behind), key=self._box_away, reverse=True):
+            self._paint_box(p, project, box, COLOR_FIXTURE)
+
+    def _away(self, x: float, y: float) -> float:
+        """Abstand vom Betrachter in der Ebene (größer = weiter hinten)."""
+        az = math.radians(self.azimuth)
+        return x * math.sin(az) + y * math.cos(az)
+
+    def _box_away(self, box: tuple[Point3, Point3]) -> float:
+        (ax, ay, _az), (bx, by, _bz) = box
+        return self._away((ax + bx) / 2, (ay + by) / 2)
+
+    @staticmethod
+    def _fill(p: QPainter, pts: list[QPointF], color: QColor) -> None:
+        p.setPen(QPen(color, 0.6))  # schließt feine Lücken zwischen Nachbarflächen
+        p.setBrush(color)
+        p.drawPolygon(QPolygonF(pts))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _paint_box(self, p: QPainter, project: Callable[[Point3], QPointF],
+                   box: tuple[Point3, Point3], color: QColor) -> None:
+        (ax, ay, az), (bx, by, bz) = box
+        ring = [Vec2(ax, ay), Vec2(bx, ay), Vec2(bx, by), Vec2(ax, by), Vec2(ax, ay)]
+        self._paint_walls(p, project, ring, bz - az, color, inside=False, top=bz)
+        self._fill(p, [project((q.x, q.y, bz)) for q in ring], color)
+
+    def _paint_walls(self, p: QPainter, project: Callable[[Point3], QPointF], ring: list[Vec2],
+                     depth: float, color: QColor, inside: bool, top: float = 0.0) -> None:
+        """Dem Betrachter zugewandte Seitenflächen (``inside``: von innen gesehen)."""
+        ccw = _ring_area(ring) > 0
+        faces = []
+        for a, b in itertools.pairwise(ring):
+            if a.distance_to(b) < 1e-9:
+                continue
+            n = (b - a).normalized().perp_left() * (-1.0 if ccw else 1.0)  # nach außen
+            if inside:
+                n = -n
+            facing = -self._away(n.x, n.y)
+            if facing > 0:
+                mid = (a + b) * 0.5
+                faces.append((self._away(mid.x, mid.y), a, b, 0.55 + 0.3 * facing))
+        for _d, a, b, light in sorted(faces, key=lambda f: -f[0]):
+            shade = QColor.fromRgbF(*(min(1.0, c * light) for c in (
+                color.redF(), color.greenF(), color.blueF())))
+            self._fill(p, [project((a.x, a.y, top)), project((b.x, b.y, top)),
+                           project((b.x, b.y, top - depth)), project((a.x, a.y, top - depth))],
+                       shade)
+
+    def _paint_hole(self, p: QPainter, project: Callable[[Point3], QPointF], ring: list[Vec2],
+                    depth: float, color: QColor, through: bool) -> None:
+        opening = QPainterPath()
+        opening.addPolygon(QPolygonF([project((q.x, q.y, 0.0)) for q in ring]))
+        opening.closeSubpath()
+        p.save()
+        p.setClipPath(opening)
+        self._paint_walls(p, project, ring, depth, color, inside=True)
+        floor = COLOR_BG if through else color.darker(125)
+        self._fill(p, [project((q.x, q.y, -depth)) for q in ring], floor)
+        p.restore()
 
     def _paint_tool(self, p: QPainter, project: Callable[[Point3], QPointF]) -> None:
         """Vorschau des laufenden Befehls und Fangsymbol auf Z 0."""
@@ -256,6 +364,11 @@ class WireView3D(QWidget):
                 except (ValueError, IndexError):
                     continue
                 p.drawPolyline(QPolygonF([project((q.x, q.y, 0.0)) for q in pts]))
+            for h in getattr(canvas.tool, "handles", list)():
+                c = project((h.x, h.y, 0.0))
+                p.fillRect(int(c.x()) - 5, int(c.y()) - 5, 10, 10, QColor("black"))
+                p.setPen(QPen(COLOR_TOP, 1))
+                p.drawRect(int(c.x()) - 5, int(c.y()) - 5, 10, 10)
         r = canvas.snap_result
         if r is not None and r.kind is not None:
             c = project((r.point.x, r.point.y, 0.0))
@@ -327,6 +440,10 @@ class WireView3D(QWidget):
         pos = event.position()
         button = event.button()
         canvas = self.canvas
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        if button == Qt.MouseButton.LeftButton and ctrl:
+            self._pan_from = pos
+            return
         if button == Qt.MouseButton.MiddleButton:
             if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                 self._pan_from = pos
@@ -334,8 +451,13 @@ class WireView3D(QWidget):
                 self._drag = pos
             return
         if button == Qt.MouseButton.RightButton:
-            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-                canvas.pie_requested.emit(event.globalPosition().toPoint())
+            at = event.globalPosition().toPoint()
+            if ctrl:
+                canvas.pie_requested.emit(at)
+                return
+            raw = self.to_plane(pos)
+            if canvas.tool is None and not canvas.isect_armed and raw is not None:
+                self._with_scale(lambda: canvas.open_context(raw, at))
                 return
             canvas._right_click()
             self.update()
@@ -348,10 +470,7 @@ class WireView3D(QWidget):
                 return
             tool = canvas.tool
             tool.ctx.pick_tol = PICK_PX_3D / self.pixels_per_mm()
-            self._with_scale(lambda: tool.click(got[1]))
-            canvas.tool_state_changed.emit()
-            if getattr(tool, "done", False):
-                canvas.tool_done.emit()
+            self._with_scale(lambda: canvas.tool_click(got[1], got[0]))
             self.update()
             return
         self._press = pos
@@ -419,5 +538,7 @@ class WireView3D(QWidget):
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # Qt-Methodenname
         steps = event.angleDelta().y() / 120
+        if self.canvas.wheel_inverted:
+            steps = -steps
         self.zoom = max(0.05, min(50.0, self.zoom * (1.15 ** steps)))
         self.update()

@@ -12,6 +12,7 @@ Jeder Punkt lässt sich so auch ohne Maus eingeben.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtCore import QSettings, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
@@ -29,16 +30,22 @@ from PySide6.QtWidgets import (
 )
 
 from openmill.core.document import Document
+from openmill.core.textitem import TextItem
 from openmill.core.vec import Vec2
 from openmill.ui import texts
 from openmill.ui.canvas import Canvas
 from openmill.ui.dialogs.corner_dialog import CornerDialog, CornerSettings
+from openmill.ui.dialogs.fields_dialog import FieldsDialog
+from openmill.ui.dialogs.text_dialog import TextDialog
+from openmill.ui.dialogs.type_dialog import TypeDialog
 from openmill.ui.icons import icon, short_label
 from openmill.ui.ruler import Ruler, RulerCorner
 from openmill.ui.snap_bar import SnapBar
+from openmill.ui.text_outline import outlines, rebuilt
 from openmill.ui.tools.base import GatherTool, Tool, ToolContext, ToolSpec
 from openmill.ui.tools.catalog import GROUPS, TOOLS, tool_by_key
 from openmill.ui.tools.edit_catalog import CornerPickTool, InstantTool, corners_on_all
+from openmill.ui.tools.more_catalog import element_type, stock_to_entity
 from openmill.ui.wire_view import WireView3D
 
 INPUT_MAX_WIDTH = 560
@@ -66,6 +73,13 @@ class DrawPage(QWidget):
         self.canvas.snap_source = self.snap_bar
         self.current_spec: ToolSpec | None = None
         self.tool_actions: dict[str, QAction] = {}
+        self.params: dict[str, Any] = {}
+        """Eingaben aus dem Fenster des laufenden Befehls."""
+        self.last_key = ""
+        """Zuletzt gestarteter Befehl (Kontextmenü „Wiederholen“)."""
+        self.stock: Callable[[], tuple[Vec2, Vec2] | None] = lambda: self.canvas.stock_rect
+        self.set_stock: Callable[[Vec2, Vec2], None] | None = None
+        """Rohteil auf eine Fläche setzen (Hauptfenster)."""
 
         self.action_groups = self._build_actions()
         input_bar = self._build_input_bar()
@@ -205,7 +219,13 @@ class DrawPage(QWidget):
             " border-color: #f57c00; }")
         self.input.setMinimumHeight(30)
         ok = QPushButton(texts.INPUT_OK)
-        ok.clicked.connect(self.submit)
+        ok.setObjectName("input_ok")
+        ok.clicked.connect(self.submit_any)
+        self.end_button = QPushButton(texts.INPUT_END)
+        self.end_button.setObjectName("input_end")
+        self.end_button.setToolTip(texts.INPUT_END_TIP)
+        self.end_button.clicked.connect(self.escape)
+        self.end_button.setEnabled(False)
         self.input.returnPressed.connect(self.submit)
         self.x_edit.returnPressed.connect(self.submit_xy)
         self.y_edit.returnPressed.connect(self.submit_xy)
@@ -213,13 +233,14 @@ class DrawPage(QWidget):
         self.input.setMaximumWidth(INPUT_MAX_WIDTH)
         row.addWidget(self.prompt_label)
         row.addWidget(self.input, 3)
-        row.addWidget(ok)
         row.addWidget(self.scale_locked)
         row.addSpacing(6)
         row.addWidget(QLabel(texts.INPUT_X))
         row.addWidget(self.x_edit)
         row.addWidget(QLabel(texts.INPUT_Y))
         row.addWidget(self.y_edit)
+        row.addWidget(ok)
+        row.addWidget(self.end_button)
         row.addStretch(1)
         # Die Nullpunkt-Knöpfe sitzen jetzt im Reiter Geometrie (Fangfunktionen),
         # beschriftet und mit Erklärung, in der Eingabezeile waren sie unklar.
@@ -239,15 +260,31 @@ class DrawPage(QWidget):
             message=self.message.emit,
             rel_zero=self.canvas.rel_zero,
             rel_zero_locked=self.canvas.rel_zero_locked,
+            params=dict(self.params),
+            outline=outlines,
+            edit_text=self.edit_text,
+            stock=self.stock(),
+            set_stock=self.set_stock,
         )
 
     def start_tool(self, key: str) -> None:
         """Zeichenbefehl über seinen Kurznamen starten."""
         spec = tool_by_key(key)
+        self.last_key = key
         self.activated.emit()
         if key in ("fillet", "chamfer"):
             self._corner_command(key)  # erst Fenster, dann Ecken
             return
+        if spec.fields or key in ("change_type", "text"):
+            params = self.ask_params(spec)
+            if params is None:
+                self.select_mode()
+                return
+            self.params = params
+            if key == "change_type" and params["source"] == "material":
+                stock_to_entity(self.context(), params["target"])
+                self.select_mode()
+                return
         if spec.needs_selection and not self.canvas.selected:
             # Erst den Befehl, dann die Elemente anklicken,
             # rechte Maustaste schließt die Auswahl ab.
@@ -255,11 +292,46 @@ class DrawPage(QWidget):
             return
         self._run(spec)
 
+    def ask_params(self, spec: ToolSpec) -> dict[str, Any] | None:
+        """Fenster des Befehls zeigen; None = abgebrochen (Tests ersetzen das)."""
+        if spec.key == "text":
+            text = TextDialog(None, self._settings, self)
+            if not text.exec():
+                return None
+            return {"item": text.value(), "on_path": text.on_path.isChecked()}
+        if spec.key == "change_type":
+            chosen = [e for e in self.canvas.doc.entities if e.id in self.canvas.selected]
+            kind = element_type(self.canvas.doc, chosen[0]) if chosen else "geometry"
+            types = TypeDialog(kind, self)
+            return dict(types.value()) if types.exec() else None
+        dialog = FieldsDialog(spec, self._settings, self)
+        return dialog.values() if dialog.exec() else None
+
+    def edit_text(self, item: TextItem) -> None:
+        """Vorhandenen Text im Fenster ändern."""
+        dialog = TextDialog(item, self._settings, self)
+        if dialog.exec():
+            self.change_text(item, dialog.value())
+
+    def change_text(self, old: TextItem, new: TextItem) -> None:
+        """Umrisse eines Textes neu bilden; Lage, Drehung und Größe bleiben erhalten."""
+        doc = self.canvas.doc
+        ids = list(doc.group_members(old.group))
+        current = [doc.find(i) for i in ids]
+        shapes = rebuilt(old, current, new)
+        if not shapes:
+            self.message.emit(texts.ERR_TEXT_EMPTY)
+            return
+        with doc.transaction(texts.TOOL_TEXT_EDIT):
+            doc.replace(ids, list(shapes))
+            doc.group([e.id for e in shapes], old.group)
+            doc.set_text(new)
+
     def _gather(self, spec: ToolSpec) -> None:
         canvas = self.canvas
 
         def toggle(entity_id: str) -> None:
-            canvas.set_selection(canvas.selected ^ {entity_id})
+            canvas.toggle(entity_id)
             self._update_prompt()
 
         gather = GatherTool(self.context(), spec.title, lambda: canvas.selected, toggle,
@@ -276,7 +348,7 @@ class DrawPage(QWidget):
         self.activated.emit()
 
         def toggle(entity_id: str) -> None:
-            canvas.set_selection(canvas.selected ^ {entity_id})
+            canvas.toggle(entity_id)
             self._update_prompt()
 
         def finish() -> None:
@@ -323,7 +395,7 @@ class DrawPage(QWidget):
             canvas = self.canvas
 
             def toggle(entity_id: str) -> None:
-                canvas.set_selection(canvas.selected ^ {entity_id})
+                canvas.toggle(entity_id)
                 self._update_prompt()
 
             def done() -> None:
@@ -368,6 +440,8 @@ class DrawPage(QWidget):
 
     def escape(self) -> None:
         """Esc: Befehl abbrechen bzw. Auswahl aufheben."""
+        if self.canvas.cancel_zoom_window():
+            return
         if self.canvas.tool is not None:
             self.canvas.tool.cancel()
             self.select_mode()
@@ -425,6 +499,14 @@ class DrawPage(QWidget):
         self._update_prompt()
         self.canvas.update()
 
+    def submit_any(self) -> None:
+        """OK: ausgefüllte Felder X und Y, sonst die Eingabezeile."""
+        if not self.input.text().strip() and (self.x_edit.text().strip()
+                                              or self.y_edit.text().strip()):
+            self.submit_xy()
+        else:
+            self.submit()
+
     def submit_xy(self) -> None:
         """Felder X und Y als absoluten Punkt übergeben."""
         x, y = self.x_edit.text().strip(), self.y_edit.text().strip()
@@ -481,6 +563,7 @@ class DrawPage(QWidget):
     def _update_prompt(self) -> None:
         tool = self.canvas.tool
         spec = self.current_spec
+        self.end_button.setEnabled(tool is not None)
         self.scale_locked.setVisible(
             tool is not None and spec is not None and spec.key == "scale")
         if tool is None:

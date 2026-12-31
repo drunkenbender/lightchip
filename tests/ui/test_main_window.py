@@ -87,5 +87,4 @@ def test_classic_menu_bar_hidden_but_keys_work(qtbot: QtBot, tmp_path: Path) -> 
                    window.select_all_action):
         assert window in action.associatedObjects()  # Tasten wirken ohne Menü
     edit = window.ribbon.pages["edit"]
-    assert window.select_all_action in [b.defaultAction() for b in edit.findChildren(
-        type(window.ribbon.big_buttons()[0]))]
+    assert window.select_all_action in [a for g in edit.groups for a in g.actions_shown()]

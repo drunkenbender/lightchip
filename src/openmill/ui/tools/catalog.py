@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from openmill.core import construct as c
 from openmill.core.entities import Arc, Circle, Entity, Line
+from openmill.core.touch import Touch, touch_line
 from openmill.core.vec import Vec2
 from openmill.ui import texts
 from openmill.ui.tools.base import (
@@ -60,12 +61,30 @@ def _keep_end(v: Values, created: list[Entity]) -> Values:
 
 
 # --- Linie ---------------------------------------------------------------------
+class LineTool(StepTool):
+    """Linie aus zwei Punkten. Mit Tangente oder Lot darf auch der erste Punkt ein
+    Element sein; er steht dann erst mit dem zweiten Punkt fest."""
+
+    def wants_touch(self) -> bool:
+        """Gibt es noch keinen Bezugspunkt für Tangente und Lot?"""
+        return self.last_point is None
+
+    def touch_click(self, touch: Touch) -> None:
+        """Element statt eines Punktes übernehmen."""
+        self._push(touch)
+
+    def prompt(self) -> str:
+        if self.values and isinstance(self.values[0], Touch):
+            return texts.P_TOUCH_NEXT
+        return super().prompt()
+
+
 def _line_2p(ctx: ToolContext) -> Tool:
-    return StepTool(
+    return LineTool(
         ctx,
         texts.TOOL_LINE_2P,
         [Step("point", texts.P_FIRST_POINT), Step("point", texts.P_NEXT_POINT)],
-        lambda v, layer: [c.line(_pt(v, 0), _pt(v, 1), layer)],
+        lambda v, layer: [c.line(*touch_line(v[0], v[1]), layer)],
         keep=_keep_end,
     )
 
@@ -332,8 +351,9 @@ TOOLS: tuple[ToolSpec, ...] = (
 """Alle Zeichenbefehle in Menü-Reihenfolge."""
 
 from openmill.ui.tools.edit_catalog import EDIT_TOOLS  # noqa: E402
+from openmill.ui.tools.more_catalog import MORE_SHAPES, MORE_TOOLS  # noqa: E402
 
-TOOLS = TOOLS + EDIT_TOOLS
+TOOLS = TOOLS + MORE_SHAPES + EDIT_TOOLS + MORE_TOOLS
 
 GROUPS: tuple[str, ...] = (
     texts.GROUP_LINE,
@@ -341,6 +361,7 @@ GROUPS: tuple[str, ...] = (
     texts.GROUP_ARC,
     texts.GROUP_RECT,
     texts.GROUP_SHAPES,
+    texts.GROUP_TEXT,
     texts.GROUP_MODIFY,
     texts.GROUP_TRIM,
     texts.GROUP_CONTOUR,

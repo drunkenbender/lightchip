@@ -27,8 +27,9 @@ from openmill.cam.fixtures import Fixture, fixture_from_dict, fixture_to_dict
 from openmill.cam.machine import DEFAULT_MACHINE, machine_id
 from openmill.cam.operations import Operation, op_from_dict, op_to_dict
 from openmill.cam.stock import DEFAULT_STOCK_COLOR, Stock
-from openmill.core.document import DocState, Document, Layer
+from openmill.core.document import DocState, Document, Layer, clean_groups
 from openmill.core.entities import Arc, Circle, Entity, Line, Polyline
+from openmill.core.textitem import TextItem
 from openmill.core.vec import Vec2
 
 FORMAT_VERSION = 1
@@ -154,6 +155,31 @@ def entity_from_dict(d: dict[str, Any]) -> Entity:
     raise ProjectFileError(f"Unbekannter Elementtyp „{d.get('type')}“.")
 
 
+def _text_to_dict(t: TextItem) -> dict[str, Any]:
+    """Text als JSON-Objekt (nur die Angaben, die Umrisse stehen bei den Elementen)."""
+    data: dict[str, Any] = {
+        "group": t.group, "text": t.text, "font": t.font, "bold": t.bold, "italic": t.italic,
+        "height": _num(t.height), "width_scale": _num(t.width_scale), "gap": _num(t.gap),
+        "line_spacing": _num(t.line_spacing), "angle": _num(t.angle), "align": t.align,
+        "fit_length": _num(t.fit_length), "position": _pt(t.position),
+    }
+    if t.path is not None:
+        data["path"] = entity_to_dict(t.path)
+    return data
+
+
+def _text_from_dict(d: dict[str, Any]) -> TextItem:
+    path = d.get("path")
+    return TextItem(
+        group=str(d["group"]), text=str(d["text"]), font=str(d.get("font", "")),
+        bold=bool(d.get("bold", False)), italic=bool(d.get("italic", False)),
+        height=float(d.get("height", 10.0)), width_scale=float(d.get("width_scale", 1.0)),
+        gap=float(d.get("gap", 0.0)), line_spacing=float(d.get("line_spacing", 1.5)),
+        angle=float(d.get("angle", 0.0)), align=str(d.get("align", "left")),
+        fit_length=float(d.get("fit_length", 0.0)), position=_vec(d["position"], "Text"),
+        path=entity_from_dict(path) if path is not None else None)
+
+
 # ---------------------------------------------------------------------------
 # Projekt
 # ---------------------------------------------------------------------------
@@ -200,6 +226,11 @@ def project_to_dict(project: Project) -> dict[str, Any]:
     sides = {k: [a, b] for k, a, b in project.document.state.tool_sides if k in ids}
     if sides:
         data["tool_sides"] = sides
+    state = clean_groups(project.document.state)
+    if state.groups:
+        data["groups"] = {g: list(members) for g, members in state.groups}
+    if state.texts:
+        data["texts"] = [_text_to_dict(t) for t in state.texts]
     data["operations"] = [op_to_dict(op) for op in project.operations]
     if project.sim_work_zero is not None:
         data["sim_work_zero"] = [_num(v) for v in project.sim_work_zero]
@@ -245,6 +276,9 @@ def project_from_dict(data: dict[str, Any]) -> Project:
                               if float(v) > 0))
         tool_sides = tuple(sorted((str(k), str(v[0]), str(v[1]))
                                   for k, v in data.get("tool_sides", {}).items()))
+        groups = tuple((str(g), tuple(str(i) for i in members))
+                       for g, members in data.get("groups", {}).items())
+        text_items = tuple(_text_from_dict(t) for t in data.get("texts", []))
         bg_data = data.get("background_image")
         bg = None
         if bg_data is not None:
@@ -268,8 +302,9 @@ def project_from_dict(data: dict[str, Any]) -> Project:
     if len(set(ids)) != len(ids):
         raise ProjectFileError("Element-IDs sind nicht eindeutig.")
     known = set(ids)
-    doc.reset(DocState(doc.layers, entities, tuple(d for d in depths if d[0] in known),
-                       tuple(t for t in tool_sides if t[0] in known)))
+    doc.reset(clean_groups(DocState(
+        doc.layers, entities, tuple(d for d in depths if d[0] in known),
+        tuple(t for t in tool_sides if t[0] in known), groups, text_items)))
     try:
         fixtures = [fixture_from_dict(d) for d in data.get("fixtures", [])]
         zero_data = data.get("sim_work_zero")

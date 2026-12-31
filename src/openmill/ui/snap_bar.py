@@ -1,6 +1,6 @@
 """Fang-Leiste (M3.2): Fangarten ein-/ausschalten, Teilung, Abstand, relativer Nullpunkt.
 
-Jede Fangart ist ein Umschalter mit Taste (Standard F2–F12,
+Jede Fangart ist ein Umschalter mit Taste (Standard F2–F11,
 änderbar unter Extras > Tastenbelegung). Die Leiste hält nur den Zustand; die
 Zeichenfläche fragt ihn bei jeder Mausbewegung ab (:meth:`SnapBar.modes`).
 """
@@ -23,12 +23,11 @@ MODE_OF: dict[str, SnapMode] = {
     "center": SnapMode.CENTER,
     "tangent": SnapMode.TANGENT,
     "perpendicular": SnapMode.PERPENDICULAR,
-    "parallel": SnapMode.PARALLEL,
     "on_entity": SnapMode.ON_ENTITY,
     "distance": SnapMode.DISTANCE,
 }
 ORDER = ("auto", "ortho", "grid", "end", "middle", "center", "intersection",
-         "tangent", "perpendicular", "parallel", "on_entity", "distance")
+         "tangent", "perpendicular", "on_entity", "distance")
 DEFAULT_ON: tuple[str, ...] = ()
 """Beim Start eingeschaltet."""
 

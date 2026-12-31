@@ -27,6 +27,7 @@ from PySide6.QtGui import (
     QAction,
     QCloseEvent,
     QColor,
+    QCursor,
     QDesktopServices,
     QGuiApplication,
     QKeySequence,
@@ -64,7 +65,7 @@ from openmill.cam.fixtures import Fixture
 from openmill.cam.machine import Machine
 from openmill.cam.machine_model import MachineModel, list_models, load_model
 from openmill.cam.operations import Operation
-from openmill.cam.stock import DEFAULT_STOCK_COLOR, stock_rect
+from openmill.cam.stock import DEFAULT_STOCK_COLOR, ORIGINS, stock_rect
 from openmill.cam.templates import Template, template_from_ops
 from openmill.core.document import Document, Layer
 from openmill.core.entities import is_closed, with_layer
@@ -73,13 +74,15 @@ from openmill.core.vec import Vec2
 from openmill.io.dxf_io import DxfError, export_dxf, read_dxf
 from openmill.io.project_file import Project, ProjectFileError, load_project, save_project
 from openmill.ui import spin_drag, texts
-from openmill.ui.backstage import BackstagePage, add_recent
+from openmill.ui.backstage import KEY_LIMIT, BackstagePage, add_recent, recent_limit
 from openmill.ui.data_store import DataStore
 from openmill.ui.dialogs.depth_dialog import DepthDialog
 from openmill.ui.dialogs.fixtures_dialog import FixturesDialog
 from openmill.ui.dialogs.operation_dialog import OperationDialog
+from openmill.ui.dialogs.settings_dialog import OPTION_ORDER, Config, GridDialog, SettingsDialog
 from openmill.ui.dialogs.shortcuts_dialog import ShortcutsDialog
 from openmill.ui.dialogs.template_dialog import TemplateDialog, unique_name
+from openmill.ui.dialogs.text_dialog import KEY_FONT, FontDialog
 from openmill.ui.dialogs.tool_change_dialog import ToolChangeDialog
 from openmill.ui.dialogs.tool_side_dialog import ToolSideDialog, flipped
 from openmill.ui.draw_page import DrawPage
@@ -100,7 +103,7 @@ from openmill.ui.shortcuts import load_keys, save_keys
 from openmill.ui.simulation_page import SimulationPage
 from openmill.ui.splash import KEY_SPLASH, splash_enabled
 from openmill.ui.tools.base import PickTool
-from openmill.ui.tools.catalog import GROUPS
+from openmill.ui.tools.catalog import GROUPS, tool_by_key
 from openmill.ui.tools_page import ToolsPage
 from openmill.ui.vectorize_page import VectorizePage
 
@@ -134,6 +137,9 @@ PAGE_RIBBON = {PROJECT_TAB: "project", VECTORIZE_TAB: "project", TOOLS_TAB: "nc"
                GCODE_TAB: "project", BACKSTAGE_TAB: "file"}
 """Welcher Reiter des Menübands zu einer Seite gehört (Zeichnung: Reiter bleibt)."""
 _KEY_GRADIENT = "view/gradient"
+_KEY_OPTION = "display/"
+_KEY_WHEEL = "view/wheel_inverted"
+_KEY_GRID = "view/grid_spacing"
 
 
 def _scrollable(page: QWidget) -> QScrollArea:
@@ -277,7 +283,7 @@ class MainWindow(QMainWindow):
         self.backstage = BackstagePage(self._settings, {
             "new": self.new_project, "open": self.open_project, "save": self.save,
             "save_as": self.save_as, "print": self.print_drawing,
-            "preview": self.print_preview, "options": self.edit_shortcuts,
+            "preview": self.print_preview, "options": self.configure,
             "quit": self.close, "example": self.open_example,
         }, self.project_info)
         self.tabs.addTab(_scrollable(self.backstage), texts.PAGE_BACKSTAGE)
@@ -400,17 +406,18 @@ class MainWindow(QMainWindow):
         edit_menu.addAction(self.undo_action)
         edit_menu.addAction(self.redo_action)
         edit_menu.addSeparator()
-        self.delete_action = self._action(
-            texts.ACTION_DELETE, self.delete_selected, QKeySequence(Qt.Key.Key_Delete)
-        )
+        self.delete_action = self._action(texts.ACTION_DELETE, self.delete_selected, None)
+        self.delete_action.setShortcuts([QKeySequence(Qt.Key.Key_Delete),
+                                         QKeySequence("Ctrl+Del")])
         edit_menu.addAction(self.delete_action)
         self.select_all_action = self._action(texts.ACTION_SELECT_ALL, self.canvas.select_all,
-                                              sk.SelectAll, "select")
+                                              QKeySequence("Ctrl+Shift+A"), "select")
         edit_menu.addAction(self.select_all_action)
 
         view_menu = self.menuBar().addMenu(texts.MENU_VIEW)
-        self.zoom_action = self._action(texts.ACTION_ZOOM_ALL, self.canvas.zoom_all,
-                                        QKeySequence("Ctrl+0"), "zoom_all")
+        self.zoom_action = self._action(texts.ACTION_ZOOM_ALL, self.zoom_all, None, "zoom_all")
+        # Strg+A wie im gewohnten CAM-Programm; „Alles auswählen“ liegt auf Strg+Umschalt+A
+        self.zoom_action.setShortcuts([QKeySequence("Ctrl+A"), QKeySequence("Ctrl+0")])
         view_menu.addAction(self.zoom_action)
         view_menu.addSeparator()
         self.toolbars_menu = view_menu.addMenu(texts.MENU_TOOLBARS)
@@ -496,8 +503,17 @@ class MainWindow(QMainWindow):
             nc("machine", texts.ACT_MACHINE, texts.ACT_MACHINE_TIP, self.show_machine),
             nc("view3d", texts.NC_VIEW3D, texts.NC_VIEW3D_TIP, self.show_3d),
         ], "grp_machine")
+        page.add_group(texts.RGROUP_DRAWING_TEMPLATES, [
+            nc("drawing_template_open", texts.ACT_DRAWING_TEMPLATE_OPEN,
+               texts.ACT_DRAWING_TEMPLATE_OPEN_TIP, self.open_drawing_template),
+            nc("drawing_template_save", texts.ACT_DRAWING_TEMPLATE_SAVE,
+               texts.ACT_DRAWING_TEMPLATE_SAVE_TIP, self.save_drawing_template),
+        ], "grp_drawing_templates")
         page.add_group(texts.RGROUP_SETTINGS, [
-            nc("keys", texts.ACT_KEYS, texts.ACT_KEYS, self.edit_shortcuts, "keyboard"),
+            nc("configure", texts.ACT_CONFIG, texts.ACT_CONFIG_TIP, self.configure, "settings"),
+            nc("fonts", texts.ACT_FONTS, texts.ACT_FONTS_TIP, self.choose_font),
+            nc("keys", texts.ACT_KEYS, texts.ACT_KEYS.replace("-\n", ""), self.edit_shortcuts,
+               "keyboard"),
             self.example_action,
         ], "grp_settings")
 
@@ -506,7 +522,8 @@ class MainWindow(QMainWindow):
         # die wichtigen Fangarten als eigene Knöpfe; Hilfsnullpunkt weg
         page.add_group(texts.RGROUP_SNAPS, [
             snap["auto"], snap["ortho"], snap["grid"], snap["end"], snap["middle"],
-            snap["center"], snap["tangent"], snap["intersection"],
+            snap["center"], snap["intersection"], snap["tangent"], snap["perpendicular"],
+            nc("grid_setup", texts.ACT_GRID, texts.ACT_GRID_TIP, self.edit_grid),
         ], "grp_snaps")
         page.add_group(texts.RGROUP_LINES, g[texts.GROUP_LINE], "grp_lines")
         page.add_group(texts.RGROUP_ARCS, [Variants(texts.VAR_ARCS, g[texts.GROUP_ARC])],
@@ -516,6 +533,7 @@ class MainWindow(QMainWindow):
         page.add_group(texts.RGROUP_RECTS, [Variants(texts.VAR_RECTS, g[texts.GROUP_RECT])],
                        "grp_rects")
         page.add_group(texts.RGROUP_SPECIAL, g[texts.GROUP_SHAPES], "grp_special")
+        page.add_group(texts.RGROUP_TEXT, g[texts.GROUP_TEXT], "grp_text")
         # Tiefe (Z-Ausdehnung) für Geometrien festlegen
         self.depth_action = nc("depth", texts.ACT_DEPTH, texts.ACT_DEPTH_TIP,
                                self.edit_depth, "view3d")
@@ -526,9 +544,9 @@ class MainWindow(QMainWindow):
         self.delete_action.setIcon(icon("delete"))
         # Löschen wie jeder Befehl: erst Löschen, dann die Konturen
         # anklicken, rechte Maustaste löscht. Mit Auswahl löscht es sofort.
-        page.add_group(texts.RGROUP_EDIT, [self.undo_action, self.redo_action,
-                                           ta["delete"], self.select_all_action],
-                       "grp_edit")
+        page.add_group(texts.RGROUP_EDIT, [
+            Small([self.undo_action, self.redo_action, self.select_all_action]), ta["delete"],
+        ], "grp_edit")
         # Auswählen gehört hierher; Reihe unter Kopieren,
         # Spiegelkopie unter Spiegeln. Das Achsen-Häkchen fürs
         # Skalieren sitzt in der Eingabeleiste.
@@ -538,31 +556,47 @@ class MainWindow(QMainWindow):
         page.add_group(texts.RGROUP_MEASURE, [ta["measure"]], "grp_measure")
         page.add_group(texts.RGROUP_MOVE, [
             ta["move"],
-            Variants(texts.VAR_COPY, [ta["copy"], ta["array"]]),
-            ta["rotate"],
+            ta["copy"], ta["rotate"],
             Variants(texts.VAR_MIRROR, [ta["mirror"], ta["mirror_copy"]]),
-            ta["scale"],
+            Small([ta[k] for k in ("array", "grid_array", "scale", "stretch", "distort")]),
         ], "grp_move")
         page.add_group(texts.RGROUP_BREAK, [
             *(ta[k] for k in ("explode", "trim", "join", "fillet", "chamfer", "offset")),
-            Small([ta[k] for k in ("trim_both", "extend", "split", "reverse")]),
+            Small([ta[k] for k in ("split", "split_interval", "extend", "lengthen",
+                                   "trim_both", "reverse")]),
         ], "grp_break")
         page.add_group(texts.RGROUP_AREA, [
-            *(ta[k] for k in ("union", "difference", "intersection")),
-            Small([ta["xor"], dp.keep_originals]), dp.corner_radius,
+            Small([*(ta[k] for k in ("area_cut", "area_delete", "area_trim", "union",
+                                     "difference", "intersection", "xor")), dp.keep_originals,
+                   dp.corner_radius]),
         ], "grp_area")
+        page.add_group(texts.RGROUP_EXTRA,
+                       [Small([ta["change_type"], ta["group"], ta["ungroup"]])], "grp_extra")
 
         # Ansicht
         page = r.add_page("view", texts.RIBBON_VIEW)
+        self.zoom_window_action = nc("zoom_window", texts.ACT_ZOOM_WINDOW,
+                                     texts.ACT_ZOOM_WINDOW_TIP, self.zoom_window)
+        self.zoom_window_action.setShortcut(QKeySequence("Ctrl+W"))
+        self.addAction(self.zoom_window_action)
+        self.zoom_prev_action = nc("zoom_prev", texts.ACT_ZOOM_PREV, texts.ACT_ZOOM_PREV_TIP,
+                                   self.zoom_previous)
         page.add_group(texts.RGROUP_CURRENT_VIEW, [
-            self.zoom_action,
+            self.zoom_action, self.zoom_window_action, self.zoom_prev_action,
             nc("zoom_in", texts.ACT_ZOOM_IN, texts.ACT_ZOOM_IN, lambda: self.zoom(1.5)),
             nc("zoom_out", texts.ACT_ZOOM_OUT, texts.ACT_ZOOM_OUT, lambda: self.zoom(1 / 1.5)),
         ], "grp_current_view")
         # „3D“ zeigt die Konstruktion selbst räumlich, nicht die Simulation
         self.view3d_action = nc("drawing3d", texts.ACT_3D, texts.ACT_3D_TIP, self.set_3d)
         self.view3d_action.setCheckable(True)
-        page.add_group(texts.RGROUP_SCREEN, [self.view3d_action], "grp_screen")
+        self.shading_action = nc("shading", texts.ACT_SHADING, texts.ACT_SHADING_TIP,
+                                 self.set_shading)
+        self.shading_action.setCheckable(True)
+        page.add_group(texts.RGROUP_SCREEN, [
+            nc("refresh", texts.ACT_REFRESH, texts.ACT_REFRESH_TIP, self.refresh_view),
+            self.view3d_action, self.shading_action,
+        ], "grp_screen")
+        self._build_display_options()
         self.gradient_action = nc("gradient", texts.ACT_GRADIENT, texts.ACT_GRADIENT_TIP,
                                   self.set_gradient)
         self.gradient_action.setCheckable(True)
@@ -574,6 +608,8 @@ class MainWindow(QMainWindow):
         self.text_under_action.setText(texts.ACT_TEXT_UNDER)
         self.text_under_action.setToolTip(texts.ACT_TEXT_UNDER_TIP)
         page.add_group(texts.RGROUP_DISPLAY_OPTIONS, [
+            nc("display_options", texts.ACT_OPTIONS, texts.ACT_OPTIONS_TIP,
+               lambda: self.options_menu.popup(QCursor.pos())),
             nc("background", texts.NC_BACKGROUND, texts.NC_BACKGROUND_TIP,
                self.choose_background),
             self.gradient_action, self.text_under_action, self.splash_action,
@@ -809,6 +845,231 @@ class MainWindow(QMainWindow):
         self.restoreState(self._default_state)
         for bar in self.toolbars:
             bar.setVisible(True)
+
+    # --- Anzeige-Optionen, Konfigurieren ------------------------------------
+    def _build_display_options(self) -> None:
+        """Menü „Anzeige-Optionen“: jede Option bleibt an, bis man sie abschaltet."""
+        self.options_menu = QMenu(texts.CFG_DISPLAY, self)
+        self.options_menu.setToolTipsVisible(True)
+        self.option_actions: dict[str, QAction] = {}
+        for key in OPTION_ORDER:
+            default = getattr(self.canvas.options, key)
+            stored = self._settings.value(_KEY_OPTION + key, default)
+            action = QAction(texts.OPTION_NAMES[key], self)
+            action.setObjectName(f"option_{key}")
+            action.setToolTip(texts.OPTION_TIPS[key])
+            action.setCheckable(True)
+            action.setChecked(str(stored).lower() in ("true", "1"))
+            action.toggled.connect(lambda on, k=key: self.set_option(k, on))
+            self.option_actions[key] = action
+            self.options_menu.addAction(action)
+            setattr(self.canvas.options, key, action.isChecked())
+        self.option_actions["tool_sides"].setShortcut(QKeySequence("Ctrl+G"))
+        self.addAction(self.option_actions["tool_sides"])
+        self._apply_options()
+        self.canvas.wheel_inverted = str(
+            self._settings.value(_KEY_WHEEL, False)).lower() in ("true", "1")
+        self.vectorize_page.canvas.wheel_inverted = self.canvas.wheel_inverted
+        try:
+            x, y = (float(v) for v in str(self._settings.value(_KEY_GRID, "")).split(";"))
+            self.canvas.grid_spacing = (x, y) if x > 0 and y > 0 else None
+        except ValueError:
+            self.canvas.grid_spacing = None
+
+    def set_option(self, key: str, on: bool) -> None:
+        """Eine Anzeige-Option ein- oder ausschalten (wird gemerkt)."""
+        setattr(self.canvas.options, key, on)
+        self._settings.setValue(_KEY_OPTION + key, on)
+        if self.option_actions[key].isChecked() != on:
+            self.option_actions[key].setChecked(on)
+        self._apply_options()
+
+    def _apply_options(self) -> None:
+        solid = self.simulation_page.solid
+        if solid is not None:
+            solid.show_holder = self.canvas.options.holder
+            solid.update()
+        self.canvas.update()
+        self.draw_page.wire_view.update()
+
+    def configure(self) -> None:
+        """Fenster „Konfigurieren“."""
+        dialog = SettingsDialog(self.config(), {
+            "general": [(texts.CFG_KEYS, self.edit_shortcuts), (texts.CFG_FONTS,
+                                                                self.choose_font)],
+            "drawing": [(texts.CFG_BACKGROUND, self.choose_background),
+                        (texts.CFG_GRID, self.edit_grid)],
+        }, self)
+        if dialog.exec():
+            self.set_config(dialog.value())
+
+    def config(self) -> Config:
+        """Jetzige Einstellungen."""
+        return Config(recent_limit(self._settings), self.splash_action.isChecked(),
+                      self.text_under_action.isChecked(), self.canvas.wheel_inverted,
+                      self.gradient_action.isChecked(),
+                      {k: a.isChecked() for k, a in self.option_actions.items()})
+
+    def set_config(self, config: Config) -> None:
+        """Einstellungen übernehmen und merken."""
+        self._settings.setValue(KEY_LIMIT, config.recent)
+        self._settings.setValue(KEY_SPLASH, config.splash)
+        self.splash_action.setChecked(config.splash)
+        self.text_under_action.setChecked(config.text_under)
+        self._settings.setValue(_KEY_WHEEL, config.wheel_inverted)
+        for canvas in (self.canvas, self.vectorize_page.canvas):
+            canvas.wheel_inverted = config.wheel_inverted
+        self.gradient_action.setChecked(config.gradient)
+        self.set_gradient(config.gradient)
+        for key, on in config.options.items():
+            self.set_option(key, on)
+
+    def edit_grid(self) -> None:
+        """Fenster „Raster und Ortho“."""
+        snap = self.draw_page.snap_bar.actions_by_name
+        dialog = GridDialog(self.canvas.grid_spacing, snap["grid"].isChecked(),
+                            snap["ortho"].isChecked(), self)
+        if dialog.exec():
+            self.set_grid(dialog.spacing())
+            snap["grid"].setChecked(dialog.grid_on.isChecked())
+            snap["ortho"].setChecked(dialog.ortho_on.isChecked())
+
+    def set_grid(self, spacing: tuple[float, float] | None) -> None:
+        """Rasterabstand in X und Y; None = passend zum Zoom."""
+        self.canvas.grid_spacing = spacing
+        self._settings.setValue(_KEY_GRID, "" if spacing is None else f"{spacing[0]};{spacing[1]}")
+        self.canvas.update()
+
+    def choose_font(self) -> None:
+        """Schrift wählen, mit der neue Texte beginnen."""
+        dialog = FontDialog(str(self._settings.value(KEY_FONT, "") or ""), self)
+        if dialog.exec():
+            self._settings.setValue(KEY_FONT, dialog.name())
+            self.statusBar().showMessage(texts.MSG_FONT_SET.format(name=dialog.name()), 6000)
+
+    # --- Kontextmenü --------------------------------------------------------
+    def build_context_menu(self) -> QMenu:
+        """Rechte Maustaste ohne Befehl: was mit der Auswahl bzw. der Ansicht geht."""
+        menu = QMenu(self)
+        ta = self.draw_page.tool_actions
+        last = self.draw_page.last_key
+        if last:
+            title = tool_by_key(last).title
+            menu.addAction(ta[last].icon(), texts.CTX_REPEAT.format(name=title),
+                           lambda: self.draw_page.start_tool(last))
+            menu.addSeparator()
+        if self.canvas.selected:
+            ids = self.canvas.selected
+            doc = self.project.document
+            keys = ["move", "copy", "rotate", "mirror", "scale", None, "change_type"]
+            if len(ids) > 1:
+                keys.append("group")
+            if any(doc.group_of(i) for i in ids):
+                keys.append("ungroup")
+            for key in keys:
+                if key is None:
+                    menu.addSeparator()
+                else:
+                    menu.addAction(ta[key].icon(), tool_by_key(key).title, ta[key].trigger)
+            item = next((t for i in ids if (t := doc.text_of(i)) is not None), None)
+            if item is not None:
+                menu.addAction(ta["text_edit"].icon(), texts.TOOL_TEXT_EDIT,
+                               lambda: self.draw_page.edit_text(item))
+            menu.addAction(self.depth_action)
+            menu.addSeparator()
+            menu.addAction(texts.CTX_DESELECT, lambda: self.canvas.set_selection(set()))
+            menu.addAction(self.delete_action)
+        else:
+            for action in (self.undo_action, self.redo_action, self.select_all_action):
+                menu.addAction(action)
+        menu.addSeparator()
+        zoom = menu.addMenu(texts.CTX_ZOOM)
+        for action in (self.zoom_action, self.zoom_window_action, self.zoom_prev_action):
+            zoom.addAction(action)
+        menu.addAction(self.view3d_action)
+        return menu
+
+    def open_context_menu(self, at: QPoint) -> None:
+        self.build_context_menu().popup(at)
+
+    def _select_layer(self, layer_id: str) -> None:
+        self.canvas.set_selection({e.id for e in self.project.document.entities_on(layer_id)})
+
+    def _selection_to_layer(self, layer_id: str) -> None:
+        doc = self.project.document
+        chosen = [e for e in doc.entities if e.id in self.canvas.selected]
+        if chosen:
+            with doc.transaction(texts.LAYER_CTX_MOVE):
+                for e in chosen:
+                    doc.replace([e.id], [with_layer(e, layer_id)])
+
+    # --- Zeichnungsvorlagen --------------------------------------------------
+    def drawing_templates_dir(self) -> Path:
+        """Ordner der Zeichnungsvorlagen im Benutzerordner."""
+        folder = self.store.dir / "zeichnungsvorlagen"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def open_drawing_template(self) -> None:
+        """Vorlage wählen und als neues Projekt öffnen."""
+        if not self._ask_save():
+            return
+        name, _ = QFileDialog.getOpenFileName(
+            self, texts.ACT_DRAWING_TEMPLATE_OPEN.replace("\n", " "),
+            str(self.drawing_templates_dir()), texts.FILTER_PROJECT)
+        if name:
+            self.load_drawing_template(Path(name))
+
+    def load_drawing_template(self, path: Path) -> bool:
+        """Neues, ungespeichertes Projekt mit dem Inhalt der Vorlage."""
+        try:
+            project = load_project(path)
+        except (OSError, ProjectFileError) as exc:
+            QMessageBox.critical(self, texts.TITLE_ERROR, str(exc))
+            return False
+        self._set_project(project, path)
+        self.path = None  # Speichern darf die Vorlage nicht überschreiben
+        self._extra_modified = True
+        self._update_title()
+        self.statusBar().showMessage(texts.MSG_TEMPLATE_OPENED.format(name=path.stem), 6000)
+        return True
+
+    def save_drawing_template(self) -> None:
+        """Offenes Projekt als Vorlage ablegen."""
+        name, _ = QFileDialog.getSaveFileName(
+            self, texts.ACT_DRAWING_TEMPLATE_SAVE.replace("\n", " "),
+            str(self.drawing_templates_dir()), texts.FILTER_PROJECT)
+        if name:
+            self.store_drawing_template(Path(name))
+
+    def store_drawing_template(self, path: Path) -> bool:
+        """Vorlage schreiben; das offene Projekt behält seinen eigenen Dateinamen."""
+        if path.suffix.lower() != ".omp":
+            path = path.with_name(path.name + ".omp")
+        try:
+            save_project(path, self.project)
+        except OSError as exc:
+            QMessageBox.critical(self, texts.TITLE_ERROR, str(exc))
+            return False
+        self.statusBar().showMessage(texts.MSG_TEMPLATE_SAVED.format(name=path.stem), 6000)
+        return True
+
+    def stock_from(self, lo: Vec2, hi: Vec2) -> None:
+        """Rohteil bekommt Länge und Breite dieser Fläche (Element-Typ „Material“)."""
+        old = self.project.stock
+        new = replace(old, size=(round(hi.x - lo.x, 3), round(hi.y - lo.y, 3), old.size[2]))
+        fitting = [o for o in (old.origin, *ORIGINS)
+                   if stock_rect(replace(new, origin=o))[0].distance_to(lo) < 0.01]
+        if fitting:
+            new = replace(new, origin=fitting[0])
+        self.project.stock = new
+        self.project_page.set_project(self.project)
+        self._stock_changed()
+        start = stock_rect(new)[0]
+        text = texts.MSG_STOCK_FROM if fitting else texts.MSG_STOCK_FROM_SHIFT
+        self.statusBar().showMessage(text.format(
+            x=_fmt(new.size[0]), y=_fmt(new.size[1]), dx=_fmt(lo.x - start.x),
+            dy=_fmt(lo.y - start.y)), 10000)
 
     # --- Fräsen ------------------------------------------------------------
     def show_tools(self) -> None:
@@ -1458,6 +1719,7 @@ class MainWindow(QMainWindow):
             by_name = {layer.name: layer.id for layer in doc.layers}
             sides = {k: (a, b) for k, a, b in other.document.state.tool_sides}
             depths = dict(other.document.state.depths)
+            copies: list[str] = []
             for e in other.document.entities:
                 lname = names.get(e.layer, e.layer)
                 if lname not in by_name:
@@ -1466,10 +1728,17 @@ class MainWindow(QMainWindow):
                     by_name[lname] = layer.id
                 new = replace(with_layer(e, by_name[lname]), id=new_id())
                 doc.add(new)
+                copies.append(new.id)
                 if e.id in depths:
                     doc.set_depth([new.id], depths[e.id])
                 if e.id in sides:
                     doc.set_tool_side([new.id], *sides[e.id])
+            new_ids = dict(zip((e.id for e in other.document.entities), copies, strict=True))
+            for group, members in other.document.state.groups:
+                name = doc.group([new_ids[m] for m in members])
+                for item in other.document.state.texts:
+                    if item.group == group:
+                        doc.set_text(replace(item, group=name))
         count = len(other.document.entities)
         self.statusBar().showMessage(texts.MSG_INSERTED.format(count=count, name=path.name), 6000)
         return count
@@ -1486,7 +1755,47 @@ class MainWindow(QMainWindow):
             canvas.set_bg_color(name)
         self._settings.setValue(_KEY_BG, name)
 
+    def zoom_all(self) -> None:
+        """Zoom Alles in der Zeichnung bzw. der 3D-Ansicht."""
+        if self.draw_page.is_3d():
+            self.draw_page.wire_view.reset_view()
+        else:
+            self.canvas.zoom_all()
+
+    def zoom_window(self) -> None:
+        """Zoom Fenster: Rechteck aufziehen."""
+        self.tabs.setCurrentIndex(DRAW_TAB)
+        if self.draw_page.is_3d():
+            self.statusBar().showMessage(texts.MSG_ZOOM_WINDOW_2D, 6000)
+            return
+        self.canvas.arm_zoom_window()
+
+    def zoom_previous(self) -> None:
+        """Zoom Vorher: zurück zum letzten Ausschnitt."""
+        if not self.canvas.zoom_previous():
+            self.statusBar().showMessage(texts.MSG_NO_VIEW, 4000)
+
+    def refresh_view(self) -> None:
+        """Grafik-Refresh: alles neu zeichnen, veraltete Bahnen neu rechnen."""
+        self._recompute()
+        for w in (self.canvas, self.draw_page.wire_view, self.draw_page.ruler_x,
+                  self.draw_page.ruler_y):
+            w.update()
+
+    def set_shading(self, on: bool) -> None:
+        """Schattierte 3D-Ansicht; schaltet bei Bedarf auf 3D um."""
+        self.draw_page.wire_view.shaded = on
+        if on and not self.draw_page.is_3d():
+            self.set_3d(True)
+        self.draw_page.wire_view.update()
+
     def zoom(self, factor: float) -> None:
+        wire = self.draw_page.wire_view
+        if self.draw_page.is_3d():
+            wire.zoom = max(0.05, min(50.0, wire.zoom * factor))
+            wire.update()
+            return
+        self.canvas.remember_view()
         self.canvas.view.zoom_at(factor, self.canvas.width() / 2, self.canvas.height() / 2)
         self.canvas.update()
 
@@ -1611,6 +1920,11 @@ class MainWindow(QMainWindow):
         self.machine_tree.open_requested.connect(self.show_machine)
         self.store.tools_changed.connect(self._show_setup)
         self.canvas.pie_requested.connect(self.open_pie_menu)
+        self.canvas.context_requested.connect(self.open_context_menu)
+        self.canvas.tool_radius = self._tool_radius
+        self.draw_page.set_stock = self.stock_from
+        self.layers_panel.select_requested.connect(self._select_layer)
+        self.layers_panel.move_requested.connect(self._selection_to_layer)
         self.templates_panel.apply_requested.connect(self.apply_template)
         self.templates_panel.save_requested.connect(self.save_template)
         self.templates_panel.delete_requested.connect(self.delete_template)
@@ -1679,6 +1993,10 @@ class MainWindow(QMainWindow):
     def is_modified(self) -> bool:
         """Wurde die Zeichnung (oder das Hintergrundbild) seit dem Speichern geändert?"""
         return self._extra_modified or self.project.document.state != self._saved_state
+
+    def _tool_radius(self, tool_id: str) -> float:
+        tool = self.store.tools.get(tool_id)
+        return tool.radius if tool is not None else 0.0
 
     def _show_toolpaths(self) -> None:
         self.canvas.toolpaths = self.ops_model.visible_paths()

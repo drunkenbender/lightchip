@@ -1,5 +1,19 @@
 # Versionsverlauf
 
+## 0.9.27 (31.12.2026)
+- Text und Text bearbeiten, Lochkreis, Ellipse
+- Reihe, Dehnen, Verzerren, Bruch mit Intervall, Verlängern um ein Maß
+- Bereich Schnitt, Löschen und Stutzen; Gruppieren; Element-Typ ändern
+- Zoom Fenster und Vorher, Grafik-Refresh, Shading, Anzeige-Optionen
+- Menü der rechten Maustaste in Zeichnung und Ebenen
+- Raster mit eigenem Abstand in X und Y; Quadrantenfang in Auto; Tangente und
+  Lot ab dem ersten Punkt; gedachter Schnittpunkt
+- Zeichnungsvorlagen, Fenster „Konfigurieren“, Schriftarten
+- Strg+A zeigt alles, Strg+Umschalt+A wählt alles aus; Strg + linke Maustaste
+  verschiebt die Ansicht
+- Fang „Parallel“ (F12) entfernt
+- Bedienungsanleitung mit Bildern
+
 ## 0.9.26 (30.12.2026)
 - Auswahl per Klick oder Rahmen in jedem Befehl
 - Fenster für Abrunden und Fase, auch für ganze Konturen; „Ecken ausstellen“

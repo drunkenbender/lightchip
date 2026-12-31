@@ -50,9 +50,9 @@ class Variants:
 
 
 class Small:
-    """Kleine Knöpfe, zu dritt übereinander."""
+    """Kleine Knöpfe (oder Eingabefelder), zu dritt übereinander."""
 
-    def __init__(self, actions: Sequence[QAction]) -> None:
+    def __init__(self, actions: Sequence[QAction | QWidget]) -> None:
         self.actions = list(actions)
 
 
@@ -180,6 +180,9 @@ class RibbonGroup(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(0)
         for i, a in enumerate(s.actions):
+            if isinstance(a, QWidget):
+                grid.addWidget(a, i % 3, i // 3)
+                continue
             b = QToolButton()
             b.setDefaultAction(a)
             b.setAutoRaise(True)
