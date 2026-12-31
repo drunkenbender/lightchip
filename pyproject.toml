@@ -1,4 +1,4 @@
-# OpenMill: CAD/CAM (Zeichnen -> Fräsbahn -> Haas-G-Code).
+# Lightchip: CAD/CAM (Zeichnen -> Fräsbahn -> G-Code).
 # Jede Abhängigkeit steht hier mit Begründung. Lizenzen: siehe LIZENZEN.md.
 
 [build-system]
@@ -7,8 +7,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openmill"
-version = "0.9.1"
-description = "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, Haas-G-Code"
+version = "0.9.26"
+description = "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, G-Code"
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Lightchip" }]
@@ -22,8 +22,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# 3D-Ansicht der Simulation, erst ab M8.4 gebraucht. Getrennt, weil groß.
-view3d = ["pyvista>=0.43", "pyvistaqt>=0.11"]
 # Werkzeuge für Entwicklung und Tests
 dev = [
     "pytest>=8",
@@ -39,7 +37,7 @@ openmill = "openmill.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-openmill = ["py.typed", "post/templates/*.j2", "data/*.json", "data/*/*.json", "data/examples/*.omp", "data/icons/*", "data/icons/*/*.svg", "data/icons/*/*.md"]
+openmill = ["py.typed", "post/templates/*.j2", "data/*.json", "data/*.jpg", "data/*/*.json", "data/examples/*.omp", "data/icons/*", "data/icons/*/*.svg", "data/icons/*/*.md", "data/werkzeugkatalog/*.json", "data/geometrie/*.txt", "data/geometrie/*/*.txt", "data/geometrie/maschinen/*/*.json", "data/geometrie/maschinen/*/*.stl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -70,5 +68,5 @@ strict = true
 
 # Bibliotheken ohne Typangaben (kommen ab M4/M5/M8 dazu)
 [[tool.mypy.overrides]]
-module = ["pyclipr.*", "cv2.*", "pyvista.*", "pyvistaqt.*"]
+module = ["pyclipr.*", "cv2.*"]
 ignore_missing_imports = true

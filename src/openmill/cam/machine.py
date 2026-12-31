@@ -22,12 +22,24 @@ from openmill.cam.datafiles import (
 Range = tuple[float, float]
 
 
+DEFAULT_MACHINE = "haase_al1290"
+"""Kennung der HAASE-Maschine (bis 0.9.16 hieß sie fälschlich „haas“)."""
+OLD_IDS = {"haas": DEFAULT_MACHINE}
+OLD_POSTS = {"haas.j2": "haase_cncgraf.j2", "haas_alphacam.j2": "haase_cncgraf.j2"}
+"""Alte Postprozessor-Namen aus früheren Maschinendateien."""
+
+
+def machine_id(value: str) -> str:
+    """Alte Maschinenkennung auf die neue abbilden (Projekte und Dateien bis 0.9.16)."""
+    return OLD_IDS.get(value, value)
+
+
 @dataclass(frozen=True, slots=True)
 class Machine:
     """Fräsmaschine."""
 
-    id: str = "haas"
-    name: str = "Haas (Modell eintragen)"
+    id: str = DEFAULT_MACHINE
+    name: str = "HAASE (Modell eintragen)"
     travel_x: Range = (0.0, 0.0)
     travel_y: Range = (0.0, 0.0)
     travel_z: Range = (0.0, 0.0)
@@ -43,10 +55,24 @@ class Machine:
     )
     safe_z: float = 50.0
     retract: str = "G53 G49 Z0."
-    postprocessor: str = "haas_alphacam.j2"
+    postprocessor: str = "haase_cncgraf.j2"
     arc_mode: str = "IJ"
     decimals: int = 3
     program_number_digits: int = 5
+    tool_sensor: tuple[float, float] = (0.0, 0.0)
+    """Lage des Werkzeuglängensensors (Maschinenkoordinaten X/Y)."""
+    spindle: str = ""
+    """Spindel (Bezeichnung, z. B. „HF-Spindel 2,2 kW“)."""
+    spindle_power: float = 0.0
+    rapid_feed_z: float = 0.0
+    """Eilgang der Z-Achse in mm/min (0 = wie X/Y)."""
+    tool_sensor_z: float = 0.0
+    """Anfahrhöhe am Werkzeuglängensensor (Maschinenkoordinaten, nur Simulation)."""
+    model: str = ""
+    park: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """Startpunkt (Werkzeugwechselpunkt) in Maschinenkoordinaten, Z 0 = unten."""
+    """Ordner des 3D-Modells unter geometrie/maschinen/ ("" = keins)."""
+    """Spindelleistung in kW."""
 
     def missing(self) -> list[str]:
         """Noch nicht eingetragene Werte (0) als deutsche Feldnamen."""
@@ -68,6 +94,11 @@ def _range(value: Any) -> Range:
     return (float(value[0]), float(value[1]))
 
 
+def _park(value: Any) -> tuple[float, float, float]:
+    x, y, z = (float(v) for v in value)
+    return (x, y, z)
+
+
 def machine_from_dict(data: dict[str, Any]) -> Machine:
     """Maschine aus JSON-Objekt (Format der Spezifikation)."""
     d = check_version(data, "Maschine")
@@ -76,7 +107,7 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
         travel = d.get("travel", {})
         changer = d.get("tool_changer", {})
         return Machine(
-            id=str(d.get("id", base.id)),
+            id=machine_id(str(d.get("id", base.id))),
             name=str(d.get("name", base.name)),
             travel_x=_range(travel.get("x", base.travel_x)),
             travel_y=_range(travel.get("y", base.travel_y)),
@@ -89,10 +120,18 @@ def machine_from_dict(data: dict[str, Any]) -> Machine:
             work_offsets=tuple(str(w) for w in d.get("work_offsets", base.work_offsets)),
             safe_z=float(d.get("safe_z", base.safe_z)),
             retract=str(d.get("retract", base.retract)),
-            postprocessor=str(d.get("postprocessor", base.postprocessor)),
+            postprocessor=OLD_POSTS.get(str(d.get("postprocessor", base.postprocessor)),
+                                        str(d.get("postprocessor", base.postprocessor))),
             arc_mode=str(d.get("arc_mode", base.arc_mode)),
             decimals=int(d.get("decimals", base.decimals)),
             program_number_digits=int(d.get("program_number_digits", base.program_number_digits)),
+            tool_sensor=_range(d.get("tool_sensor", base.tool_sensor)),
+            spindle=str(d.get("spindle", {}).get("name", "")),
+            spindle_power=float(d.get("spindle", {}).get("power_kw", 0.0)),
+            model=str(d.get("model", "")),
+            tool_sensor_z=float(d.get("tool_sensor_z", 0.0)),
+            rapid_feed_z=float(d.get("rapid_feed_z", 0.0)),
+            park=_park(d.get("park", [0, 0, 0])),
         )
     except (TypeError, ValueError, IndexError, AttributeError) as exc:
         raise DataFileError(f"Maschine: ungültiger Wert ({exc}).") from None
@@ -124,6 +163,12 @@ def machine_to_dict(m: Machine) -> dict[str, Any]:
         "arc_mode": m.arc_mode,
         "decimals": m.decimals,
         "program_number_digits": m.program_number_digits,
+        "tool_sensor": [_n(v) for v in m.tool_sensor],
+        "spindle": {"name": m.spindle, "power_kw": _n(m.spindle_power)},
+        "tool_sensor_z": _n(m.tool_sensor_z),
+        "rapid_feed_z": _n(m.rapid_feed_z),
+        "model": m.model,
+        "park": [_n(v) for v in m.park],
     }
 
 

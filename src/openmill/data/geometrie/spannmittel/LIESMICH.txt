@@ -1,0 +1,1 @@
+Spannmittel als STL (vorgesehen). Nullpunkt = linke untere Ecke, Maße in mm.

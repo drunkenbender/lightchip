@@ -106,17 +106,20 @@ def test_materials(tmp_path: Path) -> None:
 
 
 def test_machine_file(tmp_path: Path) -> None:
-    m = load_machine(default_data_dir() / "machines" / "haas.json")
-    assert m.id == "haas"
-    assert "Höchstdrehzahl" in m.missing() and "Verfahrweg X" in m.missing()
+    m = load_machine(default_data_dir() / "machines" / "haase_al1290.json")
+    assert m.id == "haase_al1290" and m.postprocessor == "haase_cncgraf.j2"
+    # AL1290; Drehzahl noch offen
+    assert m.name.startswith("HAASE AL1290") and m.travel_x == (0, 1270)
+    assert m.travel_z == (-124, 0) and m.max_feed == 6000
+    assert m.missing() == ["Höchstdrehzahl"]
     filled = replace(m, travel_x=(0, 1000), travel_y=(0, 500), travel_z=(-300, 0),
                      max_rpm=24000, max_feed=15000, rapid_feed=30000)
     assert filled.missing() == []
     save_machine(tmp_path, filled)
     machines, errors = load_machines(tmp_path)
-    assert errors == [] and machines["haas"] == filled
+    assert errors == [] and machines["haase_al1290"] == filled
     # gespeicherte Datei hat das Format der Spezifikation
-    data = json.loads((tmp_path / "haas.json").read_text("utf-8"))
+    data = json.loads((tmp_path / "haase_al1290.json").read_text("utf-8"))
     assert data["travel"]["x"] == [0, 1000] and data["tool_changer"]["command"] == "T{n} M06"
     assert Machine().missing()
 
@@ -124,7 +127,7 @@ def test_machine_file(tmp_path: Path) -> None:
 def test_user_data_is_seeded_once(tmp_path: Path) -> None:
     ensure_user_data(tmp_path)
     assert (tmp_path / "tools" / "T01.json").exists()
-    assert (tmp_path / "machines" / "haas.json").exists()
+    assert (tmp_path / "machines" / "haase_al1290.json").exists()
     assert (tmp_path / "materials.json").exists()
     (tmp_path / "tools" / "T01.json").unlink()  # Benutzer löscht ein Werkzeug
     ensure_user_data(tmp_path)
@@ -159,7 +162,37 @@ def test_untouched_old_defaults_are_updated(tmp_path: Path) -> None:
     ensure_user_data(tmp_path)
     t1 = json.loads((tmp_path / "tools/T01.json").read_text(encoding="utf-8"))
     t2 = json.loads((tmp_path / "tools/T02.json").read_text(encoding="utf-8"))
-    haas = json.loads((tmp_path / "machines/haas.json").read_text(encoding="utf-8"))
     assert t1["offset_number"] == 10 and t1["coolant"] == "flood"
     assert t2["offset_number"] == 2 and t2["name"] == "eigener Name"  # geändert → bleibt
-    assert haas["postprocessor"] == "haas_alphacam.j2"
+
+
+def test_placeholder_machine_and_materials_are_updated(tmp_path: Path) -> None:
+    """Bis 0.9.3 kopierte Platzhalter werden ersetzt, selbst eingetragene Werte bleiben."""
+    from openmill.cam.datafiles import LEGACY_FILES
+
+    for key, olds in LEGACY_FILES.items():
+        target = tmp_path / key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(olds[0]), "utf-8")
+    own = tmp_path / "machines" / "eigene.json"
+    ensure_user_data(tmp_path)
+    assert load_machine(tmp_path / "machines" / "haase_al1290.json").max_feed == 6000
+    assert not (tmp_path / "machines" / "haas.json").exists()
+    assert "Schaumstoff" in load_materials(tmp_path / "materials.json")[0].name
+    assert not own.exists()
+
+
+def test_old_haas_machine_file_moves_with_own_values(tmp_path: Path) -> None:
+    """Bis 0.9.16 hieß die Maschine „haas“: eigene Werte ziehen in die neue Datei um."""
+    from openmill.cam.datafiles import LEGACY_FILES
+
+    old = tmp_path / "machines" / "haas.json"
+    old.parent.mkdir(parents=True)
+    changed = dict(LEGACY_FILES["machines/haas.json"][0], max_feed=5000)
+    old.write_text(json.dumps(changed), "utf-8")
+    ensure_user_data(tmp_path)
+    m = load_machine(tmp_path / "machines" / "haase_al1290.json")
+    assert m.max_feed == 5000 and m.id == "haase_al1290"
+    assert m.postprocessor == "haase_cncgraf.j2" and not old.exists()
+    machines, errors = load_machines(tmp_path / "machines")
+    assert errors == [] and sorted(machines) == ["haase_al1065", "haase_al1290"]

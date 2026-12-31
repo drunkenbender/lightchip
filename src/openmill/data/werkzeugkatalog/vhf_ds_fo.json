@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "hersteller": "vhf",
+  "reihe": "Dreizahnfräser für Schaumstoff (DS-FO)",
+  "quelle": "https://shop.vhf.de/articleGroups/Dreizahnfraeser-fuer-Schaumstoff-W_F_DS_FO.htm",
+  "stand": "2026-12-29",
+  "typ": "flat",
+  "schneiden": 3,
+  "eckenfase": "0,10 mm x 45°",
+  "hinweis": "Füllüberlappung mindestens 25 %",
+  "spalten": {"d1": "Ø Schneide", "d2": "Ø Schaft", "l2": "Länge Schneide",
+              "l3": "Freischliff", "l1": "Länge gesamt"},
+  "artikel": [
+    {"nr": "DS-FO-0300-3-120-0200-50", "d1": 3.0, "d2": 3, "l2": 12.0, "l3": 20.0, "l1": 50},
+    {"nr": "DS-FO-0300-3-200-0450-75", "d1": 3.0, "d2": 3, "l2": 20.0, "l3": 45.0, "l1": 75},
+    {"nr": "DS-FO-0600-6-250-0450-75", "d1": 6.0, "d2": 6, "l2": 25.0, "l3": 45.0, "l1": 75},
+    {"nr": "DS-FO-0600-6-400-0700-100", "d1": 6.0, "d2": 6, "l2": 40.0, "l3": 70.0, "l1": 100},
+    {"nr": "DS-FO-1000-10-400-0700-100", "d1": 10.0, "d2": 10, "l2": 40.0, "l3": 70.0, "l1": 100},
+    {"nr": "DS-FO-1000-10-500-0850-120", "d1": 10.0, "d2": 10, "l2": 50.0, "l3": 85.0, "l1": 120},
+    {"nr": "DS-FO-1000-10-500-1150-150", "d1": 10.0, "d2": 10, "l2": 50.0, "l3": 115.0, "l1": 150}
+  ]
+}

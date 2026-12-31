@@ -6,16 +6,25 @@ Signal, damit Reiter und Statuszeile sich anpassen.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QStandardPaths, Signal
 
-from openmill import APP_NAME
-from openmill.cam.datafiles import DataFileError, ensure_user_data
-from openmill.cam.machine import Machine, load_machines, save_machine
+from openmill import DATA_NAME
+from openmill.cam.datafiles import GEOMETRY_DIR, DataFileError, ensure_user_data, write_json
+from openmill.cam.machine import DEFAULT_MACHINE, Machine, load_machines, save_machine
+from openmill.cam.templates import (
+    Template,
+    load_templates,
+    migrate_templates,
+    save_templates,
+)
 from openmill.cam.tools import (
+    CATALOG_IMPORT,
     Material,
     Tool,
+    catalog_tools,
     delete_tool,
     find_material,
     load_materials,
@@ -28,7 +37,7 @@ from openmill.cam.tools import (
 def default_user_dir() -> Path:
     """Benutzerordner (Windows: %APPDATA%\\OpenMill, Linux: ~/.local/share/OpenMill)."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
-    return Path(base) / APP_NAME
+    return Path(base) / DATA_NAME
 
 
 class DataStore(QObject):
@@ -37,6 +46,7 @@ class DataStore(QObject):
     tools_changed = Signal()
     materials_changed = Signal()
     machines_changed = Signal()
+    templates_changed = Signal()
 
     def __init__(self, user_dir: Path | None = None, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -44,6 +54,7 @@ class DataStore(QObject):
         self.tools: dict[str, Tool] = {}
         self.materials: list[Material] = []
         self.machines: dict[str, Machine] = {}
+        self.templates: list[Template] = []
         self.errors: list[str] = []
         """Meldungen zu Dateien, die nicht gelesen werden konnten."""
         self.reload()
@@ -57,8 +68,21 @@ class DataStore(QObject):
         return self.dir / "machines"
 
     @property
+    def geometry_dir(self) -> Path:
+        """Austauschbare STL-Körper: maschinen/<name>/, fraeser/, spannmittel/."""
+        return self.dir / GEOMETRY_DIR
+
+    @property
+    def models_dir(self) -> Path:
+        return self.geometry_dir / "maschinen"
+
+    @property
     def materials_path(self) -> Path:
         return self.dir / "materials.json"
+
+    @property
+    def templates_path(self) -> Path:
+        return self.dir / "templates.json"
 
     def reload(self) -> None:
         """Alles neu aus dem Benutzerordner lesen (fehlende Vorgaben werden angelegt)."""
@@ -69,6 +93,7 @@ class DataStore(QObject):
             self.errors.append(str(exc))
         self.tools, errors = load_tools(self.tools_dir)
         self.errors += errors
+        self._import_catalogs()
         try:
             self.materials = load_materials(self.materials_path)
         except (OSError, DataFileError) as exc:
@@ -77,7 +102,52 @@ class DataStore(QObject):
         self.machines, errors = load_machines(self.machines_dir)
         self.errors += errors
         if not self.machines:
-            self.machines = {"haas": Machine()}
+            self.machines = {DEFAULT_MACHINE: Machine()}
+        try:
+            self.templates = load_templates(self.templates_path)
+            migrated = migrate_templates(self.templates)
+            if migrated is not None:
+                save_templates(self.templates_path, migrated)
+                self.templates = migrated
+        except (OSError, DataFileError) as exc:
+            self.errors.append(str(exc))
+            self.templates = []
+
+    def _import_catalogs(self) -> None:
+        """Herstellerfräser einmalig in die Bibliothek übernehmen (vhf DS-FO 10/6/3 mm).
+
+        Gelöschte Werkzeuge kommen nicht wieder: erledigte Kataloge stehen in
+        ``katalog_importiert.json``.
+        """
+        marker = self.dir / "katalog_importiert.json"
+        try:
+            done = list(json.loads(marker.read_text(encoding="utf-8")).get("kataloge", []))
+        except (OSError, ValueError, AttributeError):
+            done = []
+        changed = False
+        for name, diameters in CATALOG_IMPORT.items():
+            if name in done:
+                continue
+            path = self.dir / "werkzeugkatalog" / name
+            try:
+                catalog = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            have = {t.article for t in self.tools.values() if t.article}
+            first = max((t.number for t in self.tools.values()), default=0) + 1
+            for tool in catalog_tools(catalog, diameters, first):
+                if tool.article in have:
+                    continue
+                save_tool(self.tools_dir, tool)
+            done.append(name)
+            changed = True
+        if changed:
+            try:
+                write_json(marker, {"format_version": 1, "kataloge": done})
+            except OSError as exc:
+                self.errors.append(str(exc))
+            self.tools, errors = load_tools(self.tools_dir)
+            self.errors += errors
 
     # --- Werkzeuge -------------------------------------------------------------
     def put_tool(self, tool: Tool, old_id: str | None = None) -> None:
@@ -125,3 +195,33 @@ class DataStore(QObject):
         save_machine(self.machines_dir, machine)
         self.machines[machine.id] = machine
         self.machines_changed.emit()
+
+    # --- Fräs-Vorlagen ---------------------------------------------------------
+    def set_templates(self, templates: list[Template]) -> None:
+        """Vorlagen ersetzen und speichern."""
+        save_templates(self.templates_path, templates)
+        self.templates = list(templates)
+        self.templates_changed.emit()
+
+    def put_template(self, template: Template) -> None:
+        """Vorlage speichern (gleicher Name wird ersetzt)."""
+        rest = [t for t in self.templates if t.name != template.name]
+        self.set_templates([*rest, template])
+
+    def replace_template(self, old_name: str, template: Template) -> None:
+        """Vorlage ändern (auch umbenennen); bleibt an ihrer Stelle in der Liste."""
+        out: list[Template] = []
+        placed = False
+        for t in self.templates:
+            if t.name == old_name and not placed:
+                out.append(template)
+                placed = True
+            elif t.name != template.name:
+                out.append(t)
+        if not placed:
+            out.append(template)
+        self.set_templates(out)
+
+    def remove_template(self, name: str) -> None:
+        """Vorlage löschen."""
+        self.set_templates([t for t in self.templates if t.name != name])

@@ -26,6 +26,7 @@ def window(qtbot: QtBot, tmp_path: Path) -> Iterator[MainWindow]:
     w.show()
     qtbot.waitExposed(w)
     w.activateWindow()
+    w.draw_page.snap_bar.actions_by_name["auto"].setChecked(True)  # seit Video 8 aus
     w.canvas.view = ViewTransform(w.canvas.width(), w.canvas.height(), 2.0, Vec2(0, 0))
     w.ask_before_close = False
     yield w

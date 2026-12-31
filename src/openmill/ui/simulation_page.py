@@ -2,8 +2,13 @@
 
 Simuliert den erzeugten G-Code (oder eine geöffnete G-Code-Datei, z. B. aus
 CAM): Das Werkzeug fährt die Bahn ab und trägt Material vom Rohteil ab.
-Start/Pause, Einzelschritt, Tempo und ein Schieber für die Position; rechts
-Laufzeit und Prüfungen. Ein Klick auf eine Meldung springt an die Stelle.
+
+In der Mitte nur die Ansicht mit dem Schieber für die
+Position. Alle Bedienelemente – Anfang, Start/Pause, Einzelschritt, Bis Ende,
+Tempo, Toleranz, Transparenz für Rohteil/Bahnen/Werkzeug, Laufzeit und
+Prüfungen – stehen in :attr:`SimulationPage.panel`, das das Hauptfenster in
+die linke Leiste (Projektmanager → Simulation) setzt. Ein Klick auf eine
+Meldung springt an die Stelle.
 """
 
 from __future__ import annotations
@@ -11,9 +16,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
+    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -21,13 +29,14 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QSlider,
+    QTabWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from openmill.cam.machine import Machine
 from openmill.cam.stock import Stock
-from openmill.cam.toolpath import ArcXY, Linear, Rapid
 from openmill.cam.tools import Tool
 from openmill.core.vec import Vec2
 from openmill.sim.checks import (
@@ -36,15 +45,19 @@ from openmill.sim.checks import (
     CheckWarning,
     check,
     format_duration,
-    move_length,
     runtime,
 )
 from openmill.sim.gcode_reader import Program, parse
 from openmill.sim.heightmap import Simulator
 from openmill.ui import texts
+from openmill.ui.icons import icon
 from openmill.ui.sim_view import SimView
+from openmill.ui.solid_view import SolidSimView, gl_available
+from openmill.ui.view3d import HeightmapView3D
 
 TICK_MS = 40
+TOLERANCES = (0.1, 0.25, 0.5, 1.0)
+"""Rastergröße der Simulation in mm (fein = genauer, aber langsamer)."""
 
 
 def _m(v: float) -> str:
@@ -56,6 +69,8 @@ class SimulationPage(QWidget):
 
     message = Signal(str)
     project_requested = Signal()
+    collision_found = Signal(str)
+    """Die Simulation hat wegen einer Kollision angehalten (Meldung)."""
     """„Bearbeitungen simulieren“ gedrückt: Hauptfenster liefert den G-Code."""
 
     def __init__(
@@ -78,6 +93,18 @@ class SimulationPage(QWidget):
         self._seeking = False
 
         self.view = SimView()
+        self.view3d = HeightmapView3D()
+        self.views = QTabWidget()
+        self.views.setObjectName("sim_views")
+        # Volumen-Simulation mit OpenGL (wie CAM); ohne OpenGL die einfache Ansicht
+        self.solid: SolidSimView | None = SolidSimView() if gl_available() else None
+        if self.solid is not None:
+            self.views.addTab(self.solid, texts.SIM_VIEW_SOLID)
+            self.solid.failed.connect(self._solid_failed)
+        self.views.addTab(self.view, texts.SIM_VIEW_TOP)
+        if self.solid is None:
+            self.views.addTab(self.view3d, texts.SIM_VIEW_3D)
+        self.views.currentChanged.connect(lambda _i: self._redraw())
         self.source_label = QLabel(texts.SIM_SOURCE_PROJECT)
         self.source_label.setObjectName("sim_source")
         self.project_button = QPushButton(texts.SIM_USE_PROJECT)
@@ -86,34 +113,30 @@ class SimulationPage(QWidget):
         self.open_button = QPushButton(texts.SIM_OPEN_FILE)
         self.open_button.setObjectName("sim_open")
         self.open_button.clicked.connect(self.open_file)
-        top = QHBoxLayout()
-        top.addWidget(self.source_label, 1)
-        top.addWidget(self.project_button)
-        top.addWidget(self.open_button)
+        self.source_label.setWordWrap(True)
 
-        self.reset_button = QPushButton(texts.SIM_RESET)
-        self.reset_button.setObjectName("sim_reset")
-        self.reset_button.clicked.connect(self.rewind)
-        self.play_button = QPushButton(texts.SIM_START)
-        self.play_button.setObjectName("sim_play")
-        self.play_button.clicked.connect(self.toggle_play)
-        self.step_button = QPushButton(texts.SIM_STEP)
-        self.step_button.setObjectName("sim_step")
-        self.step_button.clicked.connect(self.single_step)
-        self.end_button = QPushButton(texts.SIM_TO_END)
-        self.end_button.setObjectName("sim_end")
-        self.end_button.clicked.connect(self.to_end)
+        def transport(name: str, key: str, text: str, slot: object) -> QToolButton:
+            b = QToolButton()
+            b.setObjectName(name)
+            b.setIcon(icon(key))
+            b.setIconSize(QSize(26, 26))
+            b.setToolTip(text)
+            b.setText(text)
+            b.setAutoRaise(True)
+            b.clicked.connect(slot)
+            return b
+
+        self.reset_button = transport("sim_reset", "sim_rewind", texts.SIM_RESET, self.rewind)
+        self.play_button = transport("sim_play", "sim_play", texts.SIM_START, self.toggle_play)
+        self.step_button = transport("sim_step", "sim_step", texts.SIM_STEP, self.single_step)
+        self.end_button = transport("sim_end", "sim_end", texts.SIM_TO_END, self.to_end)
         self.speed = QSlider(Qt.Orientation.Horizontal)
         self.speed.setObjectName("sim_speed")
         self.speed.setRange(1, 100)
-        self.speed.setValue(40)
-        self.speed.setMaximumWidth(160)
+        self.speed.setValue(30)  # 40 ist zum Zusehen zu schnell
         controls = QHBoxLayout()
         for b in (self.reset_button, self.play_button, self.step_button, self.end_button):
             controls.addWidget(b)
-        controls.addSpacing(12)
-        controls.addWidget(QLabel(texts.SIM_SPEED))
-        controls.addWidget(self.speed)
         controls.addStretch(1)
 
         self.position = QSlider(Qt.Orientation.Horizontal)
@@ -124,22 +147,60 @@ class SimulationPage(QWidget):
         self.line_label.setObjectName("sim_line")
         self.line_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
 
-        left = QVBoxLayout()
-        left.addLayout(top)
-        left.addWidget(self.view, 1)
-        left.addLayout(controls)
+        # Mitte: nur die Ansicht mit Positionsschieber
+        left = QVBoxLayout(self)
+        left.setContentsMargins(4, 4, 4, 4)
+        left.addWidget(self.views, 1)
+        if self.solid is not None:
+            solid = self.solid
+            # Ansichtsknöpfe für die 3D-Simulation (Maus: drehen/schieben/zoomen)
+            corner = QWidget()
+            views_row = QHBoxLayout(corner)
+            views_row.setContentsMargins(0, 0, 4, 0)
+            for text, az, el in texts.SIM_VIEWS:
+                view_button = QPushButton(text)
+                view_button.setFlat(True)
+                view_button.clicked.connect(
+                    lambda _=False, a=az, e=el: solid.set_view(a, e))
+                views_row.addWidget(view_button)
+            self.views.setCornerWidget(corner)
         left.addWidget(self.position)
         row = QHBoxLayout()
         row.addWidget(self.position_label)
         row.addWidget(self.line_label, 1)
+        # aktuelle Spindelposition sehen
+        self.spindle_label = QLabel()
+        self.spindle_label.setObjectName("sim_spindle")
+        row.addWidget(self.spindle_label)
         left.addLayout(row)
+
+        self.tolerance = QComboBox()
+        self.tolerance.setObjectName("sim_tolerance")
+        for cell in TOLERANCES:
+            self.tolerance.addItem(f"{cell:g} mm".replace(".", ","), cell)
+        self.tolerance.setCurrentIndex(TOLERANCES.index(0.25))
+        self.tolerance.setToolTip(texts.SIM_TOLERANCE_TIP)
+        self.tolerance.currentIndexChanged.connect(lambda _i: self._reload())
+        self.alpha: dict[str, QSlider] = {}
+        alpha_box = QGroupBox(texts.SIM_TRANSPARENCY)
+        form = QFormLayout(alpha_box)
+        for key, label in (("stock", texts.SIM_ALPHA_STOCK), ("paths", texts.SIM_ALPHA_PATHS),
+                           ("tool", texts.SIM_ALPHA_TOOL)):
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setObjectName(f"sim_alpha_{key}")
+            slider.setRange(0, 100)
+            slider.setValue(0)
+            slider.setToolTip(texts.SIM_ALPHA_TIP)
+            slider.valueChanged.connect(self._apply_alpha)
+            form.addRow(label, slider)
+            self.alpha[key] = slider
 
         self.runtime_label = QLabel()
         self.runtime_label.setObjectName("sim_runtime")
         self.runtime_label.setWordWrap(True)
         self.runtime_detail = QLabel()
         self.runtime_detail.setWordWrap(True)
-        self.runtime_detail.setStyleSheet("color: #6b7280;")
+        self.runtime_detail.setForegroundRole(QPalette.ColorRole.PlaceholderText)
         self.notes = QLabel()
         self.notes.setObjectName("sim_notes")
         self.notes.setWordWrap(True)
@@ -150,28 +211,48 @@ class SimulationPage(QWidget):
         check_box = QGroupBox(texts.SIM_CHECKS)
         cl = QVBoxLayout(check_box)
         hint = QLabel(texts.SIM_CHECKS_HINT)
-        hint.setStyleSheet("color: #6b7280;")
+        hint.setWordWrap(True)
+        hint.setForegroundRole(QPalette.ColorRole.PlaceholderText)
         cl.addWidget(hint)
         cl.addWidget(self.checks)
         safety = QLabel(texts.SIM_SAFETY)
         safety.setWordWrap(True)
-        safety.setStyleSheet("color: #8a5a00;")
-        right = QVBoxLayout()
-        right.addWidget(self.runtime_label)
-        right.addWidget(self.runtime_detail)
-        right.addWidget(self.notes)
-        right.addWidget(check_box, 1)
-        right.addWidget(safety)
-        right_widget = QWidget()
-        right_widget.setLayout(right)
-        right_widget.setFixedWidth(340)
+        safety.setStyleSheet("color: #b07400;")
 
-        layout = QHBoxLayout(self)
-        layout.addLayout(left, 1)
-        layout.addWidget(right_widget)
+        # Linke Leiste (Projektmanager → Simulation): alle Bedienelemente
+        self.panel = QWidget()
+        self.panel.setObjectName("sim_panel")
+        side = QVBoxLayout(self.panel)
+        side.setContentsMargins(6, 6, 6, 6)
+        side.addWidget(self.source_label)
+        side.addWidget(self.project_button)
+        side.addWidget(self.open_button)
+        side.addLayout(controls)
+        speed_form = QFormLayout()
+        speed_form.addRow(texts.SIM_SPEED, self.speed)
+        speed_form.addRow(texts.SIM_TOLERANCE, self.tolerance)
+        side.addLayout(speed_form)
+        side.addWidget(alpha_box)
+        side.addWidget(self.runtime_label)
+        side.addWidget(self.runtime_detail)
+        side.addWidget(self.notes)
+        side.addWidget(check_box, 1)
+        side.addWidget(safety)
 
+        self._last: tuple[str, str | None] | None = None
+        self.collision_check: Callable[[], str] | None = None
+        """Liefert eine Meldung, wenn gerade etwas anstößt (setzt das Hauptfenster)."""
+        self.machine_pos: Callable[[tuple[float, float, float]],
+                                   tuple[float, float, float] | None] | None = None
+        """Werkzeuglage (Werkstück) → Maschinenlage, None ohne Maschine (Hauptfenster)."""
+        self.sequence: Callable[[str, int, Callable[[], None]], None] | None = None
+        """Ablauf an der Maschine: ``sequence(ereignis, werkzeug, weiter)``
+        mit ereignis "tool" (vor jedem Werkzeugwechsel: zum Wechselpunkt, fragen,
+        anfahren; dann ``weiter``) bzw. "end" (zurück zum Wechselpunkt)."""
+        self._waiting = False
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
+        self.clock = QElapsedTimer()
         self.timer.timeout.connect(self._tick)
         self._update_controls()
 
@@ -187,13 +268,14 @@ class SimulationPage(QWidget):
         self.timer.stop()
         self.from_project = source is None
         self.stale = False
+        self._last = (text, source)
         self.source_label.setText(source or texts.SIM_SOURCE_PROJECT)
         self.program = parse(text)
         self.gcode_lines = text.splitlines()
         tools = self.tools_by_number()
         stock = self.stock_source()
         machine = self.machine_source()
-        self.sim = Simulator(self.program.moves, stock, tools)
+        self.sim = Simulator(self.program.moves, stock, tools, self.cell())
         self.sim.step(len(self.program.moves) + 1)
         self.warnings = check(self.program.moves, machine, tools, stock, self.sim)
         self._show_runtime(machine)
@@ -216,11 +298,37 @@ class SimulationPage(QWidget):
         self.view.mark = None
         self.view._fitted = False
         self.view.set_heightmap(self.sim.hm)
+        self.view3d.set_heightmap(self.sim.hm)
+        if self.solid is not None:
+            self.solid.set_moves(self.program.moves)
+            self.solid.set_heightmap(self.sim.hm)
+        # vor dem Abspielen das unbearbeitete Rohteil zeigen
+        self.sim.reset()
+        self.view.set_heightmap(self.sim.hm)
+        self.view3d.set_heightmap(self.sim.hm)
+        if self.solid is not None:
+            self.solid.set_heightmap(self.sim.hm)
         self._seeking = True
         self.position.setRange(0, len(self.program.moves))
-        self.position.setValue(len(self.program.moves))
+        self.position.setValue(0)
         self._seeking = False
         self._show_position()
+
+    def cell(self) -> float:
+        """Gewählte Toleranz = Rastergröße der Simulation in mm."""
+        return float(self.tolerance.currentData() or 0.25)
+
+    def _reload(self) -> None:
+        if self._last is not None:
+            self.load_gcode(*self._last)
+
+    def _apply_alpha(self) -> None:
+        """Transparenz-Schieber: 0 = deckend, 100 = unsichtbar."""
+        self.view.alpha = {k: 1.0 - s.value() / 100.0 for k, s in self.alpha.items()}
+        self.view.update()
+        if self.solid is not None:
+            self.solid.alpha = dict(self.view.alpha, paths=self.view.alpha["paths"] * 0.3)
+            self.solid.update()
 
     def mark_stale(self) -> None:
         if self.from_project:
@@ -283,44 +391,114 @@ class SimulationPage(QWidget):
         else:
             self.line_label.setText("")
         self.view.set_position(idx, self.sim.pos, self.sim.tool.diameter / 2)
+        self._show_spindle()
         if not self._seeking:
             self._seeking = True
             self.position.setValue(idx)
             self._seeking = False
 
+    def _show_spindle(self) -> None:
+        pos = self.sim.pos if self.sim is not None else None
+        if pos is None:
+            self.spindle_label.setText("")
+            return
+        machine = self.machine_pos(pos) if self.machine_pos is not None else None
+        if machine is not None:
+            self.spindle_label.setText(texts.SIM_SPINDLE_MACHINE.format(
+                x=machine[0], y=machine[1], z=machine[2]))
+        else:
+            self.spindle_label.setText(texts.SIM_SPINDLE_WORK.format(x=pos[0], y=pos[1], z=pos[2]))
+
+    def _set_playing(self, on: bool) -> None:
+        self.play_button.setIcon(icon("sim_pause" if on else "sim_play"))
+        self.play_button.setText(texts.SIM_PAUSE if on else texts.SIM_START)
+        self.play_button.setToolTip(self.play_button.text())
+
+    def _solid_failed(self) -> None:
+        """OpenGL ging doch nicht: einfache 3D-Ansicht statt der Volumensimulation."""
+        if self.solid is None:
+            return
+        self.views.removeTab(self.views.indexOf(self.solid))
+        corner = self.views.cornerWidget()
+        if corner is not None:
+            corner.hide()
+        self.solid.deleteLater()
+        self.solid = None
+        self.views.addTab(self.view3d, texts.SIM_VIEW_3D)
+        self.views.setCurrentWidget(self.view3d)
+        self._redraw()
+
+    def show_3d(self) -> None:
+        """3D-Ansicht zeigen (Rohteil mit allen Taschen)."""
+        self.views.setCurrentWidget(self.solid if self.solid is not None else self.view3d)
+
     def _redraw(self) -> None:
         if self.sim is not None:
             self.view.set_heightmap(self.sim.hm)
+            if self.views.currentWidget() is self.view3d:
+                self.view3d.set_heightmap(self.sim.hm)
+            if self.solid is not None:
+                self.solid.set_heightmap(self.sim.hm)
+                self.solid.set_tool(self.sim.tool, self.sim.pos)
         self._show_position()
 
     def rewind(self) -> None:
         self.timer.stop()
-        self.play_button.setText(texts.SIM_START)
+        self._set_playing(False)
         if self.sim is not None:
             self.sim.reset()
             self.view.mark = None
         self._redraw()
 
     def toggle_play(self) -> None:
-        if self.timer.isActive():
+        if self.timer.isActive() or self._waiting:
             self.timer.stop()
-            self.play_button.setText(texts.SIM_START)
+            self._waiting = False
+            self._set_playing(False)
             return
         if self.sim is not None and self.sim.done:
             self.sim.reset()
+        if self.sim is not None:
+            self.sim.hold_tool_changes = self.sequence is not None
+        self._resume()
+
+    def _resume(self) -> None:
+        self._waiting = False
+        self.clock.start()
         self.timer.start()
-        self.play_button.setText(texts.SIM_PAUSE)
+        self._set_playing(True)
+
+    def _wait_for_machine(self, event: str, tool: int) -> None:
+        """Abspielen ruht, solange die Maschine (nur Simulation) fährt bzw. gefragt wird."""
+        assert self.sequence is not None
+        self.timer.stop()
+        self._waiting = True
+        sim = self.sim
+
+        def go_on() -> None:
+            if not self._waiting:
+                return  # inzwischen angehalten
+            if event == "tool" and sim is not None:
+                sim.take_tool_change()
+                self._redraw()
+            self._resume()
+
+        def finished() -> None:
+            self._waiting = False
+            self._set_playing(False)
+
+        self.sequence(event, tool, go_on if event == "tool" else finished)
 
     def single_step(self) -> None:
         self.timer.stop()
-        self.play_button.setText(texts.SIM_START)
+        self._set_playing(False)
         if self.sim is not None:
             self.sim.step(1)
         self._redraw()
 
     def to_end(self) -> None:
         self.timer.stop()
-        self.play_button.setText(texts.SIM_START)
+        self._set_playing(False)
         if self.sim is not None:
             self.sim.step(len(self.program.moves) + 1)
         self._redraw()
@@ -332,23 +510,36 @@ class SimulationPage(QWidget):
 
     def _tick(self) -> None:
         sim = self.sim
+        if sim is not None and self.sequence is not None and sim.hold_tool_changes:
+            change = sim.pending_tool_change
+            if change is not None:
+                self._wait_for_machine("tool", change.tool)
+                return
+            if sim.done:
+                sim.hold_tool_changes = False
+                self._wait_for_machine("end", 0)
+                return
         if sim is None or sim.done:
             self.timer.stop()
-            self.play_button.setText(texts.SIM_START)
+            self._set_playing(False)
             return
-        budget = self.mm_per_tick()
-        while budget > 0 and not sim.done:
-            m = sim.moves[sim.index]
-            if isinstance(m, (Rapid, Linear, ArcXY)):
-                budget -= max(move_length(sim.pos, m), 0.01) * (0.2 if isinstance(m, Rapid) else 1)
-            sim.step(1)
+        # lief viel zu langsam – zählt jetzt die echte Zeit, auch
+        # wenn das Zeichnen (Maschine in 3D) länger als ein Takt dauert
+        ticks = self.clock.restart() / TICK_MS if self.clock.isValid() else 1.0
+        sim.advance(self.mm_per_tick() * min(max(ticks, 1.0), 10.0))
         self._redraw()
+        message = self.collision_check() if self.collision_check is not None else ""
+        if message:
+            # bei Kollision anhalten, Teile werden rot
+            self.timer.stop()
+            self._set_playing(False)
+            self.collision_found.emit(message)
 
     def _seek(self, value: int) -> None:
         if self._seeking or self.sim is None:
             return
         self.timer.stop()
-        self.play_button.setText(texts.SIM_START)
+        self._set_playing(False)
         self.sim.run_to(value)
         self._redraw()
 
@@ -357,7 +548,7 @@ class SimulationPage(QWidget):
         if not isinstance(w, CheckWarning) or self.sim is None:
             return
         self.timer.stop()
-        self.play_button.setText(texts.SIM_START)
+        self._set_playing(False)
         if w.index >= 0:
             self.sim.run_to(w.index + 1)
             self.view.mark = Vec2(w.x, w.y)

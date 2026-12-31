@@ -12,7 +12,7 @@ from pytestqt.qtbot import QtBot
 from openmill.cam.tools import Tool
 from openmill.core.vec import Vec2
 from openmill.ui import texts
-from openmill.ui.main_window import PROJECT_TAB, TOOLS_TAB, MainWindow
+from openmill.ui.main_window import PROJECT_TAB, TOOLS_TAB, MainWindow, page_widget
 from openmill.ui.tool_preview import tool_outline
 
 
@@ -28,15 +28,24 @@ def window(qtbot: QtBot, tmp_path: Path) -> Iterator[MainWindow]:
 
 
 def test_pages_are_in_their_tabs(window: MainWindow) -> None:
-    assert window.tabs.widget(PROJECT_TAB) is window.project_page
-    assert window.tabs.widget(TOOLS_TAB) is window.tools_page
+    assert window.project_page.window() is window.project_window
+    assert window.tabs.widget(PROJECT_TAB) is not window.project_page
+    assert page_widget(window.tabs, TOOLS_TAB) is window.tools_page
 
 
 def test_library_seeded_and_listed(window: MainWindow, tmp_path: Path) -> None:
     assert (tmp_path / "daten" / "tools" / "T01.json").exists()
     page = window.tools_page
-    assert page.table.rowCount() == 2
+    # T01, T02 + 7 vhf-Schaumstofffräser (10/6/3 mm), einmalig übernommen
+    assert page.table.rowCount() == 9
     assert page.current_id == "T01"
+    vhf = [t for t in window.store.tools.values() if t.supplier == "vhf"]
+    assert len(vhf) == 7 and {t.diameter for t in vhf} == {10.0, 6.0, 3.0}
+    t = next(t for t in vhf if t.article == "DS-FO-1000-10-400-0700-100")
+    assert (t.flute_length, t.reach, t.total_length, t.flutes) == (40.0, 70.0, 100.0, 3)
+    window.store.remove_tool(t.id)
+    window.store.reload()  # gelöschte kommen nicht wieder
+    assert len([t for t in window.store.tools.values() if t.supplier == "vhf"]) == 6
     assert page.diameter.value() == 10.0
 
 
@@ -66,23 +75,23 @@ def test_renumber_conflict_and_move(window: MainWindow, tmp_path: Path) -> None:
     page.number.setValue(2)  # T02 gibt es schon
     assert not page.save()
     assert "T2" in messages[-1]
-    page.number.setValue(5)
+    page.number.setValue(20)
     assert page.save()
     folder = tmp_path / "daten" / "tools"
-    assert (folder / "T05.json").exists() and not (folder / "T01.json").exists()
-    assert page.current_id == "T05"
+    assert (folder / "T20.json").exists() and not (folder / "T01.json").exists()
+    assert page.current_id == "T20"
 
 
 def test_new_copy_delete(window: MainWindow, tmp_path: Path) -> None:
     page = window.tools_page
     folder = tmp_path / "daten" / "tools"
     page.new_tool()
-    assert page.current_id == "T03" and (folder / "T03.json").exists()
+    assert page.current_id == "T10" and (folder / "T10.json").exists()
     page.copy_tool()
-    assert page.current_id == "T04"
+    assert page.current_id == "T11"
     page.delete_tool(confirm=False)
-    assert not (folder / "T04.json").exists()
-    assert page.table.rowCount() == 3
+    assert not (folder / "T11.json").exists()
+    assert page.table.rowCount() == 10
 
 
 def test_rpm_limited_by_machine(window: MainWindow) -> None:
@@ -102,17 +111,18 @@ def test_machine_warning_in_status_bar(window: MainWindow, tmp_path: Path) -> No
                    max_rpm=24000, max_feed=10000, rapid_feed=30000)
     window.project_page.save_machine(full)
     assert not window.machine_warning.isVisibleTo(window)
-    data = json.loads((tmp_path / "daten" / "machines" / "haas.json").read_text("utf-8"))
+    data = json.loads((tmp_path / "daten" / "machines" / "haase_al1290.json").read_text("utf-8"))
     assert data["max_rpm"] == 24000
 
 
 def test_stock_frame_follows_fields(window: MainWindow) -> None:
     page = window.project_page
-    assert window.canvas.stock_rect == (Vec2(0, -300), Vec2(420, 0))
+    # Nullpunkt wie an der Maschine links unten
+    assert window.canvas.stock_rect == (Vec2(0, 0), Vec2(420, 300))
     page.length.setValue(500.0)
-    page.origin.setCurrentIndex(page.origin.findData("bottom_left"))
+    page.origin.setCurrentIndex(page.origin.findData("top_left"))
     assert window.project.stock.size[0] == 500.0
-    assert window.canvas.stock_rect == (Vec2(0, 0), Vec2(500, 300))
+    assert window.canvas.stock_rect == (Vec2(0, -300), Vec2(500, 0))
     assert window.is_modified()
 
 
@@ -142,3 +152,17 @@ def test_tool_outline(kind: str) -> None:
     assert max(abs(x) for x, _ in pts) == pytest.approx(4.0)
     assert max(y for _, y in pts) == pytest.approx(60.0)
     assert min(y for _, y in pts) == pytest.approx(0.0)
+
+
+def test_tools_page_has_done_button(window: MainWindow) -> None:
+    """Fertig-Knopf oben rechts."""
+    from PySide6.QtWidgets import QPushButton
+
+    from openmill.ui.main_window import DRAW_TAB, TOOLS_TAB
+
+    window.show_tools()
+    assert window.tabs.currentIndex() == TOOLS_TAB
+    done = window.tabs.currentWidget().findChild(QPushButton, "page_done")
+    assert done is not None and done.isVisible()
+    done.click()
+    assert window.tabs.currentIndex() == DRAW_TAB

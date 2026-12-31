@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=OpenMill
+Name=Lightchip
 GenericName=CAD/CAM
 Comment=Zeichnen, Fräsbahnen und G-Code
 Exec=openmill %f

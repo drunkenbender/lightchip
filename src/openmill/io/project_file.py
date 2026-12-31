@@ -16,14 +16,17 @@ im Projekt (ab M7).
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from openmill.cam.datafiles import DataFileError
+from openmill.cam.fixtures import Fixture, fixture_from_dict, fixture_to_dict
+from openmill.cam.machine import DEFAULT_MACHINE, machine_id
 from openmill.cam.operations import Operation, op_from_dict, op_to_dict
-from openmill.cam.stock import Stock
+from openmill.cam.stock import DEFAULT_STOCK_COLOR, Stock
 from openmill.core.document import DocState, Document, Layer
 from openmill.core.entities import Arc, Circle, Entity, Line, Polyline
 from openmill.core.vec import Vec2
@@ -57,11 +60,16 @@ class Project:
 
     name: str = "Neues Projekt"
     units: str = "mm"
-    machine: str = "haas"
+    machine: str = DEFAULT_MACHINE
     stock: Stock = field(default_factory=Stock)
     document: Document = field(default_factory=Document)
     background_image: BackgroundImage | None = None
     operations: list[Operation] = field(default_factory=list)
+    fixtures: list[Fixture] = field(default_factory=list)
+    """Spannmittel (Vakuumtisch, Schraubstock, Spanneisen)."""
+    sim_work_zero: tuple[float, float, float] | None = None
+    """Werkstücknullpunkt in Maschinenkoordinaten – nur für Simulation und
+    Anschauung, nie im G-Code (der Nullpunkt wird an cncGraF gesetzt)."""
 
 
 # ---------------------------------------------------------------------------
@@ -162,6 +170,7 @@ def project_to_dict(project: Project) -> dict[str, Any]:
             "size": [_num(x) for x in s.size],
             "origin": s.origin,
             "material": s.material,
+            "color": s.color,
         },
         "layers": [
             {
@@ -184,7 +193,20 @@ def project_to_dict(project: Project) -> dict[str, Any]:
             "visible": bg.visible,
         }
     data["entities"] = [entity_to_dict(e) for e in project.document.entities]
+    ids = {e.id for e in project.document.entities}
+    depths = {k: _num(v) for k, v in project.document.state.depths if k in ids}
+    if depths:
+        data["depths"] = depths
+    sides = {k: [a, b] for k, a, b in project.document.state.tool_sides if k in ids}
+    if sides:
+        data["tool_sides"] = sides
     data["operations"] = [op_to_dict(op) for op in project.operations]
+    if project.sim_work_zero is not None:
+        data["sim_work_zero"] = [_num(v) for v in project.sim_work_zero]
+    if project.fixtures:
+        data["fixtures"] = [
+            {k: (_num(v) if isinstance(v, float) else v) for k, v in fixture_to_dict(f).items()}
+            for f in project.fixtures]
     return data
 
 
@@ -196,7 +218,7 @@ def project_from_dict(data: dict[str, Any]) -> Project:
     if version > FORMAT_VERSION:
         raise ProjectFileError(
             f"Die Datei hat Formatversion {version}, dieses Programm kennt nur bis "
-            f"{FORMAT_VERSION}. Bitte OpenMill aktualisieren."
+            f"{FORMAT_VERSION}. Bitte Lightchip aktualisieren."
         )
     try:
         st = data.get("stock", {})
@@ -204,8 +226,9 @@ def project_from_dict(data: dict[str, Any]) -> Project:
         stock = Stock(
             type=str(st.get("type", "box")),
             size=(float(size[0]), float(size[1]), float(size[2])),
-            origin=str(st.get("origin", "top_left")),
+            origin=str(st.get("origin", "bottom_left")),
             material=str(st.get("material", "MDF")),
+            color=str(st.get("color", DEFAULT_STOCK_COLOR)),
         )
         layers = tuple(
             Layer(
@@ -218,6 +241,10 @@ def project_from_dict(data: dict[str, Any]) -> Project:
             for layer in data.get("layers", [])
         )
         entities = tuple(entity_from_dict(e) for e in data.get("entities", []))
+        depths = tuple(sorted((str(k), float(v)) for k, v in data.get("depths", {}).items()
+                              if float(v) > 0))
+        tool_sides = tuple(sorted((str(k), str(v[0]), str(v[1]))
+                                  for k, v in data.get("tool_sides", {}).items()))
         bg_data = data.get("background_image")
         bg = None
         if bg_data is not None:
@@ -229,7 +256,7 @@ def project_from_dict(data: dict[str, Any]) -> Project:
                 rotation=float(bg_data.get("rotation", 0.0)),
                 visible=bool(bg_data.get("visible", True)),
             )
-    except (KeyError, TypeError, IndexError) as exc:
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
         raise ProjectFileError(f"Projektdatei fehlerhaft: {exc}") from None
 
     doc = Document(layers) if layers else Document()
@@ -240,20 +267,34 @@ def project_from_dict(data: dict[str, Any]) -> Project:
     ids = [e.id for e in entities]
     if len(set(ids)) != len(ids):
         raise ProjectFileError("Element-IDs sind nicht eindeutig.")
-    doc.reset(DocState(doc.layers, entities))
+    known = set(ids)
+    doc.reset(DocState(doc.layers, entities, tuple(d for d in depths if d[0] in known),
+                       tuple(t for t in tool_sides if t[0] in known)))
+    try:
+        fixtures = [fixture_from_dict(d) for d in data.get("fixtures", [])]
+        zero_data = data.get("sim_work_zero")
+        sim_zero = None if zero_data is None else (
+            float(zero_data[0]), float(zero_data[1]), float(zero_data[2]))
+    except (TypeError, ValueError, AttributeError, IndexError) as exc:
+        raise ProjectFileError(f"Spannmittel oder Simulations-Nullpunkt fehlerhaft: {exc}"
+                               ) from None
     try:
         operations = [op_from_dict(d) for d in data.get("operations", [])]
     except DataFileError as exc:
         raise ProjectFileError(str(exc)) from None
+    except TypeError as exc:
+        raise ProjectFileError(f"Projektdatei fehlerhaft: {exc}") from None
 
     return Project(
         name=str(data.get("name", "")),
         units=str(data.get("units", "mm")),
-        machine=str(data.get("machine", "haas")),
+        machine=machine_id(str(data.get("machine", DEFAULT_MACHINE))),
         stock=stock,
         document=doc,
         background_image=bg,
         operations=operations,
+        fixtures=fixtures,
+        sim_work_zero=sim_zero,
     )
 
 
@@ -269,8 +310,26 @@ def dumps(project: Project) -> str:
 
 
 def save_project(path: Path, project: Project) -> None:
-    """Projekt speichern (UTF-8, Zeilenende ``\\n``)."""
-    path.write_text(dumps(project), encoding="utf-8", newline="\n")
+    """Projekt speichern (UTF-8, Zeilenende ``\\n``).
+
+    Erst eine Hilfsdatei schreiben, dann umbenennen: Bricht das Speichern ab
+    (Strom weg, Platte voll), bleibt die bisherige Datei unversehrt.
+    """
+    text = dumps(project)
+    target = path.resolve()  # Verknüpfungen erhalten
+    tmp = target.with_name(target.name + ".tmp")
+    try:
+        with tmp.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            tmp.replace(target)
+        except PermissionError:
+            # Windows: OneDrive oder Virenscanner hält die Datei kurz fest
+            target.write_text(text, encoding="utf-8", newline="\n")
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def load_project(path: Path) -> Project:
@@ -281,6 +340,8 @@ def load_project(path: Path) -> Project:
         raise ProjectFileError(
             f"Projektdatei ist kein gültiges JSON (Zeile {exc.lineno}): {exc.msg}"
         ) from None
+    except UnicodeDecodeError:
+        raise ProjectFileError("Das ist keine OpenMill-Projektdatei (kein Text).") from None
     if not isinstance(data, dict):
         raise ProjectFileError("Projektdatei hat nicht den erwarteten Aufbau.")
     return project_from_dict(data)

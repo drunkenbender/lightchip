@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from openmill.cam.machine import Machine
-from openmill.cam.operations import Operation
+from openmill.cam.operations import Entry, Operation
 from openmill.cam.pocket import compute_pocket
 from openmill.cam.profile import compute_profile
 from openmill.cam.stock import Stock
@@ -248,7 +248,7 @@ def test_own_pocket_and_profile_have_no_rapid_or_plunge_problems() -> None:
     a = rectangle(Vec2(10, 10), Vec2(40, 40), "L")
     b = rectangle(Vec2(55, 55), Vec2(90, 90), "L")
     pk = Operation("p", "Taschen", type="pocket", tool="T01", geometry=("x",), depth=-10,
-                   stepdown=4)
+                   stepdown=4, entry=Entry("helix"))
     pr = Operation("k", "Kontur", type="profile", tool="T02", geometry=("x",), depth=-12,
                    stepdown=4, side="outside")
     contours = [a, b]
@@ -258,3 +258,28 @@ def test_own_pocket_and_profile_have_no_rapid_or_plunge_problems() -> None:
     # Taschen tauchen mit Helix ein; Konturen (wie in CAM) senkrecht – das wird gemeldet.
     pocket_only = read_gcode(generate("X", paths[:1], Machine(), {"T01": T10}))
     assert "plunge" not in kinds(pocket_only)
+
+
+def test_advance_in_small_steps_equals_full_run() -> None:
+    """Langsames Abspielen (mitten in Bewegungen) ergibt dasselbe Ergebnis wie am Stück."""
+    tool = Tool(id="T01", number=1, diameter=6.0, flute_length=30.0, max_stepdown=20.0)
+    stock = Stock(size=(100, 80, 20))
+    from openmill.cam.stock import stock_rect
+
+    lo, _hi = stock_rect(stock)
+    sq = rectangle(lo + Vec2(20, 20), lo + Vec2(60, 50), "L1")
+    op = Operation("op", "T", type="pocket", geometry=(sq.id,), depth=-5, stepdown=5)
+    moves = compute_pocket(op, [sq], tool, stock).moves
+    full = Simulator(moves, stock, {1: tool}, 0.5)
+    full.step(10**6)
+    slow = Simulator(moves, stock, {1: tool}, 0.5)
+    ticks = 0
+    positions = set()
+    while not slow.done:
+        slow.advance(3.7)
+        positions.add(slow.pos)
+        ticks += 1
+        assert ticks < 100000
+    assert len(positions) > 20  # das Werkzeug fährt sichtbar zwischen den Punkten
+    assert np.allclose(full.hm.z, slow.hm.z, atol=1e-4)
+    assert int(slow.hm.owner.max()) == 1 and slow.hm.take_dirty() is not None

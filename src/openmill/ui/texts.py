@@ -6,21 +6,11 @@ Neue Texte bitte hier eintragen, nicht direkt im Oberflächen-Code.
 
 from __future__ import annotations
 
-APP_TITLE = "OpenMill"
-WINDOW_TITLE = "OpenMill – CAD/CAM"
+APP_TITLE = "Lightchip"
+WINDOW_TITLE = "Lightchip – CAD/CAM"
 UNTITLED = "Unbenannt"
 
 # Reiter = Arbeitsschritte, in dieser Reihenfolge (wie im UI-Entwurf)
-TABS: tuple[str, ...] = (
-    "1 Projekt && Rohteil",  # && wird in Qt als einzelnes & angezeigt
-    "2 Bild vektorisieren",
-    "3 Zeichnen",
-    "4 Werkzeuge",
-    "5 Bearbeitungen",
-    "6 Simulation",
-    "7 G-Code ausgeben",
-)
-TAB_PLACEHOLDER = "Dieser Arbeitsschritt folgt in einem späteren Meilenstein."
 
 # Seitenleisten
 DOCK_OPERATIONS = "Bearbeitungen"
@@ -31,12 +21,12 @@ DOCK_PROPERTIES = "Eigenschaften"
 MENU_FILE = "&Datei"
 MENU_HELP = "&Hilfe"
 ACTION_QUIT = "&Beenden"
-ACTION_ABOUT = "Ü&ber OpenMill"
+ACTION_ABOUT = "Ü&ber Lightchip"
 ACTION_EXAMPLE = "&Beispielprojekt öffnen"
 ABOUT_TEXT = (
-    "<b>OpenMill</b> {version}<br>"
+    "<b>Lightchip</b> {version}<br>"
     "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, "
-    "G-Code für Haas.<br><br>"
+    "G-Code für die HAASE-Fräsen (cncGraF).<br><br>"
     "Sicherheit: Jeder G-Code wird vor dem ersten Lauf simuliert und an der "
     "Maschine zuerst in der Luft mit reduziertem Eilgang gefahren."
 )
@@ -57,7 +47,7 @@ ACTION_TOOLBARS_RESET = "Werkzeugleisten &zurücksetzen"
 BAR_FILE = "Datei"
 BAR_NC = "NC: Arbeitsschritte"
 NC_TOOLS = "Werkzeuge"
-NC_TOOLS_TIP = "Werkzeuge und Schnittdaten (Reiter 4)"
+NC_TOOLS_TIP = "Werkzeugbibliothek und Schnittdaten (nochmal klicken: zurück zur Zeichnung)"
 NC_POCKET = "Tasche"
 NC_POCKET_TIP = "Neue Tasche aus den ausgewählten Konturen"
 NC_PROFILE = "Konturfräsen"
@@ -65,9 +55,9 @@ NC_PROFILE_TIP = "Neue Konturbearbeitung aus den ausgewählten Konturen"
 NC_COMPUTE = "Berechnen"
 NC_COMPUTE_TIP = "Alle veralteten Fräsbahnen neu berechnen"
 NC_SIM = "Simulation"
-NC_SIM_TIP = "Simulation mit Materialabtrag (Reiter 6)"
+NC_SIM_TIP = "Simulation mit Materialabtrag"
 NC_GCODE = "G-Code"
-NC_GCODE_TIP = "G-Code erzeugen und speichern (Reiter 7)"
+NC_GCODE_TIP = "G-Code erzeugen und speichern"
 ACTION_NEW = "&Neu"
 ACTION_OPEN = "Ö&ffnen …"
 ACTION_SAVE = "&Speichern"
@@ -80,7 +70,7 @@ ACTION_REDO = "&Wiederholen"
 ACTION_DELETE = "&Löschen"
 ACTION_SELECT_ALL = "&Alles auswählen"
 ACTION_ZOOM_ALL = "&Zoom Alles"
-FILTER_PROJECT = "OpenMill-Projekt (*.omp)"
+FILTER_PROJECT = "Lightchip-Projekt (*.omp)"
 FILTER_DXF = "DXF-Zeichnung (*.dxf)"
 TITLE_OPEN = "Projekt öffnen"
 TITLE_SAVE = "Projekt speichern"
@@ -164,9 +154,10 @@ P_CORNER_2 = "Gegenüberliegende Ecke angeben"
 P_WIDTH = "Breite (X) eingeben"
 P_HEIGHT = "Höhe (Y) eingeben"
 P_CORNER_RADIUS = "Eckenradius eingeben"
-P_SLOT_C1 = "Mittelpunkt der ersten Rundung angeben"
-P_SLOT_C2 = "Mittelpunkt der zweiten Rundung angeben"
-P_SLOT_WIDTH = "Breite des Langlochs eingeben oder Punkt am Rand klicken"
+P_SLOT_C1 = "Anfang: Mitte der ersten Rundung anklicken (oder X,Y eintippen)"
+P_SLOT_C2 = ("Ende: Mitte der zweiten Rundung anklicken – oder Länge Mitte bis Mitte "
+             "eintippen, z. B. @100<0 (F3 = gerade)")
+P_SLOT_WIDTH = "Breite eintippen (z. B. 25) – oder auf den gewünschten Rand klicken"
 P_SIDES = "Anzahl der Ecken eingeben"
 P_POLY_CORNER = "Eckpunkt angeben"
 
@@ -189,10 +180,15 @@ LAYER_COL_TIPS = (
     "Doppelklick zum Umbenennen",
     "Ebene anzeigen oder ausblenden",
     "Gesperrte Elemente lassen sich nicht wählen oder ändern",
-    "Hilfslinien werden nie gefräst",
 )
+LAYER_STOCK = "Rohteil"
+LAYER_STOCK_TIP = "Rohteil in Zeichnung und 3D-Ansicht zeigen oder ausblenden"
 
 # Eigenschaften-Panel
+ACT_SNAP_BAR = "Fangleiste"
+ACT_SNAP_BAR_TIP = "Leiste mit den Objektfängen unten ein- oder ausblenden"
+PAGE_DONE = "Fertig – zurück zur Zeichnung"
+PAGE_DONE_TIP = "Geänderte Werte werden vorher gespeichert."
 PROP_NONE = "Nichts ausgewählt."
 PROP_MANY = "{count} Elemente ausgewählt."
 PROP_TYPE = {"Line": "Linie", "Arc": "Bogen", "Circle": "Kreis", "Polyline": "Polylinie"}
@@ -211,6 +207,19 @@ PROP_POINTS = "Punkte"
 PROP_CLOSED = "geschlossen"
 PROP_OPEN = "offen"
 PROP_SIZE = "Größe"
+PROP_START_X = "Anfang X"
+PROP_START_Y = "Anfang Y"
+PROP_END_X = "Ende X"
+PROP_END_Y = "Ende Y"
+PROP_ANGLE = "Winkel °"
+PROP_CENTER_X = "Mitte X"
+PROP_CENTER_Y = "Mitte Y"
+PROP_DIAMETER = "Durchmesser"
+PROP_START_ANGLE = "Startwinkel °"
+PROP_END_ANGLE = "Endwinkel °"
+PROP_POS_X = "Lage X (links)"
+PROP_POS_Y = "Lage Y (unten)"
+PROP_HINT = "Werte eintippen und Enter drücken – Rückgängig geht mit Strg+Z."
 MSG_GRIP_IMPOSSIBLE = "Diese Form ist so nicht möglich."
 
 # Fangen (M3)
@@ -233,26 +242,41 @@ SNAP_TIPS = {
     "auto": "End-, Mittel-, Zentrums- und Schnittpunkte zugleich",
     "ortho": "Nur waagerecht oder senkrecht zum letzten Punkt",
     "grid": "Auf das sichtbare Raster",
-    "end": "Anfang und Ende jedes Teilstücks",
-    "middle": "Mitte; mit „Teilung“ auch Drittel-, Viertelpunkte …",
-    "center": "Mittelpunkt von Kreisen und Bögen (Zeiger auf die Rundung)",
-    "intersection": "Schnittpunkt zweier Elemente",
-    "tangent": "Berührpunkt vom letzten Punkt an einen Kreis oder Bogen",
+    "end": "Start- oder Endpunkt einer Linie, eines Bogens oder Teilstücks",
+    "middle": ("Mittelpunkt einer Linie oder eines Bogens; "
+               "mit „Mitte teilen in“ auch Drittel-, Viertelpunkte …"),
+    "center": "Zentrum eines Kreises oder beliebigen Bogens (Zeiger auf die Rundung)",
+    "intersection": "Schnittpunkt zweier Linien, Bögen oder Kreise",
+    "tangent": "Tangential fangen: Berührpunkt vom letzten Punkt an einen Kreis oder Bogen",
     "perpendicular": "Lotfußpunkt vom letzten Punkt auf ein Element",
     "parallel": "Richtung parallel zu einer Linie der Zeichnung",
     "on_entity": "Beliebiger Punkt auf einem Element",
     "distance": "Punkt im eingestellten Abstand vom Ende eines Elements",
 }
-SNAP_DIVISIONS = "Teilung"
-SNAP_DISTANCE = "Abstand"
-REL_ZERO_SET = "Nullpunkt setzen"
-REL_ZERO_SET_TIP = "Nächster Klick setzt den relativen Nullpunkt (Bezug für @-Eingaben)"
-REL_ZERO_LOCK = "Nullpunkt sperren"
+SNAP_DIVISIONS = "Mitte teilen in"
+SNAP_DIVISIONS_TIP = (
+    "Gehört zum Fang „Mitte“ (F7): 2 = Mittelpunkt, 3 = Drittelpunkte, 4 = Viertelpunkte …")
+SNAP_DISTANCE = "Abstand auf Element"
+SNAP_DISTANCE_TIP = (
+    "Gehört zum Fang „Abstand“: fängt den Punkt, der so weit vom nächsten Endpunkt\n"
+    "des Elements entfernt liegt (z. B. Bohrung 10 mm von der Ecke).")
+REL_ZERO_SET = "Rel. Nullpunkt\nsetzen"
+REL_ZERO_SET_TIP = (
+    "Hilfs-Nullpunkt zum Zeichnen: Nächster Klick legt ihn fest.\n"
+    "Eingaben mit @ (z. B. @10,0) zählen dann ab diesem Punkt.\n"
+    "Hat nichts mit dem Nullpunkt der Maschine oder des Werkstücks zu tun.")
+REL_ZERO_LOCK = "Rel. Nullpunkt\nfesthalten"
 REL_ZERO_LOCK_TIP = (
     "Gesperrt: @-Eingaben beziehen sich immer auf den relativen Nullpunkt. "
     "Offen: auf den letzten Punkt."
 )
 MSG_REL_ZERO = "Relativer Nullpunkt: {x} | {y}"
+INPUT_CAPTION = "<b>Eingabe:</b>"
+INPUT_PLACEHOLDER_POINT = "Punkt: 30,40  oder  @10,0  oder  @50<90 – dann Enter"
+INPUT_PLACEHOLDER_SELECT = "Elemente anklicken oder Rahmen ziehen"
+INPUT_EXAMPLE_POINT = "  (klicken oder z. B. 30,40)"
+INPUT_EXAMPLE_NUMBER = "  (Zahl, dann Enter)"
+INPUT_PLACEHOLDER_NUMBER = "Zahl hier eintippen (z. B. 5) – dann Enter"
 P_REL_ZERO = "Punkt für den relativen Nullpunkt anklicken"
 
 # Tastenbelegung
@@ -268,9 +292,47 @@ SHORTCUTS_DUPLICATE = "Die Taste {key} ist mehrfach belegt: {names}."
 # Bearbeiten (M4)
 MSG_DONE = "{what}: erledigt."
 MSG_NEED_SELECTION = "Bitte zuerst die Elemente auswählen, dann „{what}“ wählen."
+P_GATHER = (
+    "Elemente anklicken ({count} gewählt) – <b>rechte Maustaste</b> oder Enter: Auswahl fertig"
+)
 GROUP_MODIFY = "Ändern"
 GROUP_TRIM = "Trimmen"
 GROUP_CONTOUR = "Kontur"
+GROUP_EXTRA = "Zusatz"
+CORNER_RADIUS = "Radius"
+CORNER_D1 = "Erster Abstand"
+CORNER_D2 = "Zweiter Abstand"
+CORNER_GROUP = "Ecken"
+CORNER_SINGLE = "Einzeln (Ecken nacheinander anklicken)"
+CORNER_ALL = "Alle (ganze Konturen wählen, wo das Testwerkzeug passt)"
+CORNER_RELIEF = "Ecken ausstellen"
+CORNER_RELIEF_TIP = ("Statt einer Rundung bekommt die Ecke eine Freimachung mit dem Radius, "
+                     "damit z. B. eine Kiste mit scharfen Ecken in die Tasche passt.")
+P_CORNER_PICK = "Ecke anklicken (Konturzug) bzw. erstes Element; rechte Maustaste beendet"
+P_CORNER_SECOND = "Zweites Element anklicken"
+MSG_CORNERS_DONE = "{what}: {count} Ecke(n) bearbeitet."
+MSG_CORNERS_NONE = "{what}: an keiner Ecke passt das Testwerkzeug."
+OP_PICK_AFTER = ("{kind}: Konturen anklicken oder mit Rahmen wählen, "
+                 "rechte Maustaste legt die Bearbeitung an.")
+SIM_SPINDLE_MACHINE = "Spindel X {x:.1f}  Y {y:.1f}  Z {z:.1f} (Maschine)"
+SIM_SPINDLE_WORK = "Werkzeug X {x:.1f}  Y {y:.1f}  Z {z:.1f}"
+SIM_TOOL_ASK_TITLE = "Werkzeugwechsel"
+SIM_TOOL_ASK = "Werkzeug T{number} eingelegt?\n{name}"
+SIM_TOOL_MEASURE = "Werkzeug messen"
+SIM_TOOL_START = "Fräsvorgang starten"
+SIM_TOOL_STOPPED = "Simulation am Werkzeugwechsel angehalten."
+TOOL_EXPLODE = "Konturzug aufbrechen"
+MSG_EXPLODED = "{count} Kontur(en) in {parts} Einzelelemente aufgebrochen."
+TOOL_DELETE = "Löschen"
+TOOL_MEASURE = "Messen"
+P_MEASURE_1 = "Ersten Punkt zum Messen angeben"
+P_MEASURE_2 = "Zweiten Punkt angeben (rechte Maustaste oder Esc beendet)"
+MSG_MEASURE = "Abstand {d} mm   ΔX {dx} mm   ΔY {dy} mm   Winkel {a}°"
+RGROUP_MEASURE = "Messen"
+P_ISECT_1 = "Schnittpunkt: erstes Element anklicken"
+P_ISECT_2 = "Schnittpunkt: zweites Element anklicken"
+MSG_ISECT_NONE = "Die beiden Elemente schneiden sich nicht."
+MSG_ISECT_NO_POINT = "Schnittpunktfang geht nur, während ein Befehl einen Punkt verlangt."
 BAR_KEYS = {"Linie": "line", "Kreis": "circle", "Bogen": "arc", "Rechteck": "rect",
             "Formen": "shapes", "Ändern": "modify", "Trimmen": "trim", "Kontur": "contour"}
 """Stabile Namen der Leisten (für das Speichern der Lage)."""
@@ -306,13 +368,34 @@ CORNER_RADIUS_TIP = "Boolesche Operationen: Ecken des Ergebnisses abrunden (0 = 
 P_BASE_POINT = "Basispunkt angeben"
 P_TARGET_POINT = "Zielpunkt angeben"
 P_ROTATE_CENTER = "Drehpunkt angeben"
-P_ROTATE_ANGLE = "Drehwinkel eingeben (+ gegen den Uhrzeigersinn) oder Richtung klicken"
+P_ROTATE_ANGLE = "Drehwinkel eingeben (+ im Uhrzeigersinn) oder Richtung klicken"
 P_MIRROR_1 = "Ersten Punkt der Spiegelachse angeben"
 P_MIRROR_2 = "Zweiten Punkt der Spiegelachse angeben"
 P_SCALE_FACTOR = "Faktor eingeben (z. B. 2 oder 0,5)"
 P_ARRAY_COUNT = "Anzahl Stück insgesamt eingeben"
 P_ARRAY_NEXT = "Lage des zweiten Stücks angeben (Abstand zum Basispunkt)"
 P_PICK_CUTTER = "Schneidkante anklicken"
+P_PICK_CUTTERS = "Schneidkanten anklicken, rechte Maustaste = fertig"
+P_PICK_BOUNDARIES = "Grenzen anklicken, rechte Maustaste = fertig"
+MSG_REVERSED = ("Zeichenrichtung von {count} Element(en) umgedreht – Anfang und Ende sind "
+                "getauscht, die Pfeile zeigen die neue Richtung.")
+TIP_REVERSE = ("Richtung umkehren: tauscht Anfang und Ende der gewählten Elemente.\n"
+               "Wichtig für offene Linien: Danach fräst der Fräser in der anderen\n"
+               "Richtung bzw. links und rechts sind vertauscht.")
+MACHINE_SENSOR = "Werkzeuglängensensor:"
+MACHINE_SPINDLE = "Spindel:"
+MACHINE_SPINDLE_HINT = "z. B. HF-Spindel 2,2 kW, ER20"
+MACHINE_SPINDLE_POWER = "Spindelleistung:"
+FIX_TITLE = "Spannmittel"
+FIX_COLUMNS = ("Art", "Name", "X", "Y", "Z unten", "Länge", "Breite", "Höhe")
+FIX_KIND_NAMES = {"vacuum": "Vakuumtisch", "vise": "Maschinenschraubstock",
+                  "clamp": "Spanneisen"}
+FIX_ADD = "+ {name}"
+FIX_REMOVE = "Entfernen"
+FIX_HINT = ("X/Y = linke untere Ecke in der Zeichnung, Z unten = Unterkante "
+            "(Z 0 ist die Oberseite des Rohteils). Spannmittel erscheinen in Zeichnung, "
+            "3D-Ansicht und Simulation.")
+ERR_EXTEND_KIND = "Verlängern geht nur mit Linien und Bögen."
 P_PICK_TRIM = "Zu entfernendes Stück anklicken"
 P_PICK_FIRST = "Erstes Element anklicken (Seite, die bleibt)"
 P_PICK_SECOND = "Zweites Element anklicken (Seite, die bleibt)"
@@ -351,8 +434,12 @@ VEC_THRESHOLD = "Schwellwert"
 VEC_INVERT = "Invertieren (helles Teil auf dunklem Grund)"
 VEC_MIN_AREA = "Mindestfläche"
 VEC_SMOOTH = "Glättung"
+VEC_REMOVE = "Bild entfernen"
+VEC_REMOVE_TIP = ("Bild aus der Zeichnung nehmen; die Konturen bleiben. "
+                  "Geht auch: Rahmen anklicken und Entf.")
+VEC_REMOVED = "Bild entfernt."
 VEC_SIMPLIFY = "Genauigkeit"
-VEC_MASK = "Schwarz-Weiß-Bild zeigen"
+
 VEC_RESULT = "{count} Kontur(en) gefunden."
 VEC_APPLY = "Konturen übernehmen"
 VEC_APPLY_TIP = "Die grünen Konturen kommen auf eine neue Ebene in die Zeichnung"
@@ -483,12 +570,34 @@ MACHINE_POST = "Postprozessor"
 MACHINE_ARC_MODE = "Bögen"
 MACHINE_DECIMALS = "Nachkommastellen"
 MACHINE_PROG_DIGITS = "Stellen Programmnummer"
-MACHINE_ZERO_HINT = "0 = noch nicht bekannt (OpenMill warnt dann)."
+MACHINE_ZERO_HINT = "0 = noch nicht bekannt (Lightchip warnt dann)."
 MACHINE_SAVED = "Maschine „{name}“ gespeichert."
 
 # --- M7: Bearbeitungen -----------------------------------------------------------
 OP_TYPE_NAMES = {"profile": "Kontur", "pocket": "Tasche"}
-SIDE_NAMES = {"outside": "außen", "inside": "innen", "on": "auf der Linie"}
+SIDE_NAMES = {"outside": "außen (geschlossene Kontur)", "inside": "innen (geschlossene Kontur)",
+              "on": "auf der Linie", "left": "links (offene Linie)",
+              "right": "rechts (offene Linie)"}
+DIRECTION_SENSE = {
+    ("outside", "climb"): "im Uhrzeigersinn",
+    ("outside", "conventional"): "gegen den Uhrzeigersinn",
+    ("inside", "climb"): "gegen den Uhrzeigersinn",
+    ("inside", "conventional"): "im Uhrzeigersinn",
+    ("left", "climb"): "in Zeichenrichtung",
+    ("left", "conventional"): "gegen die Zeichenrichtung",
+    ("right", "climb"): "gegen die Zeichenrichtung",
+    ("right", "conventional"): "in Zeichenrichtung",
+    ("on", "climb"): "in Zeichenrichtung",
+    ("on", "conventional"): "gegen die Zeichenrichtung",
+}
+"""Umlaufsinn je Seite und Fräsrichtung (rechtslaufende Spindel)."""
+SIDE_HINTS = {
+    "outside": "Fräser fährt außen um die Kontur, z. B. Teil oder Inlay ausschneiden.",
+    "inside": "Fräser fährt innen an der Kontur entlang.",
+    "on": "Werkzeugmitte genau auf der Linie (z. B. Gravur, Nut).",
+    "left": "Offene Linie: Fräser links neben der Linie (in Zeichenrichtung gesehen).",
+    "right": "Offene Linie: Fräser rechts neben der Linie (in Zeichenrichtung gesehen).",
+}
 DIRECTION_NAMES = {"climb": "Gleichlauf", "conventional": "Gegenlauf"}
 ENTRY_NAMES = {"helix": "Helix", "ramp": "Rampe", "plunge": "senkrecht"}
 LEAD_NAMES = {"arc": "Bogen", "tangent": "tangential", "perpendicular": "senkrecht",
@@ -497,7 +606,7 @@ OP_NEW_POCKET = "Neue Tasche"
 OP_NEW_PROFILE = "Neue Kontur"
 OP_DEFAULT_NAME = "{kind} {n}"
 OP_EDIT = "Ändern"
-OP_UPDATE = "Update"
+OP_UPDATE = "Neu berechnen"
 OP_UPDATE_ALL = "Alle neu berechnen"
 OP_DELETE = "Löschen"
 OP_COPY = "Kopieren"
@@ -513,6 +622,7 @@ OP_TOOL_MISSING = "{id} (fehlt in der Werkzeugbibliothek)"
 OP_STATE_OK = "✓"
 OP_STATE_STALE = "veraltet"
 OP_STATE_NEW = "nicht berechnet"
+OP_STATE_MISSING = "Kontur gelöscht"
 OP_STATE_WARN = "⚠"
 OP_NO_SELECTION = (
     "Keine Bearbeitung gewählt. Konturen im Bild rechts anklicken und "
@@ -559,11 +669,18 @@ SIM_SOURCE_FILE = "G-Code-Datei: {name}"
 SIM_OPEN_FILE = "G-Code-Datei öffnen …"
 SIM_OPEN_FILTER = "G-Code (*.anc *.nc *.mpf *.tap *.txt);;Alle Dateien (*)"
 SIM_USE_PROJECT = "Bearbeitungen simulieren"
-SIM_START = "▶ Start"
-SIM_PAUSE = "⏸ Pause"
+SIM_START = "Start"
+SIM_PAUSE = "Pause"
 SIM_STEP = "Einzelschritt"
-SIM_RESET = "⏮ Anfang"
-SIM_TO_END = "⏭ Bis Ende"
+SIM_RESET = "Zum Anfang"
+SIM_TO_END = "Bis Ende"
+SIM_TOLERANCE = "Toleranz"
+SIM_TOLERANCE_TIP = "Rastergröße der Simulation: fein = genauer, aber langsamer."
+SIM_TRANSPARENCY = "Transparenz"
+SIM_ALPHA_STOCK = "Rohteil"
+SIM_ALPHA_PATHS = "Fräsbahnen"
+SIM_ALPHA_TOOL = "Werkzeug"
+SIM_ALPHA_TIP = "Links deckend, rechts unsichtbar."
 SIM_SPEED = "Tempo"
 SIM_RUNTIME = "Laufzeit: {time}"
 SIM_RUNTIME_ASSUMED = " (Eilgang {rapid} mm/min angenommen)"
@@ -576,7 +693,7 @@ SIM_CHECKS = "Prüfungen"
 SIM_CHECKS_NONE = "Keine Auffälligkeiten gefunden."
 SIM_CHECKS_HINT = "Klick auf eine Meldung zeigt die Stelle."
 SIM_EMPTY = (
-    "Noch kein Programm. Lege im Reiter „5 Bearbeitungen“ Bearbeitungen an "
+    "Noch kein Programm. Lege im Reiter „NC-Pfade“ Bearbeitungen an "
     "oder öffne eine G-Code-Datei."
 )
 SIM_UNKNOWN_TOOLS = (
@@ -605,3 +722,413 @@ GC_OP_WARNING = "{name}: {text}"
 GC_MACHINE_MISSING = "Maschine: Werte fehlen ({fields}) – Verfahrweg und Drehzahl ungeprüft."
 GC_POST_ERROR = "Postprozessor: {error}"
 GC_STALE = "Bearbeitungen haben sich geändert – „G-Code erzeugen“ drücken."
+
+# --- Fräs-Vorlagen ----------------------------------------------------------------------
+DOCK_TEMPLATES = "Vorlagen"
+TPL_SEARCH = "Suchen, z. B. D06 T07"
+TPL_APPLY = "Auf gewählte Konturen anwenden"
+TPL_APPLY_TIP = (
+    "Erst Konturen in der Zeichnung anklicken, dann Vorlage doppelklicken oder hier klicken"
+)
+TPL_SAVE = "Als Vorlage speichern …"
+TPL_SAVE_TIP = (
+    "Die unter „Bearbeitungen“ gewählte Bearbeitung (mit allen Bearbeitungen derselben "
+    "Konturen) als Vorlage merken"
+)
+TPL_DELETE = "Löschen"
+TPL_NEW = "Neu …"
+TPL_NEW_TIP = "Neue Vorlage (Style) mit eigenen Schritten anlegen"
+TPL_EDIT = "Öffnen / Bearbeiten …"
+TPL_EDIT_TIP = "Vorlage öffnen: Name, Ordner und Schritte ändern (auch per Doppelklick)"
+TPL_COPY = "Kopieren"
+TPL_COPY_SUFFIX = " (Kopie)"
+TPLD_TITLE = "Vorlage „{name}“"
+TPLD_TITLE_NEW = "Neue Vorlage"
+TPLD_NAME = "Name:"
+TPLD_GROUP = "Ordner:"
+TPLD_STEPS = "Schritte (werden in dieser Reihenfolge angelegt):"
+TPLD_STEP = "{n}. {kind} – Fräser Ø{dia} – Tiefe {depth} mm – Aufmaß {leave} mm"
+TPLD_KIND_NAMES = {"pocket": "Tasche", "profile": "Schlichten"}
+TPLD_KIND = "Art:"
+TPLD_DIAMETER = "Fräserdurchmesser:"
+TPLD_DEPTH = "Frästiefe:"
+TPLD_LEAVE = "Aufmaß:"
+TPLD_MORE = "Weitere Einstellungen …"
+TPLD_MORE_TIP = "Zustellung, Anfahren, Drehzahl usw. im Bearbeitungsfenster einstellen."
+TPLD_ADD_STEP = "+ Schritt"
+TPLD_ADD_STEP_TIP = "Weiteren Schritt anhängen (z. B. erst Tasche, dann Schlichten)."
+TPLD_REMOVE = "Entfernen"
+TPLD_OK = "Speichern"
+TPLD_OK_TIP = "Als neue Vorlage speichern – die geöffnete bleibt unverändert."
+TPLD_OVERWRITE = "Überschreiben"
+TPLD_OVERWRITE_TIP = "Die geöffnete Vorlage durch diese Einstellungen ersetzen."
+TPLD_HINT = ("Das Werkzeug wird beim Anwenden über den Durchmesser gesucht. "
+             "Konturen wählt man erst beim Anwenden: Kontur anklicken, Vorlage anwenden.")
+TPLD_INCOMPLETE = "Bitte einen Namen eingeben und mindestens einen Schritt anlegen."
+TPL_GROUP_OTHER = "Sonstige"
+TPL_GROUP_OWN = "Eigene"
+TPL_NEED_GEOMETRY = (
+    "Erst Konturen in der Zeichnung anklicken, dann die Vorlage „{name}“ doppelklicken."
+)
+TPL_APPLIED = "Vorlage „{name}“ angewendet: {count} Bearbeitung(en) angelegt."
+TPL_TOOL_MISSING = "Kein Werkzeug mit Ø{dia} mm in der Werkzeugbibliothek. Schritt ausgelassen."
+TPL_NOTHING = "Vorlage „{name}“: kein passendes Werkzeug, nichts angelegt."
+TPL_SAVE_TITLE = "Als Vorlage speichern"
+TPL_SAVE_LABEL = "Name der Vorlage:"
+TPL_SAVE_NEED_OP = "Erst links unter „Bearbeitungen“ eine Bearbeitung anklicken."
+TPL_SAVED = "Vorlage „{name}“ gespeichert."
+TPL_DELETE_ASK = "Vorlage „{name}“ löschen?"
+
+# --- Fenster „Bearbeitung“ (Reiter mit Erklärbild) ----------------------------------------
+OPD_TITLE = "{kind}: {name}"
+OPD_TAB_GENERAL = "Allgemein"
+OPD_TAB_HEIGHTS = "Ebenen und Schnitte"
+OPD_TAB_DATA = "Bearbeitungsdaten"
+OPD_TAB_TOOL = "Werkzeug"
+OPD_OK = "OK"
+OPD_CANCEL = "Abbrechen"
+OPD_APPLY = "Übernehmen"
+OPD_TAKE_TIP = "Die in der Zeichnung gewählten Elemente werden die Konturen dieser Bearbeitung"
+OPD_SAFE_Z = "Freifahrebene (sichere Höhe)"
+OPD_CLEARANCE = "Sicherheitsebene über Oberfläche"
+OPD_TOP = "Oberfläche bei"
+OPD_TOP_VALUE = "Z 0 (Oberseite Rohteil)"
+OPD_DEPTH = "Zustellung bis (Endtiefe)"
+OPD_STEPDOWN = "Zustellung je Durchgang"
+OPD_PASSES = "Anzahl Zustellungen Z"
+OPD_STEPOVER = "Bahnabstand"
+OPD_LEAVE = "Aufmaß"
+OPD_ENTRY = "Eintauchen"
+OPD_SIDE = "Seite"
+OPD_LEAD = "Anfahren"
+OPD_TABS = "Haftstellen"
+OPD_TOOL_INFO = (
+    "T{number} – {name}\n"
+    "Durchmesser {dia} mm, {flutes} Schneiden\n"
+    "Drehzahl {rpm} 1/min\n"
+    "Vorschub {feed} mm/min, Eintauchen {feed_z} mm/min\n"
+    "Größte Zustellung {stepdown} mm\n\n"
+    "Werte ändern: Reiter „NC-Pfade“ → „Werkzeug definieren“."
+)
+OPD_NEW_HINT = "Neue {kind} angelegt. Einstellungen prüfen und mit OK berechnen."
+
+# --- Menüband (wie CAM) --------------------------------------------------------------
+DOCK_SIDE = "Projektmanager"
+PAGE_PROJECT = "Projekt && Rohteil"
+PAGE_IMAGE = "Bild vektorisieren"
+PAGE_DRAW = "Zeichnen"
+PAGE_TOOLS = "Werkzeuge"
+PAGE_SIM = "Simulation"
+PAGE_GCODE = "G-Code ausgeben"
+RIBBON_FILE = "Datei"
+RIBBON_PROJECT = "Projekt"
+RIBBON_EDIT = "Bearbeiten"
+RIBBON_VIEW = "Ansicht"
+RIBBON_GEOMETRY = "Geometrie"
+RIBBON_NC = "NC-Pfade"
+RIBBON_SIM = "Simulation"
+MACHINE_MODEL = "3D-Modell:"
+MACHINE_RAPID_Z = "Eilgang Z:"
+MACHINE_RAPID_Z_SAME = "wie X/Y"
+MACHINE_PARK = "Startpunkt (Maschinenkoord.):"
+JOG_TITLE = "Maschine fahren (nur Simulation)"
+JOG_HINT = ("Maschinenkoordinaten, Z 0 = unten. Bewegt nur die Maschine am "
+            "Bildschirm, nicht die echte Maschine.")
+JOG_STEP = "Schritt"
+JOG_TARGET = "Ziel anfahren (X, Y, Z):"
+JOG_RAPID = "Eilgang"
+JOG_FEED = "Vorschub"
+JOG_GO = "Fahren"
+JOG_STOP = "Stopp"
+JOG_PARK = "Startpunkt"
+JOG_POS = "Position: X {x:.1f}  Y {y:.1f}  Z {z:.1f} mm"
+JOG_POINTS = "Maschinenpunkte"
+JOG_POINTS_HINT = ("Nur für Simulation und Anschauung – kommt nicht in den G-Code. "
+                   "An der Maschine stellt cncGraF diese Punkte ein.")
+JOG_POINT_ZERO = "Werkstücknullpunkt (gilt fürs Projekt)"
+JOG_POINT_PARK = "Parkposition / Werkzeugwechsel"
+JOG_POINT_SENSOR = "Werkzeugmesspunkt (Längensensor)"
+JOG_TAKE = "← Position"
+JOG_TAKE_TIP = "Aktuelle Lage der Maschine als Punkt übernehmen"
+JOG_GOTO = "Anfahren"
+JOG_TAKE_AXIS = "↓ {axis}"
+JOG_TAKE_AXIS_TIP = "Aktuelle {axis}-Koordinate der Spindel ins Zielfeld übernehmen"
+JOG_ZERO_Z_TIP = ("Z liegt immer auf der Oberseite des Werkstücks; das Werkstück liegt auf "
+                  "dem T-Nutentisch. Der Wert ergibt sich aus Dicke und Ausspannlänge.")
+JOG_REF = "Referenz"
+JOG_REF_TIP = ("Wie die Referenzfahrt an der Maschine: X 0, Y 0, Z ganz oben (124). "
+               "Bei Z 0 ragt ein eingespannter Fräser in den Tisch.")
+MSG_COLLISION = ("Kollision! {parts} – Maschine bei X {x:.1f} Y {y:.1f} Z {z:.1f}. "
+                 "Angehalten, betroffene Teile sind rot.")
+JOG_NEED_MODEL = "Erst im Reiter Simulation „Maschine sichtbar“ einschalten."
+MACHINE_MODEL_NONE = "(keins)"
+MACHINE_MODEL_TIP = ("Ordner unter geometrie/maschinen im Datenordner mit den "
+                     "STL-Baugruppen der Maschine")
+ACT_GEOMETRY_FOLDER = "Ordner\nGeometrien"
+ACT_GEOMETRY_FOLDER_TIP = ("Ordner mit den austauschbaren STL-Dateien öffnen "
+                           "(Maschinen, Fräser, Spannmittel)")
+MSG_NO_MACHINE_MODEL = ("Für die Maschine „{name}“ ist kein 3D-Modell eingetragen "
+                        "(Simulation → Maschine → 3D-Modell).")
+MSG_MACHINE_MODEL_FALLBACK = ("„{name}“ hat kein eigenes 3D-Modell – gezeigt wird „{model}“ "
+                              "(Maschine → 3D-Modell).")
+MSG_MACHINE_NO_3D = ("Die 3D-Ansicht läuft auf diesem PC nicht (OpenGL 3.3 fehlt), deshalb "
+                     "kann die Maschine nicht gezeigt werden.")
+MSG_MACHINE_MODEL_ERROR = "3D-Modell der Maschine nicht lesbar: {error}"
+TB_BACK = "↩ Menüband"
+TB_BACK_TIP = "Diese Werkzeugleiste wieder ins Menüband zurücklegen"
+RGROUP_SIM = "Simulation"
+RGROUP_SIM_SHOW = "Anzeige"
+RGROUP_SIM_SETUP = "Einrichten"
+ACT_SIM_VIEW = "Simulation"
+ACT_SIM_VIEW_TIP = "Simulationsansicht zeigen (Programm aus den Bearbeitungen)"
+ACT_STOCK_VISIBLE = "Rohteil\nsichtbar"
+ACT_STOCK_VISIBLE_TIP = "Rohteil in Zeichnung, 3D-Ansicht und Simulation zeigen oder ausblenden"
+ACT_STOCK_COLOR = "Rohteil-\nfarbe"
+ACT_STOCK_COLOR_TIP = "Farbe des Rohteils wählen"
+ACT_FIXTURES_VISIBLE = "Spannmittel\nsichtbar"
+ACT_FIXTURES_VISIBLE_TIP = "Spannmittel zeigen oder ausblenden"
+ACT_MACHINE_VISIBLE = "Maschine\nsichtbar"
+ACT_MACHINE_VISIBLE_TIP = ("Maschine in der 3D-Simulation zeigen (STL-Baugruppen aus dem "
+                           "Ordner Geometrien, fährt mit dem Werkzeug mit)")
+ACT_FIXTURES = "Spannmittel"
+ACT_FIXTURES_TIP = "Vakuumtisch, Schraubstock oder Spanneisen mit Maßen und Lage festlegen"
+ACT_MACHINE_SETUP = "Maschine"
+ACT_MACHINE_SETUP_TIP = ("Maschinendaten: Verfahrwege, Drehzahl, Vorschübe, "
+                         "Werkzeuglängensensor, Spindel")
+MSG_FIXTURES_SET = "{count} Spannmittel festgelegt."
+PAGE_BACKSTAGE = "Datei"
+RGROUP_FILE = "Datei"
+RGROUP_DXF = "DXF"
+RGROUP_HELP = "Hilfe"
+RGROUP_IMAGE = "Bild vektorisieren"
+RIBBON_IMAGE_TIP = "Foto oder Scan laden (PNG, JPG, BMP)"
+RIBBON_IMAGE_APPLY = "Übernehmen"
+RIBBON_IMAGE_APPLY_TIP = "Erkannte Konturen in die Zeichnung übernehmen"
+RGROUP_TOOLS = "Werkzeuge"
+RGROUP_OPS = "Bearbeitungen anlegen"
+RGROUP_COMPUTE = "Fräsbahnen"
+RGROUP_VIEW = "Ansicht"
+RGROUP_DISPLAY = "Darstellung"
+RGROUP_SIM = "Simulation"
+RGROUP_GCODE = "Ausgabe"
+NC_TEMPLATES = "Vorlagen"
+NC_TEMPLATES_TIP = "Fräs-Vorlagen links zeigen (Kontur anklicken, Vorlage doppelklicken)"
+NC_OPS_LIST = "Bearbeitungen"
+NC_OPS_LIST_TIP = "Liste der Bearbeitungen links zeigen"
+NC_VIEW3D = "3D-Ansicht"
+NC_VIEW3D_TIP = "Rohteil mit allen Taschen in 3D ansehen (rechnet die Simulation)"
+NC_BACKGROUND = "Hintergrund"
+NC_BACKGROUND_TIP = "Hintergrundfarbe der Zeichnung wählen"
+NC_SIM_RUN = "Neu simulieren"
+NC_GCODE_MAKE = "G-Code erzeugen"
+OPD_PIC_SAFE_Z = "Freifahrebene"
+OPD_PIC_CLEARANCE = "Sicherheitsebene"
+OPD_PIC_TOP = "Oberfläche Z 0"
+OPD_PIC_STEPDOWN = "Zustellung"
+OPD_PIC_DEPTH = "Endtiefe"
+SIM_VIEW_TOP = "Draufsicht"
+SIM_VIEW_SOLID = "3D-Simulation"
+SIM_VIEWS = (("Iso", -60.0, 35.0), ("Oben", -90.0, 89.0), ("Vorne", -90.0, 8.0),
+             ("Rechts", 0.0, 8.0))
+"""Ansichtsknöpfe der 3D-Simulation: Text, Drehwinkel, Höhenwinkel."""
+SIM_VIEW_3D = "3D-Ansicht"
+
+# --- 0.9.3: Menüband -------------------------------------------------------
+RGROUP_NC = "NC"
+RGROUP_IMAGE2 = "Bild"
+RGROUP_MACHINE = "Maschine"
+RGROUP_SETTINGS = "Einstellungen"
+RGROUP_EDIT = "Bearbeiten"
+RGROUP_MOVE = "Verschieben/Kopieren"
+RGROUP_BREAK = "Bruch/Verbinden"
+RGROUP_AREA = "Geometrie-Erzeugung"
+RGROUP_CURRENT_VIEW = "Aktuelle Ansicht"
+RGROUP_SCREEN = "Bildschirm"
+RGROUP_DISPLAY_OPTIONS = "Anzeige-Optionen"
+RGROUP_PROJECT_MANAGER = "Projektmanager"
+RGROUP_SNAPS = "Fangfunktionen"
+RGROUP_SELECT = "Auswahl"
+RGROUP_LINES = "Linien"
+RGROUP_ARCS = "Bögen"
+RGROUP_CIRCLES = "Kreise"
+RGROUP_RECTS = "Rechteck"
+RGROUP_SPECIAL = "Spezielle 2D-Geometrien"
+RGROUP_TOOL = "Werkzeug"
+RGROUP_MACHINING = "Bearbeitungen"
+RGROUP_OUTPUT = "Ausgabe"
+ACT_INSERT_PROJECT = "Einfügen"
+ACT_INSERT_PROJECT_TIP = "Zeichnung einer anderen Projektdatei in das offene Projekt einfügen"
+ACT_SHOW_NC = "NC-Code anzeigen"
+ACT_SHOW_NC_TIP = "G-Code aus den Bearbeitungen erzeugen und anzeigen"
+ACT_LOAD_NC = "NC-Code laden"
+ACT_LOAD_NC_TIP = "G-Code-Datei öffnen und in der Simulation prüfen"
+ACT_SAVE_NC = "G-Code speichern"
+ACT_SAVE_NC_TIP = "G-Code erzeugen und als Datei speichern"
+ACT_IMAGE_INSERT = "Bild einfügen"
+ACT_IMAGE_INSERT_TIP = "Foto oder Scan laden (PNG, JPG, BMP, TIFF)"
+ACT_VECTORIZE = "Vektorisieren"
+ACT_VECTORIZE_TIP = "Bild in Konturen umwandeln (Farbe anklicken, rote Vorschau)"
+ACT_VECTORIZE_APPLY = "Konturen übernehmen"
+ACT_MACHINE = "Maschine && Rohteil"
+ACT_MACHINE_TIP = "Maschine wählen, Rohteil (Werkstück) festlegen"
+ACT_KEYS = "Tastenbelegung"
+ACT_ZOOM_IN = "Zoom rein"
+ACT_ZOOM_OUT = "Zoom raus"
+ACT_GRADIENT = "Farbverlauf"
+ACT_GRADIENT_TIP = "Hintergrund der Zeichnung mit Farbverlauf"
+ACT_SPLASH = "Startbild"
+ACT_SPLASH_TIP = "Bild beim Programmstart zeigen, während Lightchip lädt"
+SPLASH_SUBTITLE = "CAD/CAM"
+SPLASH_VERSION = "Version {version}"
+ACT_TEXT_UNDER = "Beschriftung"
+ACT_TEXT_UNDER_TIP = "Namen unter den großen Symbolen zeigen"
+ACT_PROJECT_MANAGER = "Projektmanager"
+ACT_PROJECT_MANAGER_TIP = "Linke Leiste (Ebenen, Vorlagen, Bearbeitungen, Simulation) ein/aus"
+ACT_TOOL_DEFINE = "Werkzeug definieren"
+ACT_STYLES = "Vorlagen"
+ACT_PROFILE = "Schruppen/Schlichten"
+ACT_PROFILE_TIP = "Kontur schruppen oder schlichten (innen, außen, auf der Linie)"
+ACT_POCKET = "Taschen- und Inselfräsen"
+ACT_POCKET_TIP = "Tasche mit Inseln aus den ausgewählten geschlossenen Konturen"
+ACT_EDIT_OP = "Bearbeitung ändern"
+ACT_EDIT_OP_TIP = "Einstellungen der in der Liste gewählten Bearbeitung öffnen"
+ACT_EDIT_OP_NONE = "Erst links unter „Bearbeitungen“ eine Bearbeitung wählen."
+ACT_SIMULATION = "Simulation"
+ACT_SIMULATION_TIP = "Simulation links im Projektmanager öffnen"
+VAR_LINES = "Linien"
+VAR_CIRCLES = "Kreise"
+VAR_ARCS = "Bögen"
+VAR_RECTS = "Rechtecke"
+DOCK_SIM = "Simulation"
+DOCK_MACHINE_TREE = "Maschinenkonfiguration"
+MT_STATIC = "Statisch"
+MT_TOOL_SIDE = "Werkzeugseite"
+MT_WORK_SIDE = "Werkstückseite"
+MT_CLAMPS = "Spannmittel"
+MT_MACHINE = "Maschine: {name}"
+MT_STOCK = "Rohteil {x} × {y} × {z} mm"
+MT_TOOLS = "Werkzeuge: {count}"
+MT_NONE = "noch keine"
+MT_HINT = "Doppelklick öffnet Maschine & Rohteil"
+STATUS_SNAP = "RASTER"
+STATUS_ORTHO = "ORTHO"
+STATUS_AUTO = "AUTO"
+MSG_INSERTED = "{count} Elemente aus {name} eingefügt."
+TITLE_INSERT_PROJECT = "Projekt einfügen"
+
+# --- Datei-Seite (Backstage) -------------------------------------------------------------
+BS_NEW = "Neu"
+BS_OPEN = "Öffnen"
+BS_SAVE = "Speichern"
+BS_SAVE_AS = "Speichern unter"
+BS_PRINT = "Drucken"
+BS_PREVIEW = "Druckvorschau"
+BS_INFO = "Info"
+BS_RECENT = "Zuletzt verwendet"
+BS_HELP = "Hilfe"
+BS_OPTIONS = "Optionen"
+BS_QUIT = "Beenden"
+BS_RECENT_TITLE = "Zuletzt verwendete Dateien"
+BS_RECENT_EMPTY = "Noch keine Dateien. Mit „Öffnen“ eine Projektdatei laden."
+BS_PIN_TIP = "Anheften: bleibt oben in der Liste"
+BS_MISSING = "(nicht gefunden)"
+BS_HOVER_HINT = "Maus über eine Datei: Vorschau. Klick: öffnen."
+BS_FILE_INFO = (
+    "<b>{name}</b><br>Ordner: {folder}<br>Größe: {size} KB<br>"
+    "Schreibgeschützt: {ro}<br>Geändert: {mtime}<br>Erstellt: {ctime}<br>"
+    "Elemente: {entities}, Bearbeitungen: {ops}"
+)
+BS_PROJECT_INFO = (
+    "<b>{name}</b><br>Ordner: {folder}<br>Elemente: {entities}<br>Ebenen: {layers}<br>"
+    "Bearbeitungen: {ops}<br>Rohteil: {stock}<br>Maschine: {machine}"
+)
+BS_PROJECT_UNSAVED = "Noch nicht gespeichert"
+BS_YES = "ja"
+BS_NO = "nein"
+BS_HELP_TEXT = (
+    "<b>Lightchip {version}</b><br><br>"
+    "Zeichnen: Reiter <b>Geometrie</b>. Ändern: Reiter <b>Bearbeiten</b>. "
+    "Fräsen: Reiter <b>NC-Pfade</b> (Kontur anklicken, dann Vorlage oder Bearbeitung). "
+    "Simulation: links im Projektmanager unten <b>Simulation</b>.<br><br>"
+    "Mausrad zoomt am Mauszeiger, mittlere Maustaste verschiebt, Esc bricht ab, "
+    "rechte Maustaste nimmt den letzten Punkt zurück."
+)
+BS_EXAMPLE = "Beispielprojekt öffnen"
+BS_BACK = "Zurück zur Zeichnung"
+
+# --- Bild vektorisieren: Farbe, Licht, Rauschen (wie in CAD) ---------------------------
+VEC_MODE = "Material erkennen nach"
+VEC_MODE_NAMES = {"brightness": "Helligkeit (Schwellwert)", "color": "Farbe (ins Bild klicken)"}
+VEC_EVEN_LIGHT = "Ungleichmäßiges Licht ausgleichen"
+VEC_EVEN_LIGHT_TIP = "Hilft, wenn das Foto zum Rand hin dunkler wird (z. B. Leuchttisch)"
+VEC_PICK = "Farbe im Bild anklicken …"
+VEC_PICK_TIP = (
+    "Danach ins Bild auf das Werkzeug klicken. Jeder Klick fügt eine Farbe hinzu, "
+    "Esc beendet."
+)
+VEC_TOOL_PICK = "Farbe anklicken"
+P_PICK_COLOR = "Auf das Werkzeug im Bild klicken (mehrmals für mehrere Farben, Esc: fertig)"
+VEC_PICK_OUTSIDE = "Der Punkt liegt außerhalb des Bildes."
+VEC_PICK_FIRST = "Noch keine Farbe gewählt: „Farbe im Bild anklicken“ und aufs Werkzeug klicken."
+VEC_COLOR_ITEM = "RGB {r}, {g}, {b}"
+VEC_COLOR_REMOVE = "Farbe entfernen"
+VEC_COLOR_CLEAR = "Alle entfernen"
+VEC_COLOR_TOL = "Farbtoleranz"
+VEC_COLOR_TOL_TIP = "Weiter rechts: auch ähnlichere Farben gehören dazu"
+VEC_NOISE = "Rauschfilter"
+VEC_NOISE_TIP = "Krümel und kleine Löcher bis zu dieser Größe (in Bildpunkten) entfernen"
+VEC_DROP_BORDER = "Flächen am Bildrand weglassen"
+VEC_DROP_BORDER_TIP = "Tischkante, Schatten und alles, was den Bildrand berührt, fällt weg"
+VEC_PREVIEW = "Vorschau"
+VEC_PREVIEW_NAMES = {"tint": "Material rot einfärben", "photo": "Foto", "mask": "Schwarz-Weiß"}
+
+ERR_BOOLEAN_TWO = "Bitte mindestens zwei geschlossene Konturen wählen (dann rechte Maustaste)."
+PROP_DEPTH = "Tiefe"
+PROP_DEPTH_TIP = ("Z-Ausdehnung der Geometrie nach unten (mm), z. B. Taschentiefe.\n"
+                  "Wird in der 3D-Ansicht (Reiter Ansicht → 3D) gezeigt. 0 = keine.")
+ACT_3D = "3D"
+ACT_3D_TIP = ("Zeichnung räumlich als Drahtmodell zeigen, mit den festgelegten Tiefen.\n"
+              "Ziehen dreht, Mausrad zoomt, Doppelklick stellt zurück. Nochmal klicken: 2D.")
+ACT_DEPTH = "Tiefe"
+ACT_DEPTH_TIP = ("Tiefe (Z-Ausdehnung) für die gewählten Geometrien festlegen,\n"
+                 "z. B. Taschentiefe. Zu sehen unter Ansicht → 3D.")
+ACT_DEPTH_NONE = "Erst Geometrien anklicken, dann „Tiefe“ wählen."
+RGROUP_DEPTH = "Z-Ausdehnung"
+DEPTH_TITLE = "Tiefe festlegen"
+DEPTH_LABEL = "Tiefe für {count} Geometrie(n) nach unten:"
+MSG_CLOSED = "Kontur geschlossen: die Linien sind jetzt ein Element."
+VAR_COPY = "Kopieren"
+VAR_MIRROR = "Spiegeln"
+SCALE_LOCK = "X/Y verriegeln"
+SCALE_LOCK_TIP = ("Skalieren: an = ein Faktor für X und Y.\n"
+                  "Aus = erst Faktor für X, dann für Y abfragen.")
+P_SCALE_BASE = "Basispunkt angeben"
+P_SCALE_FACTOR_X = "Faktor für X eingeben (z. B. 2 oder 0,5)"
+P_SCALE_FACTOR_Y = "Faktor für Y eingeben (z. B. 2 oder 0,5)"
+TSD_TITLE = "Frässeite festlegen"
+OP_UPDATE_TIP = "Fräsbahn der gewählten Bearbeitung neu berechnen"
+STOCK_COLOR = "Farbe"
+STOCK_COLOR_TIP = "Farbe des Werkstücks in Zeichnung und 3D-Ansicht"
+OPD_SIDE_FROM_GEOMETRY = ("Seite und Fräsrichtung kommen von der Geometrie "
+                          "(NC-Pfade → Frässeite).")
+TSD_INFO = ("Einstellen, dann Geometrien in der Zeichnung anklicken: jede bekommt die "
+            "Einstellung ihres Bereichs. Rechtsklick oder Esc beendet.")
+TSD_SIDE = "Seite:"
+TSD_DIRECTION = "Richtung:"
+TSD_OPEN = "Offene Geometrien"
+TSD_CLOSED = "Geschlossene Konturen"
+TSD_SIDE_NAMES = {"left": "links", "on": "Mitte", "right": "rechts",
+                  "outside": "außen", "inside": "innen"}
+TSD_SENSE_NAMES = {"cw": "im Uhrzeigersinn", "ccw": "gegen den Uhrzeigersinn"}
+TSD_TOGGLE = "Wechsel"
+TSD_TOGGLE_TIP = ("Angehakt: ein Klick dreht nur die Fräsrichtung der Geometrie um,\n"
+                  "die Seite bleibt.")
+TSD_APPLY_SELECTION = "Auf Auswahl anwenden"
+TSD_CLOSE = "Schließen"
+P_TOOL_SIDE = "Geometrie anklicken"
+ACT_TOOL_SIDE = "Frässeite"
+ACT_TOOL_SIDE_TIP = ("Seite und Richtung festlegen: Fenster öffnen, dann Geometrien anklicken.\n"
+                     "Offen: links/Mitte/rechts, geschlossen: außen/innen,\n"
+                     "jeweils im oder gegen den Uhrzeigersinn.\n"
+                     "Neue Konturbearbeitungen und Vorlagen übernehmen das.")
+MSG_TOOL_SIDE_SET = "Frässeite für {count} Geometrie(n) festgelegt."

@@ -29,10 +29,11 @@ def test_scale_from_points_rejects_bad_input() -> None:
         scale_from_points(bg, Vec2(0, 0), Vec2(1, 1), 0)
 
 
-def test_default_background_top_left_at_origin() -> None:
+def test_default_background_bottom_left_at_origin() -> None:
+    # linke untere Bildecke im Nullpunkt der Zeichnung
     bg = default_background("foto.png", height_px=1000, scale=0.2)
-    assert pixel_to_world(bg, 1000, 0, 0) == Vec2(0, 0)
-    assert pixel_to_world(bg, 1000, 0, 1000) == Vec2(0, -200)
+    assert pixel_to_world(bg, 1000, 0, 1000) == Vec2(0, 0)
+    assert pixel_to_world(bg, 1000, 0, 0) == Vec2(0, 200)
 
 
 def test_rotation_about_bottom_left_corner() -> None:

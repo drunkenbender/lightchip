@@ -1,0 +1,52 @@
+{
+  "format_version": 1,
+  "id": "haase_al1065",
+  "name": "HAASE AL1065 Profi",
+  "travel": {
+    "x": [
+      0,
+      1055
+    ],
+    "y": [
+      0,
+      660
+    ],
+    "z": [
+      -124,
+      0
+    ]
+  },
+  "max_rpm": 25000,
+  "max_feed": 6000,
+  "rapid_feed": 9000,
+  "tool_changer": {
+    "slots": 0,
+    "command": "T{n} M06"
+  },
+  "work_offsets": [
+    "G54",
+    "G55",
+    "G56",
+    "G57",
+    "G58",
+    "G59"
+  ],
+  "safe_z": 50.0,
+  "retract": "G53 G49 Z0.",
+  "postprocessor": "haase_cncgraf.j2",
+  "arc_mode": "IJ",
+  "decimals": 3,
+  "program_number_digits": 5,
+  "model": "haase_al1065",
+  "park": [
+    840,
+    640,
+    124
+  ],
+  "tool_sensor": [
+    984.86,
+    656.37
+  ],
+  "tool_sensor_z": 0,
+  "rapid_feed_z": 3000
+}

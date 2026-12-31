@@ -5,7 +5,8 @@ import importlib
 
 def test_import() -> None:
     mod = importlib.import_module("openmill")
-    assert mod.APP_NAME == "OpenMill"
+    assert mod.APP_NAME == "Lightchip"
+    assert mod.DATA_NAME == "OpenMill"  # Datenordner und Einstellungen bleiben
     assert mod.__version__
 
 

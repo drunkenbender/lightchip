@@ -48,7 +48,7 @@ def test_copy_and_rotate() -> None:
     assert len(doc.entities) == 4
     rot, _ = make("rotate", doc, selection=["v"])
     rot.enter_text("0,0")
-    rot.enter_text("90")
+    rot.enter_text("-90")  # + im Uhrzeigersinn
     v = doc.find("v")
     assert isinstance(v, Line) and v.p1.almost_equal(Vec2(10, 0))
 
@@ -70,6 +70,7 @@ def test_trim_tool() -> None:
     doc = two_lines()
     tool, _ = make("trim", doc)
     tool.click(Vec2(0, 5))  # Schneidkante: senkrechte Linie
+    assert tool.back()  # rechte Maustaste: Auswahl der Schneidkanten fertig
     tool.click(Vec2(5, 0.2))  # rechte Hälfte der waagerechten weg
     h = doc.find("h")
     assert isinstance(h, Line) and h.p2.almost_equal(Vec2(0, 0))
@@ -192,3 +193,34 @@ def test_boolean_accepts_closed_chain_of_lines() -> None:
     assert area(result) == pytest.approx(175)
     doc.undo()
     assert len(doc.entities) == 5
+
+
+def test_gather_then_move_like_alphacam() -> None:
+    """Erst Befehl, dann Elemente anklicken, rechte Maustaste schließt die Auswahl ab."""
+    from openmill.ui.tools.base import GatherTool
+
+    doc = two_lines()
+    chosen: set[str] = set()
+    started: list[bool] = []
+    ctx = ToolContext(doc=doc, layer="L1", pick_tol=1.0)
+    gather = GatherTool(ctx, "Verschieben", lambda: chosen,
+                        lambda i: chosen.symmetric_difference_update({i}),
+                        lambda: started.append(True))
+    assert not gather.back()  # nichts gewählt: Abbruch
+    gather.click(Vec2(5, 0.2))
+    assert chosen == {"h"}
+    gather.click(Vec2(5, 0.2))  # nochmal: wieder abgewählt
+    assert chosen == set()
+    gather.click(Vec2(0.2, 5))
+    assert "1 gewählt" in gather.prompt()
+    assert gather.back() and started == [True]
+
+
+def test_right_click_ends_line_after_kept_point() -> None:
+    doc = Document()
+    tool, _ = make("line_2p", doc)
+    tool.enter_text("0,0")
+    tool.enter_text("10,0")  # Linie fertig, Endpunkt bleibt stehen
+    assert len(doc.entities) == 1
+    assert tool.back()  # erst nur den Linienzug beenden, Befehl bleibt
+    assert not tool.back()  # zweite rechte Maustaste: Befehl beenden

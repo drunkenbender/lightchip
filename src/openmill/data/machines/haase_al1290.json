@@ -1,0 +1,50 @@
+{
+  "format_version": 1,
+  "id": "haase_al1290",
+  "name": "HAASE AL1290 Profi",
+  "travel": {
+    "x": [
+      0,
+      1270
+    ],
+    "y": [
+      0,
+      925
+    ],
+    "z": [
+      -124,
+      0
+    ]
+  },
+  "max_rpm": 0,
+  "max_feed": 6000,
+  "rapid_feed": 6000,
+  "tool_changer": {
+    "slots": 0,
+    "command": "T{n} M06"
+  },
+  "work_offsets": [
+    "G54",
+    "G55",
+    "G56",
+    "G57",
+    "G58",
+    "G59"
+  ],
+  "safe_z": 50.0,
+  "retract": "G53 G49 Z0.",
+  "postprocessor": "haase_cncgraf.j2",
+  "arc_mode": "IJ",
+  "decimals": 3,
+  "program_number_digits": 5,
+  "park": [
+    750.5,
+    850,
+    124
+  ],
+  "tool_sensor": [
+    1229.02,
+    924.8
+  ],
+  "tool_sensor_z": 40
+}
