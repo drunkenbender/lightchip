@@ -21,13 +21,6 @@ Prüfen mit: `pip install -e ".[dev]"` und danach `pip show <paket>` bzw.
 | opencv-python-headless | Bild laden, Schwellwert, Filter | Apache-2.0 (enthält weitere Bibliotheken, siehe Paket-Lizenzdateien) | M5 |
 | pyclipr (Clipper2) | Offset, boolesche Operationen | Boost Software License 1.0 | M4 |
 
-Optional, nur für die 3D-Ansicht (`pip install -e ".[view3d]"`, ab M8):
-
-| Paket | Zweck | Lizenz |
-|---|---|---|
-| pyvista (mit VTK) | 3D-Ansicht der Simulation | MIT (VTK: BSD-3-Clause) |
-| pyvistaqt | pyvista im Qt-Fenster | MIT |
-
 ## Nur zum Entwickeln (werden nicht ausgeliefert)
 
 | Paket | Zweck | Lizenz |
@@ -42,7 +35,7 @@ Optional, nur für die 3D-Ansicht (`pip install -e ".[view3d]"`, ab M8):
 | Quelle | Lizenz |
 |---|---|
 | LibreCAD-Symbole (`data/icons/librecad`) | CC0 (gemeinfrei), siehe `QUELLE.md` |
-| Eigene Symbole (`data/icons/openmill`) | wie OpenMill |
+| Eigene Symbole (`data/icons/openmill`) | wie Lightchip |
 
 ## Was das für die Freigabe bedeutet
 
@@ -53,4 +46,4 @@ Optional, nur für die 3D-Ansicht (`pip install -e ".[view3d]"`, ab M8):
   mit eigener Glättung. Das zunächst geplante `potracer` (GPL) wird nicht
   verwendet; es wäre auch zu langsam für große Fotos gewesen.
 * Alle übrigen Lizenzen (MIT, BSD, Apache, Boost, PSF) sind freizügig.
-* Für OpenMill selbst ist noch keine Lizenz festgelegt (internes Projekt).
+* Für Lightchip selbst ist noch keine Lizenz festgelegt (internes Projekt).

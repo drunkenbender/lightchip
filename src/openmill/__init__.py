@@ -1,4 +1,4 @@
-"""OpenMill: CAD/CAM.
+"""Lightchip: CAD/CAM.
 
 Aufbau (siehe README.md):
 
@@ -13,6 +13,6 @@ Aufbau (siehe README.md):
 
 __version__ = "0.9.26"
 APP_NAME = "Lightchip"
-"""Angezeigter Name (ab 0.9.25 heißt das Programm Lightchip)."""
+"""Angezeigter Name (bis 0.9.24: OpenMill)."""
 DATA_NAME = "OpenMill"
-"""Name für Datenordner und Einstellungen: bleibt, damit Daten erhalten bleiben."""
+"""Name für Datenordner und Einstellungen: bleibt, damit vorhandene Daten erhalten bleiben."""

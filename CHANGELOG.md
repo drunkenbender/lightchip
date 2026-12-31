@@ -1,0 +1,75 @@
+# Versionsverlauf
+
+## 0.9.26 (30.12.2026)
+- Auswahl per Klick oder Rahmen in jedem Befehl
+- Fenster für Abrunden und Fase, auch für ganze Konturen; „Ecken ausstellen“
+- Konturzug aufbrechen
+- Tasche und Kontur: erst einstellen, dann Geometrie wählen
+- Taschen tauchen voreingestellt senkrecht ein
+- Simulation mit Ablauf für Werkzeugwechsel und Werkzeugmessung
+
+## 0.9.25 (30.12.2026)
+- Neuer Name Lightchip, bisher OpenMill; Dateien und Einstellungen bleiben
+- Startbild beim Programmstart, abschaltbar
+- Löschen und Messen als Befehle; Esc beendet jeden Befehl
+- Bild mit Rahmen zum Verschieben und Entfernen, Glättung mit Schieberegler
+- Tangenten- und Schnittpunktfang überarbeitet
+
+## 0.9.23 (29.12.2026)
+- Fahren und Abspielen in Echtzeit, Eilgang je Achse
+- Anfahrreihenfolge wie an der Maschine
+- Fräser ragen um den Freischliff aus der Spannzange
+
+## 0.9.22 (29.12.2026)
+- Kollisionsanzeige mit Stopp für Tisch und Spannmittel
+
+## 0.9.21 (29.12.2026)
+- AL1065 mit Frässpindel und Spannzangenmutter
+- Werkstücknullpunkt, Parkposition und Werkzeugmesspunkt in der Simulation
+- Schaumstofffräser vhf DS-FO mit 3, 6 und 10 mm
+
+## 0.9.18 bis 0.9.20 (29.12.2026)
+- Maschinenprofil HAASE AL1065 Profi mit beweglichem 3D-Modell
+- Austauschbare STL-Modelle im Benutzerordner
+- Maschine in der Simulation von Hand fahren
+
+## 0.9.17 (29.12.2026)
+- Maschinenname durchgängig HAASE; alte Projekte werden umgestellt
+
+## 0.9.16 (29.12.2026)
+- Reiter Simulation, Spannmittel (Vakuumtisch, Schraubstock, Spanneisen)
+- Trimmen und Verlängern mit mehreren Grenzen
+- Gruppen des Menübands als eigene Werkzeugleisten
+
+## 0.9.15 (25.12.2026)
+- **Fehler behoben:** Sehr kleine Bögen konnten im G-Code zum Vollkreis werden.
+  G-Code aus älteren Versionen neu erzeugen.
+- Projekte werden sicher gespeichert
+- Skalieren mit verschiedenen Faktoren für X und Y erzeugt Ellipsen aus Bögen
+
+## 0.9.9 bis 0.9.14 (25.12.2026)
+- Lineale, 3D-Drahtmodell mit Tiefe je Geometrie, Bearbeiten in der 3D-Ansicht
+- Frässeite und Richtung je Geometrie
+- Vorlagen mit Durchmesser, Tiefe und Aufmaß direkt änderbar
+- Anfahren in der Luft, Eintauchen erst am Konturanfang
+- Kreismenü mit Strg + rechter Maustaste
+
+## 0.9.6 bis 0.9.8 (24.12.2026)
+- Alle Befehle im Menüband, hell/dunkel wie Windows
+- Vorlagen öffnen, ändern und neu anlegen
+- Fangen beim Berühren eines Elements
+
+## 0.9.4 und 0.9.5 (22.12.2026)
+- Erst Befehl, dann Auswahl; Befehle bleiben aktiv
+- 3D-Simulation mit OpenGL
+- Eigenschaften zum Eintippen, automatische Neuberechnung der Bahnen
+- Maschinenprofil HAASE AL1290 Profi
+
+## 0.9.1 bis 0.9.3 (18. bis 20.12.2026)
+- Menüband, Projektmanager, Datei-Seite
+- Fräsvorlagen, Vektorisieren nach Farbe mit roter Vorschau
+- Boolesche Operationen mit Auswahl
+
+## 0.9.0 (18.12.2026)
+- Erste vollständige Fassung: Zeichnen, Vektorisieren, Fräsbahnen, G-Code,
+  Simulation, Installer für Windows und Linux

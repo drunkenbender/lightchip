@@ -1,10 +1,10 @@
-OpenMill – Geometrien für die 3D-Simulation
-===========================================
+Lightchip – Geometrien für die 3D-Simulation
+============================================
 
-Hier liegen die Körper, die OpenMill in der 3D-Simulation zeigt. Die Dateien
-gehören dir: Ein Update von OpenMill legt nur fehlende Dateien neu an und
+Hier liegen die Körper, die Lightchip in der 3D-Simulation zeigt. Die Dateien
+gehören dir: Ein Update von Lightchip legt nur fehlende Dateien neu an und
 überschreibt nichts. Zum Austauschen einfach eine Datei gleichen Namens
-hineinlegen und OpenMill neu starten (oder „Maschine sichtbar“ aus und
+hineinlegen und Lightchip neu starten (oder „Maschine sichtbar“ aus und
 wieder ein).
 
 maschinen\<name>\   eine Maschine je Ordner
