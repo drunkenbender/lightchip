@@ -1,7 +1,7 @@
 """Schnelle 3D-Ansicht des Rohteils nach dem Fräsen (aus dem Höhenbild der Simulation).
 
 Zeigt das Rohteil schräg von oben mit allen Taschen, damit man die Tiefen auf
-einen Blick sieht (wie die 3D-Ansicht in CAM). Gezeichnet wird ohne
+einen Blick sieht. Gezeichnet wird ohne
 OpenGL mit QPainter: Das Höhenbild wird verkleinert, jedes Feld wird ein
 schattiertes Viereck, von hinten nach vorne gemalt.
 

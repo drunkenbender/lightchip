@@ -1,4 +1,4 @@
-"""Vorlagen-Liste links: anwenden, öffnen und bearbeiten (wie die Styles in CAM)."""
+"""Vorlagen-Liste links: anwenden, öffnen und bearbeiten."""
 
 from collections.abc import Iterator
 from pathlib import Path

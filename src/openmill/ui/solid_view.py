@@ -1,7 +1,7 @@
 # Die PySide6-Typangaben kennen viele OpenGL-Aufrufe nur mit bytes-Namen bzw. ohne
 # Puffer-Argumente; zur Laufzeit funktionieren sie (geprüft mit Mesa/llvmpipe, OpenGL 4.5).
 # mypy: disable-error-code="call-overload"
-"""Volumen-Simulation in 3D mit OpenGL („wie CAM“).
+"""Volumen-Simulation in 3D mit OpenGL.
 
 Das Rohteil wird als geschlossener Körper gezeichnet: Oberfläche aus dem
 Höhenbild der Simulation in voller Auflösung, dazu die vier Seitenwände.
@@ -69,7 +69,7 @@ TOOL_COLORS = [
     (0.90, 0.30, 0.30),  # T7 rot
     (0.70, 0.70, 0.70),  # T8 grau
 ]
-"""Farben je Werkzeugnummer (wie die Werkzeugfarben in CAM)."""
+"""Farben je Werkzeugnummer."""
 WOOD = (0.87, 0.77, 0.59)
 BACKGROUND = (0.17, 0.18, 0.23)
 

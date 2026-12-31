@@ -3,7 +3,7 @@
 Innen ein Ring mit allen Reitern des Menübands. Fährt die Maus auf einen
 Reiter, legen sich seine Befehle als weitere Ringe aus Segmenten darum –
 mit Symbol und Kurzname, beginnend an der Stelle des Reiters. Weil die Befehle
-rundherum liegen, wechselt der Reiter nicht, wenn man nach außen fährt
+rundherum liegen, wechselt der Reiter nicht, wenn man nach außen fährt.
 So sind alle Befehle jederzeit erreichbar.
 Ein Klick führt den Befehl aus und schließt das Menü; Esc oder ein Klick
 daneben schließt es ohne Befehl.

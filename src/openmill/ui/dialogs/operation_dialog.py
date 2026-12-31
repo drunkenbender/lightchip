@@ -1,6 +1,6 @@
 """Fenster „Bearbeitung“: Tasche oder Kontur einstellen, in Reitern mit Erklärbild.
 
-Aufgebaut wie in CAM gewohnt: Reiter „Allgemein“, „Ebenen und Schnitte“,
+Reiter „Allgemein“, „Ebenen und Schnitte“,
 „Bearbeitungsdaten“ und „Werkzeug“. Neben den Feldern zeigt ein Bild, was der
 Wert bedeutet; das Feld mit dem Cursor ist im Bild hervorgehoben. Die Bilder
 sind eigene, einfache Zeichnungen (Schnitt durchs Rohteil bzw. Draufsicht).

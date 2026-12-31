@@ -26,7 +26,7 @@ def window(qtbot: QtBot, tmp_path: Path) -> Iterator[MainWindow]:
     w.show()
     qtbot.waitExposed(w)
     w.activateWindow()
-    w.draw_page.snap_bar.actions_by_name["auto"].setChecked(True)  # seit Video 8 aus
+    w.draw_page.snap_bar.actions_by_name["auto"].setChecked(True)  # Vorgabe: aus
     w.canvas.view = ViewTransform(w.canvas.width(), w.canvas.height(), 2.0, Vec2(0, 0))
     w.ask_before_close = False
     yield w
@@ -48,7 +48,7 @@ def test_f6_toggles_end_snap(qtbot: QtBot, window: MainWindow) -> None:
     assert not bar.is_on("end")
 
 
-def test_default_keys_alphacam() -> None:
+def test_default_keys() -> None:
     expected = {"auto": "F2", "ortho": "F3", "grid": "F5", "end": "F6", "middle": "F7",
                 "center": "F8", "intersection": "F9", "tangent": "F10",
                 "perpendicular": "F11", "parallel": "F12"}

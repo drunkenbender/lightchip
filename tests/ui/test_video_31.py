@@ -1,4 +1,4 @@
-"""Video 9 (30.12.2026, 0.9.26): Abrunden/Fase-Fenster, Konturzug aufbrechen,
+"""Abrunden/Fase-Fenster, Konturzug aufbrechen,
 NC-Pfade erst Befehl dann Geometrie, Simulation mit Werkzeugwechsel-Ablauf."""
 
 from collections.abc import Callable, Iterator

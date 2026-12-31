@@ -1,4 +1,4 @@
-"""Fehler aus der Code-Durchsicht für 0.9.15 ."""
+"""Fehler aus der Code-Durchsicht für 0.9.15."""
 
 from __future__ import annotations
 

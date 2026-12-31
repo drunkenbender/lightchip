@@ -1,9 +1,9 @@
 {#-
-  OpenMill-Postprozessor „HAASE (cncGraF, Format)“.
+  OpenMill-Postprozessor „HAASE (cncGraF)“.
 
   Bis 0.9.16 hieß die Datei haas_alphacam.j2; der alte Name wird weiter gelesen.
 
-  Das Format ist genau das des CAM-Programms, das in
+  Das Format ist genau das des Referenzprogramms, das
   unverändert auf der Maschine läuft (Satznummern N10, N20 …, G53 G71 am
   Anfang, „T1 D10“ ohne M06/G43, M30 am Ende). Die Satznummern setzt das
   Programm selbst; hier stehen nur die Satzinhalte.
@@ -18,7 +18,7 @@
 {#- Satznummern: erste Nummer und Schrittweite (0 = keine Satznummern). -#}
 {% set number_start = 10 %}
 {% set number_step = 10 %}
-{#- Zeilenende in der Datei: "crlf" (Windows,) oder "lf". -#}
+{#- Zeilenende in der Datei: "crlf" (Windows) oder "lf". -#}
 {% set line_end = "crlf" %}
 {#- Endung der G-Code-Datei. -#}
 {% set extension = ".anc" %}

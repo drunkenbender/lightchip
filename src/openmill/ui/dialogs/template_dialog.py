@@ -1,7 +1,5 @@
 """Fenster „Vorlage“: eine Fräs-Vorlage (Style) öffnen, ändern oder neu anlegen.
 
-Vorlagen lassen sich öffnen, bearbeiten und auf Geometrien anwenden.
-
 Oben stehen direkt die drei Werte, die man immer
 ändert – Fräserdurchmesser, Frästiefe und Aufmaß – und die Art (Tasche oder
 Schlichten). Den Namen legt man selbst fest; solange man ihn nicht anfasst,
@@ -49,7 +47,7 @@ def describe_step(n: int, step: TemplateStep) -> str:
 
 
 def auto_name(steps: list[TemplateStep]) -> str:
-    """Vorschlag wie in: „Tasche D10 T05 AM0.5“, „Schlichten D06 T07“."""
+    """Vorschlag nach Art, Werkzeug und Aufmaß: „Tasche D10 T05 AM0.5“, „Schlichten D06 T07“."""
     if not steps:
         return ""
     s = steps[0]

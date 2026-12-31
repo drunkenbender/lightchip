@@ -1,4 +1,4 @@
-"""0.9.2: Vektorisieren wie in CAD – Farbe anklicken, Licht ausgleichen, Rauschen, Rand."""
+"""0.9.2: Vektorisieren – Farbe anklicken, Licht ausgleichen, Rauschen, Rand."""
 
 import cv2
 import numpy as np

@@ -1,4 +1,4 @@
-"""M8.1: Postprozessor im Format des CAM-Programms."""
+"""M8.1: Postprozessor im Format des Referenzprogramms."""
 
 import importlib.util
 import os
@@ -52,7 +52,7 @@ def test_number_format(value: float, text: str) -> None:
 
 
 def test_start_tool_and_end_like_reference() -> None:
-    """Aufbau wie im CAM-Programm: N-Nummern, G53 G71, T D, M03 S, M08, …, M30."""
+    """Aufbau wie im Referenzprogramm: N-Nummern, G53 G71, T D, M03 S, M08, …, M30."""
     moves = [
         Comment("Tasche"), ToolChange(1, 10), Spindle(11000), Coolant(True),
         Rapid(100.5, 40.25, 10), Rapid(100.5, 40.25, 3), Linear(100.5, 40.25, -15, 500),
@@ -137,7 +137,7 @@ def test_golden_file_square_pocket() -> None:
     assert all(len(line) <= MAX_LINE for line in expected.splitlines())
 
 
-def test_save_uses_crlf_like_alphacam(tmp_path: Path) -> None:
+def test_save_uses_crlf(tmp_path: Path) -> None:
     path = tmp_path / "p.anc"
     save_gcode(path, "N10 G53 G71\nN20 M30\n", load_post())
     assert path.read_bytes() == b"N10 G53 G71\r\nN20 M30\r\n"
@@ -167,9 +167,9 @@ def test_own_template_in_extra_dir(tmp_path: Path) -> None:
     reason="Referenzprogramm nicht vorhanden (liegt nicht im Repository)",
 )
 def test_reference_program_round_trip() -> None:
-    """Echtes CAM-Programm lesen und neu schreiben → Zeile für Zeile gleich.
+    """Referenzprogramm lesen und neu schreiben → Zeile für Zeile gleich.
 
-    Einzige Ausnahme: CAM schreibt einmal „I0“, wo der Wert vor dem Runden
+    Einzige Ausnahme: Das Referenzprogramm enthält einmal „I0“, wo der Wert vor dem Runden
     nicht ganz 0 war; OpenMill lässt I0 weg (gleiche Bedeutung).
     """
     raw = (REFERENZ / "Board_IMC_Schrank_2_Schublade_5_30.anc").read_bytes().decode("ascii")

@@ -1,4 +1,4 @@
-"""Frässeite festlegen (wie CAM „Werkzeug Orientierung“).
+"""Frässeite festlegen.
 
 Das Fenster öffnet sich ohne vorherige Auswahl
 und bleibt offen. Es hat einen Bereich für offene Geometrien (links, Mitte,

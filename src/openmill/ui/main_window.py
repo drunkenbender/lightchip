@@ -290,7 +290,7 @@ class MainWindow(QMainWindow):
         self.layers_panel = LayersPanel(self.project.document)
         self.properties_panel = PropertiesPanel()
         self.templates_panel = TemplatesPanel(self.store)
-        # Linke Seitenleiste wie in CAM: unten umschalten zwischen Ebenen,
+        # Linke Seitenleiste: unten umschalten zwischen Ebenen,
         # Vorlagen und Bearbeitungen.
         self.side_tabs = QTabWidget()
         self.side_tabs.setObjectName("side_tabs")
@@ -746,7 +746,7 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentIndex(DRAW_TAB)
 
     def _set_toolbar_text(self, on: bool) -> None:
-        """Beschriftung unter den großen Symbolen (wie CAM) oder nur Symbole."""
+        """Beschriftung unter den großen Symbolen oder nur Symbole."""
         if hasattr(self, "ribbon"):
             self.ribbon.set_text_under(on)
         self._settings.setValue(_KEY_TOOLBAR_TEXT, on)
@@ -1192,7 +1192,7 @@ class MainWindow(QMainWindow):
 
     def _set_tool_side(self, ids: list[str], side: str, direction: str) -> None:
         self.project.document.set_tool_side(ids, side, direction)
-        # Bahnen der betroffenen Konturbearbeitungen sind jetzt veraltet (wie CAM);
+        # Bahnen der betroffenen Konturbearbeitungen sind jetzt veraltet;
         # „Berechnen“ bzw. „Aktualisieren“ in der Liste holt sie nach.
         self.ops_model.changed.emit()
         self.canvas.update()
@@ -1201,8 +1201,8 @@ class MainWindow(QMainWindow):
     def new_operation(self, kind: str) -> Operation | None:
         """Tasche/Kontur anlegen.
 
-        Mit Auswahl: sofort anlegen und das Einstellfenster öffnen. Ohne Auswahl wie
-        CAM: erst das Fenster, nach OK die Geometrie anklicken
+        Mit Auswahl: sofort anlegen und das Einstellfenster öffnen. Ohne Auswahl:
+        erst das Fenster, nach OK die Geometrie anklicken
         oder mit Rahmen wählen, rechte Maustaste legt die Bearbeitung an.
         """
         ids = self.selected_geometry()

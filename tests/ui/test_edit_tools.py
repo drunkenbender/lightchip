@@ -151,7 +151,7 @@ def test_join_and_reverse_instant() -> None:
 
 
 def test_boolean_with_two_selected_contours_runs_at_once() -> None:
-    """Zwei Konturen auswählen, dann „Vereinigen“: sofort fertig (wie CAM)."""
+    """Zwei Konturen auswählen, dann „Vereinigen“: sofort fertig."""
     doc = Document()
     a = c.rectangle(Vec2(0, 0), Vec2(10, 10), "L1")
     b = c.rectangle(Vec2(5, 0), Vec2(15, 10), "L1")
@@ -195,7 +195,7 @@ def test_boolean_accepts_closed_chain_of_lines() -> None:
     assert len(doc.entities) == 5
 
 
-def test_gather_then_move_like_alphacam() -> None:
+def test_gather_then_move() -> None:
     """Erst Befehl, dann Elemente anklicken, rechte Maustaste schließt die Auswahl ab."""
     from openmill.ui.tools.base import GatherTool
 

@@ -255,7 +255,7 @@ def test_own_pocket_and_profile_have_no_rapid_or_plunge_problems() -> None:
     paths = [compute_pocket(pk, contours, T10, STOCK), compute_profile(pr, [a, b], T6, STOCK)]
     moves = read_gcode(generate("X", paths, Machine(), {"T01": T10, "T02": T6}))
     assert "rapid" not in kinds(moves)
-    # Taschen tauchen mit Helix ein; Konturen (wie in CAM) senkrecht – das wird gemeldet.
+    # Taschen tauchen mit Helix ein; Konturen senkrecht – das wird gemeldet.
     pocket_only = read_gcode(generate("X", paths[:1], Machine(), {"T01": T10}))
     assert "plunge" not in kinds(pocket_only)
 

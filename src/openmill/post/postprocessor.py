@@ -2,8 +2,8 @@
 
 Kopf, Werkzeugwechsel, Spindel, Kühlung und Programmende kommen aus einer
 Jinja2-Vorlage (``templates/*.j2``). Die Bewegungssätze (G00/G01/G02/G03)
-schreibt dieser Code selbst, nach den Regeln des CAM-Programms der
-Lightchip (siehe README, Abschnitt „G-Code“):
+schreibt dieser Code selbst, nach den Regeln des Referenzprogramms
+(siehe README, Abschnitt „G-Code“):
 
 * jeder Bewegungssatz beginnt mit seinem G-Befehl (G00, G01, G02, G03),
 * nur Achsen, die sich ändern, werden geschrieben,
@@ -175,7 +175,7 @@ class _Writer:
             self._emit(["G00", "Z" + self.f(m.z)])
             self.s.z = m.z
         if xy_change:
-            # Eilgang seitlich: immer X und Y (wie CAM).
+            # Eilgang seitlich: immer X und Y.
             self._emit(["G00", "X" + self.f(m.x), "Y" + self.f(m.y)])
             self.s.x, self.s.y = m.x, m.y
         if self._changed(self.s.z, m.z):
@@ -351,6 +351,6 @@ def generate(
 
 
 def save_gcode(path: Path, text: str, post: Post) -> None:
-    """G-Code mit dem Zeilenende der Vorlage speichern (CAM: CRLF)."""
+    """G-Code mit dem Zeilenende der Vorlage speichern (Vorgabe: CRLF)."""
     data = text.replace("\r\n", "\n").replace("\n", post.line_end)
     path.write_bytes(data.encode("ascii", errors="replace"))

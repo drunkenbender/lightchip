@@ -1,7 +1,7 @@
 # Lightchip
 
-Lightchip ist ein CAD/CAM-Programm. Es führt in einem
-einzigen Programm vom Foto oder von der Zeichnung bis zum fertigen G-Code:
+Lightchip ist ein CAD/CAM-Programm. Es führt in einem einzigen Programm vom
+Foto oder von der Zeichnung bis zum fertigen G-Code:
 **zeichnen, Bild vektorisieren, Fräsbahnen anlegen, simulieren, G-Code
 ausgeben**. Typische Werkstücke sind Schaumstoffeinlagen, in denen jedes
 Werkzeug seine passend gefräste Tasche hat (Shadowboards).
@@ -12,14 +12,13 @@ Windows 11 und Linux Mint 22.3 und liegt vollständig als Quellcode vor
 
 ![Fräsbahnen einer Werkzeugtafel](docs/bilder/fraesbahnen.png)
 
-## Wofür es gedacht ist
+## Merkmale
 
 - **Ein Programm statt mehrerer.** Vektorisieren, Konstruieren, Fräsbahnen
   und Prüfen brauchen keinen Wechsel zwischen verschiedenen Anwendungen.
-- **Vertraute Bedienung.** Ablauf, Begriffe und Fangtasten lehnen sich an
-  CAM an: erst den Befehl wählen, dann die Elemente anklicken, mit der
+- **Bedienung.** Erst den Befehl wählen, dann die Elemente anklicken, mit der
   rechten Maustaste abschließen.
-- **Ausbildung.** Die Simulation zeigt die Maschine mit allen Achsen und hält
+- **Simulation.** Sie zeigt die Maschine mit allen Achsen und hält
   bei einer Kollision an. Fehler werden am Bildschirm sichtbar, nicht an der
   Fräse.
 - **Offen und anpassbar.** Werkzeuge, Materialien, Vorlagen, Maschinen und das
@@ -47,7 +46,7 @@ Windows 11 und Linux Mint 22.3 und liegt vollständig als Quellcode vor
 | Fräsbahnen | Konturparallele Taschen mit Inseln; Konturfräsen innen, außen oder auf der Linie mit Aufmaß, Anfahrbogen und Haftstellen; 27 mitgelieferte Vorlagen, eigene Vorlagen |
 | Werkzeuge | Bibliothek mit Schnittdaten je Material; Schaumstofffräser vhf DS-FO mit 3, 6 und 10 mm |
 | Simulation | Materialabtrag in 3D, bewegte Maschine, Werkzeugwechsel-Ablauf, Spannmittel, Kollisionsstopp, Laufzeit, Handfahren |
-| G-Code | Format wie die bisherigen CAM-Programme; vorhandene Programme lassen sich laden und simulieren |
+| G-Code | DIN-Format für cncGraF; vorhandene Programme lassen sich laden und simulieren |
 | Dateien | Projekt `.omp`, DXF lesen und schreiben, G-Code `.anc` |
 
 ![Simulation mit der HAASE AL1065](docs/bilder/maschine.png)

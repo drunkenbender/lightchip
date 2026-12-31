@@ -1,4 +1,4 @@
-"""Reiter „4 Werkzeuge“ (M6.1): Werkzeugbibliothek mit allen Feldern wie in CAM.
+"""Reiter „4 Werkzeuge“ (M6.1): Werkzeugbibliothek mit allen Feldern.
 
 Links die Liste der Werkzeuge, rechts das gewählte Werkzeug zum Bearbeiten,
 ein Bild des Werkzeugs und die berechneten Schnittdaten für ein Material.

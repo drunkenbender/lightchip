@@ -10,8 +10,8 @@ Bedienung, für alle Befehle gleich:
 * **Esc** bricht den Befehl ab.
 * **Rechte Maustaste** nimmt den letzten Wert zurück; ist nichts mehr
   offen (z. B. nach einem fertigen Kreis), beendet sie den Befehl.
-* Befehle, die Elemente brauchen (Verschieben, Drehen …), lassen sich wie in
-  CAM **zuerst** wählen: dann die Elemente anklicken und mit der rechten
+* Befehle, die Elemente brauchen (Verschieben, Drehen …), lassen sich
+  **zuerst** wählen: dann die Elemente anklicken und mit der rechten
   Maustaste (oder Enter) die Auswahl abschließen (:class:`GatherTool`).
 * Zwischen den Klicks zeigt eine **Gummiband-Vorschau** das Ergebnis.
 
@@ -429,7 +429,7 @@ class PolylineTool(Tool):
 
 
 class GatherTool(Tool):
-    """Elemente für einen Befehl einsammeln (CAM: erst Befehl, dann Auswahl).
+    """Elemente für einen Befehl einsammeln (erst Befehl, dann Auswahl).
 
     Jeder Klick nimmt ein Element dazu (nochmal klicken: wieder weg). Rechte
     Maustaste oder Enter schließt die Auswahl ab und startet den eigentlichen

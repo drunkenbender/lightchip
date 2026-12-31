@@ -253,7 +253,7 @@ def _join(ctx: ToolContext) -> Tool:
 
 
 def _delete(ctx: ToolContext) -> Tool:
-    """Löschen wie in CAM: Befehl, Konturen anklicken, rechte Maustaste."""
+    """Löschen: Befehl, Konturen anklicken, rechte Maustaste."""
     def run(src: list[Entity]) -> Edit:
         return Edit([e.id for e in src], [])
 

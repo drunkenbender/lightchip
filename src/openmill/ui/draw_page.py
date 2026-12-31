@@ -249,7 +249,7 @@ class DrawPage(QWidget):
             self._corner_command(key)  # erst Fenster, dann Ecken
             return
         if spec.needs_selection and not self.canvas.selected:
-            # Wie CAM: erst den Befehl, dann die Elemente anklicken,
+            # Erst den Befehl, dann die Elemente anklicken,
             # rechte Maustaste schließt die Auswahl ab.
             self._gather(spec)
             return
@@ -446,7 +446,7 @@ class DrawPage(QWidget):
     def _repeat(self) -> None:
         """Befehl wurde ausgeführt: gleich wieder bereit.
 
-        Wie in CAM bleibt der letzte Befehl aktiv, bis Esc oder die rechte
+        Der letzte Befehl bleibt aktiv, bis Esc oder die rechte
         Maustaste (ohne gewählte Elemente) ihn beendet. Befehle, die eine
         Auswahl brauchen, sammeln wieder Elemente.
         """

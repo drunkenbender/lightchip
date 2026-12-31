@@ -7,7 +7,7 @@ Neue Texte bitte hier eintragen, nicht direkt im Oberflächen-Code.
 from __future__ import annotations
 
 APP_TITLE = "Lightchip"
-WINDOW_TITLE = "Lightchip – CAD/CAM"
+WINDOW_TITLE = "Lightchip"
 UNTITLED = "Unbenannt"
 
 # Reiter = Arbeitsschritte, in dieser Reihenfolge (wie im UI-Entwurf)
@@ -285,7 +285,7 @@ ACTION_SHORTCUTS = "&Tastenbelegung …"
 SHORTCUTS_TITLE = "Tastenbelegung"
 SHORTCUTS_COL_ACTION = "Funktion"
 SHORTCUTS_COL_KEY = "Taste"
-SHORTCUTS_DEFAULTS = "Standard (CAM)"
+SHORTCUTS_DEFAULTS = "Standard"
 SHORTCUTS_HINT = "Feld anklicken und neue Taste drücken. Wird beim Beenden gespeichert."
 SHORTCUTS_DUPLICATE = "Die Taste {key} ist mehrfach belegt: {names}."
 
@@ -812,7 +812,7 @@ OPD_TOOL_INFO = (
 )
 OPD_NEW_HINT = "Neue {kind} angelegt. Einstellungen prüfen und mit OK berechnen."
 
-# --- Menüband (wie CAM) --------------------------------------------------------------
+# --- Menüband --------------------------------------------------------------
 DOCK_SIDE = "Projektmanager"
 PAGE_PROJECT = "Projekt && Rohteil"
 PAGE_IMAGE = "Bild vektorisieren"
@@ -1056,7 +1056,7 @@ BS_HELP_TEXT = (
 BS_EXAMPLE = "Beispielprojekt öffnen"
 BS_BACK = "Zurück zur Zeichnung"
 
-# --- Bild vektorisieren: Farbe, Licht, Rauschen (wie in CAD) ---------------------------
+# --- Bild vektorisieren: Farbe, Licht, Rauschen ---------------------------
 VEC_MODE = "Material erkennen nach"
 VEC_MODE_NAMES = {"brightness": "Helligkeit (Schwellwert)", "color": "Farbe (ins Bild klicken)"}
 VEC_EVEN_LIGHT = "Ungleichmäßiges Licht ausgleichen"

@@ -197,7 +197,7 @@ class Canvas(QWidget):
 
     # --- Dokument und Befehl ----------------------------------------------------
     def set_bg_color(self, name: str) -> None:
-        """Hintergrundfarbe (wie in CAM frei wählbar); Raster und Linien passen sich an."""
+        """Hintergrundfarbe (frei wählbar); Raster und Linien passen sich an."""
         color = QColor(name)
         if not color.isValid():
             return

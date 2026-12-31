@@ -1,6 +1,6 @@
 """Fangen (M3.1): Mauszeiger auf markante Punkte der Zeichnung ziehen.
 
-Belegung wie in CAM (Tasten in der Oberfläche, M3.2):
+Belegung (Tasten in der Oberfläche, M3.2):
 
 ====  ==================  =================================================
 F2    Auto                End-, Mittel-, Zentrums- und Schnittpunkte
@@ -107,7 +107,7 @@ class _Cand:
 # Kandidaten je Fangart
 # ---------------------------------------------------------------------------
 def _circle_points(c: Circle, n: int) -> list[Vec2]:
-    """n gleich verteilte Punkte, beginnend oben (Start-/Endpunkt wie in CAM)."""
+    """n gleich verteilte Punkte, beginnend oben (Start-/Endpunkt)."""
     return [c.center + Vec2(math.cos(a), math.sin(a)) * c.radius
             for a in (math.pi / 2 + 2 * math.pi * k / n for k in range(n))]
 

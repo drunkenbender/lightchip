@@ -1,4 +1,4 @@
-"""Fräs-Vorlagen (wie die CAM-Styles „Wkz-Matten“)."""
+"""Fräs-Vorlagen."""
 
 from pathlib import Path
 

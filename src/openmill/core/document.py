@@ -162,7 +162,7 @@ class Document:
         return None
 
     def set_tool_side(self, ids: list[str], side: str | None, direction: str = "climb") -> None:
-        """Frässeite festlegen (CAM „Werkzeug Orientierung“); None entfernt sie."""
+        """Frässeite festlegen (Seite und Richtung); None entfernt sie."""
         self._check_ids(ids)
         sides = {k: (a, b) for k, a, b in self._state.tool_sides}
         for i in ids:

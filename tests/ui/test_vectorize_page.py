@@ -147,7 +147,7 @@ def test_missing_image_keeps_placement(
 
 
 def test_pick_color_in_image(window: MainWindow, tmp_path: Path) -> None:
-    """Wie in CAD: aufs Werkzeug klicken, das Material wird rot eingefärbt."""
+    """Aufs Werkzeug klicken, das Material wird rot eingefärbt."""
     img = np.full((300, 400, 3), (150, 196, 222), np.uint8)  # beige
     cv2.circle(img, (200, 150), 60, (150, 92, 64), -1)  # blaues Werkzeug
     cv2.rectangle(img, (20, 20), (60, 60), (40, 40, 40), -1)  # dunkler Fleck, andere Farbe

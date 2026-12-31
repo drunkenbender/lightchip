@@ -1,7 +1,6 @@
 """Eigenschaften-Panel: Daten der Auswahl anzeigen und direkt ändern.
 
-Es lassen sich
-Ebene, Koordinaten, Radius/Durchmesser, Länge und Winkel eintippen; jede
+Es lassen sich Ebene, Koordinaten, Radius/Durchmesser, Länge und Winkel eintippen; jede
 Änderung ist ein Schritt für „Rückgängig“.
 """
 

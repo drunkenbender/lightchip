@@ -1,7 +1,7 @@
 """Reiter „6 Simulation“ (M8.3–M8.5).
 
-Simuliert den erzeugten G-Code (oder eine geöffnete G-Code-Datei, z. B. aus
-CAM): Das Werkzeug fährt die Bahn ab und trägt Material vom Rohteil ab.
+Simuliert den erzeugten G-Code (oder eine geöffnete G-Code-Datei): Das
+Werkzeug fährt die Bahn ab und trägt Material vom Rohteil ab.
 
 In der Mitte nur die Ansicht mit dem Schieber für die
 Position. Alle Bedienelemente – Anfang, Start/Pause, Einzelschritt, Bis Ende,
@@ -96,7 +96,7 @@ class SimulationPage(QWidget):
         self.view3d = HeightmapView3D()
         self.views = QTabWidget()
         self.views.setObjectName("sim_views")
-        # Volumen-Simulation mit OpenGL (wie CAM); ohne OpenGL die einfache Ansicht
+        # Volumen-Simulation mit OpenGL; ohne OpenGL die einfache Ansicht
         self.solid: SolidSimView | None = SolidSimView() if gl_available() else None
         if self.solid is not None:
             self.views.addTab(self.solid, texts.SIM_VIEW_SOLID)
@@ -523,7 +523,7 @@ class SimulationPage(QWidget):
             self.timer.stop()
             self._set_playing(False)
             return
-        # lief viel zu langsam – zählt jetzt die echte Zeit, auch
+        # zählt die echte Zeit, auch
         # wenn das Zeichnen (Maschine in 3D) länger als ein Takt dauert
         ticks = self.clock.restart() / TICK_MS if self.clock.isValid() else 1.0
         sim.advance(self.mm_per_tick() * min(max(ticks, 1.0), 10.0))

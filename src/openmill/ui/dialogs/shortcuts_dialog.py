@@ -63,7 +63,7 @@ class ShortcutsDialog(QDialog):
         }
 
     def reset_defaults(self) -> None:
-        """Alle Tasten auf die CAM-Standardbelegung."""
+        """Alle Tasten auf die Standardbelegung."""
         for name, edit in self.edits.items():
             edit.setKeySequence(QKeySequence(DEFAULT_KEYS[name]))
 

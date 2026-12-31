@@ -1,4 +1,4 @@
-"""Seitenleiste „Vorlagen“: Fräs-Vorlagen wie die CAM-Styles („Wkz-Matten“).
+"""Seitenleiste „Vorlagen“: Fräs-Vorlagen.
 
 Konturen in der Zeichnung anklicken, dann „Auf gewählte Konturen anwenden“:
 die Bearbeitungen der Vorlage werden angelegt und berechnet. Doppelklick

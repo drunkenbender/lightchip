@@ -21,7 +21,7 @@ Shadowboard (Werkzeugtafel), das passt, ohne Alarm an der Maschine.
 - [ ] **Projektmanager → Simulation** (links unten): Start, in der **3D-Simulation** zusehen
       (auch mit „Maschine sichtbar“, mit der Maus drehen); „Bis Ende“, Ergebnis
       sieht richtig aus; Prüfungen gelesen (Eilgang durch Material darf nicht vorkommen).
-- [ ] **Projekt → G-Code speichern**: (`.anc`), mit dem CAM-Programm
+- [ ] **Projekt → G-Code speichern**: (`.anc`), mit einem bewährten Programm
       vergleichen (Aufbau Kopf/Werkzeugwechsel/Ende gleich).
 
 ## An der Maschine
@@ -29,7 +29,7 @@ Shadowboard (Werkzeugtafel), das passt, ohne Alarm an der Maschine.
 - [ ] Programm eingelesen, keine Fehlermeldung beim Laden.
 - [ ] Probelauf **in der Luft**: Werkstücknullpunkt Z um z. B. 50 mm höher,
       Eilgang reduziert, Einzelsatz. Bewegungen passen zur Simulation.
-- [ ] Werkzeugwechsel T1 → T2 läuft wie beim CAM-Programm.
+- [ ] Werkzeugwechsel T1 → T2 läuft wie bei einem bewährten Programm.
 - [ ] Erster Schnitt mit reduziertem Vorschub, dann 100 %.
 - [ ] Gefrästes Tablett: Werkzeuge passen hinein, Tiefe stimmt.
 

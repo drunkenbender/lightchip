@@ -1,4 +1,4 @@
-"""Bild, Fängen, Löschen, Messen."""
+"""Bild, Fänge, Löschen, Messen."""
 
 from collections.abc import Iterator
 from pathlib import Path

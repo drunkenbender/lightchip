@@ -1,4 +1,4 @@
-"""Tastenbelegung (M3.2): Standard wie in CAM, änderbar und gespeichert.
+"""Tastenbelegung (M3.2): änderbar und gespeichert.
 
 Die Belegung liegt in den Einstellungen unter ``shortcuts/<name>`` als Text
 (z. B. ``F6``), damit sie auf Windows und Linux gleich aussieht.
@@ -25,7 +25,7 @@ DEFAULT_KEYS: dict[str, str] = {
     "on_entity": "",
     "distance": "",
 }
-"""Standardbelegung der Fangfunktionen (CAM)."""
+"""Standardbelegung der Fangfunktionen."""
 
 _PREFIX = "shortcuts/"
 

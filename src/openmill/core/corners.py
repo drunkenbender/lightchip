@@ -1,6 +1,6 @@
 """Ecken von Konturzügen abrunden, anfasen und ausstellen.
 
-Wie in CAM „Abrunden“/„Fase“:
+„Abrunden“ und „Fase“:
 
 * **einzeln**: eine angeklickte Ecke eines Konturzugs,
 * **alle**: alle Ecken, an die das gedachte Testwerkzeug mit dem Radius passt
@@ -171,7 +171,7 @@ def nearest_corner(poly: Polyline, at: Vec2) -> int:
 
 
 def explode(e: Entity, layer: str | None = None) -> list[Entity]:
-    """Konturzug in seine einzelnen Linien und Bögen zerlegen (CAM „Konturzug aufbrechen“)."""
+    """Konturzug in seine einzelnen Linien und Bögen zerlegen („Konturzug aufbrechen“)."""
     if not isinstance(e, Polyline):
         return [e]
     out: list[Entity] = []

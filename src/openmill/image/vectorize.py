@@ -8,8 +8,7 @@ Ablauf (alles mit OpenCV, schnell genug für Fotos mit 3000×2000 Pixeln):
 2. Glätten (Gaußfilter, ``smooth`` = Stärke in Pixeln) gegen Rauschen.
 3. Schwellwert: dunkler als ``threshold`` = Material (``invert`` dreht das um).
    Oder nach Farbe (``colors``): Material ist, was einer der angeklickten
-   Farben ähnlich ist (Abstand im Lab-Farbraum bis ``color_tol``), wie die
-   Farbwahl in CAD.
+   Farben ähnlich ist (Abstand im Lab-Farbraum bis ``color_tol``).
    Danach Rauschfilter (``noise_px``: kleine Krümel und Löcher schließen) und
    auf Wunsch alles weg, was den Bildrand berührt (``drop_border``: Tischkante,
    Schatten am Rand).
@@ -199,7 +198,7 @@ def pixel_color(img: np.ndarray, u: float, v: float,
 
 def tint(img: np.ndarray, mask: np.ndarray, rgb: tuple[int, int, int] = (220, 60, 60),
          alpha: float = 0.6) -> np.ndarray:
-    """Bild mit rot eingefärbtem Material (Vorschau wie in CAD), Ergebnis BGR."""
+    """Bild mit rot eingefärbtem Material (Vorschau), Ergebnis BGR."""
     bgr = to_bgr(img).astype(np.float32)
     color = np.array([rgb[2], rgb[1], rgb[0]], dtype=np.float32)
     sel = mask > 0

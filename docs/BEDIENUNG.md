@@ -131,8 +131,8 @@ G-Code stehen links unter Bearbeitungen.
 
 ## Simulation
 
-Simuliert wird der erzeugte G-Code selbst oder eine geladene G-Code-Datei, auch
-aus CAM. Die 3D-Ansicht zeigt den Materialabtrag in der Farbe des
+Simuliert wird der erzeugte G-Code selbst oder eine geladene
+G-Code-Datei. Die 3D-Ansicht zeigt den Materialabtrag in der Farbe des
 Werkzeugs; ohne OpenGL 3.3 erscheint eine einfachere Darstellung.
 
 Mit **Maschine sichtbar** fahren alle Achsen mit. Die Simulation beginnt am

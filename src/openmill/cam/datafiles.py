@@ -93,7 +93,7 @@ def ensure_user_data(user_dir: Path, defaults: Path | None = None) -> None:
 
 
 LEGACY_DEFAULTS: dict[str, dict[str, Any]] = {
-    # M8: Format des CAM-Programms (T1 D10, T2 D6, M08)
+    # M8: Format des Referenzprogramms (T1 D10, T2 D6, M08)
     "tools/T01.json": {"offset_number": 1, "coolant": "none"},
     "tools/T02.json": {"offset_number": 2, "coolant": "none"},
 }

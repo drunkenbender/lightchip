@@ -1,6 +1,5 @@
 """Fräs-Vorlagen: gespeicherte Bearbeitungen zum Wiederverwenden.
 
-Wie die „Styles“ in CAM (in der Ordner „Wkz-Matten“):
 Eine Vorlage wie „Schlichten D06 T07“ enthält einen oder mehrere Schritte
 (z. B. erst Tasche schruppen, dann Wände schlichten) mit allen Einstellungen
 außer den Konturen. Kontur anklicken, Vorlage doppelklicken, fertig.

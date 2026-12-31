@@ -9,7 +9,7 @@ Vektorisierung neu; das Ergebnis erscheint grün über dem Bild. „Konturen
 Maßstab über 2 Punkte: zwei Punkte im Bild anklicken (z. B. die Enden eines
 Lineals) und den echten Abstand eintippen.
 
-Ab 0.9.2 (wie in CAD): Material nach **Farbe** wählen, indem man ins Bild
+Ab 0.9.2: Material nach **Farbe** wählen, indem man ins Bild
 auf das Werkzeug klickt; die Vorschau färbt das erkannte Material rot ein.
 Dazu Licht ausgleichen, Rauschfilter und „Rand weglassen“.
 """
@@ -71,7 +71,7 @@ PREVIEW_DELAY_MS = 300
 
 
 PREVIEWS = ("tint", "photo", "mask")
-"""Vorschau: rot eingefärbt (wie CAD), Foto, Schwarz-Weiß."""
+"""Vorschau: rot eingefärbt, Foto, Schwarz-Weiß."""
 
 
 class PickColorTool(Tool):

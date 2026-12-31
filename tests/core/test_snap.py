@@ -66,7 +66,7 @@ def test_nearest_wins() -> None:
 def test_points_beat_on_entity() -> None:
     r = do(Vec2(88, 1), [LINE], M.END | M.ON_ENTITY)
     assert r.kind == M.END
-    r2 = do(Vec2(30, 1), [LINE], M.END | M.ON_ENTITY)  # 24.12.: Berühren genügt
+    r2 = do(Vec2(30, 1), [LINE], M.END | M.ON_ENTITY)  # Berühren genügt
     assert r2.kind == M.END and r2.point.almost_equal(Vec2(0, 0))
     r3 = do(Vec2(50, 1), [LINE], M.ON_ENTITY)
     assert r3.kind == M.ON_ENTITY and r3.point.almost_equal(Vec2(50, 0))

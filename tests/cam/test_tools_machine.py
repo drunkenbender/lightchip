@@ -108,7 +108,7 @@ def test_materials(tmp_path: Path) -> None:
 def test_machine_file(tmp_path: Path) -> None:
     m = load_machine(default_data_dir() / "machines" / "haase_al1290.json")
     assert m.id == "haase_al1290" and m.postprocessor == "haase_cncgraf.j2"
-    # AL1290; Drehzahl noch offen
+    # AL1290 (aus den cncGraF-Einstellungen); Drehzahl noch offen
     assert m.name.startswith("HAASE AL1290") and m.travel_x == (0, 1270)
     assert m.travel_z == (-124, 0) and m.max_feed == 6000
     assert m.missing() == ["Höchstdrehzahl"]

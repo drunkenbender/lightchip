@@ -22,7 +22,7 @@ from openmill.ui.solid_view import (
 T6 = Tool(id="T02", number=2, diameter=6.0, flute_length=20.0, length=60.0)
 
 
-def test_tool_colors_like_alphacam() -> None:
+def test_tool_colors() -> None:
     assert tool_color(1) == pytest.approx((0.10, 0.80, 0.90))  # T1 cyan
     assert tool_color(2)[0] > 0.9 and tool_color(2)[2] < 0.2  # T2 orange
     assert tool_color(9) == tool_color(1)

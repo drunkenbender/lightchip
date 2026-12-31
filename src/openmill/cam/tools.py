@@ -1,7 +1,7 @@
 """Werkzeuge, Materialtabelle und Schnittdaten (M6.1).
 
 Ein Werkzeug steht in einer JSON-Datei ``<id>.json`` im Ordner der
-Werkzeugbibliothek, die Felder entsprechen dem CAM-Werkzeugdialog.
+Werkzeugbibliothek.
 
 Schnittdaten bei ``feed_mode = "calculated"``:
 
@@ -306,7 +306,7 @@ def find_material(materials: list[Material], name: str) -> Material | None:
 
 
 # ---------------------------------------------------------------------------
-# Werkzeugkatalog (Herstellerdaten, 29.12.2026: vhf DS-FO als Schema)
+# Werkzeugkatalog (Herstellerdaten nach dem Schema vhf DS-FO)
 # ---------------------------------------------------------------------------
 CATALOG_IMPORT = {"vhf_ds_fo.json": (10.0, 6.0, 3.0)}
 """Kataloge, deren Werkzeuge einmalig in die Bibliothek kommen (Durchmesser)."""

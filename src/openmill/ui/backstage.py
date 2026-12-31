@@ -1,4 +1,4 @@
-"""Reiter „Datei“: eigene Seite über die ganze Breite .
+"""Reiter „Datei“: eigene Seite über die ganze Breite.
 
 Links die Befehle (Neu, Öffnen, Speichern, Speichern unter, Drucken,
 Druckvorschau, Info, Zuletzt verwendet, Hilfe, Optionen, Beenden), in der
