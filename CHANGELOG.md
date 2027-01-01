@@ -8,6 +8,9 @@
 - Der Installer entfernt die alte Installation; das Desktop-Symbol bleibt
 - Projekte haben die Endung `.lightchip`; `.omp` lässt sich weiter öffnen und
   speichern
+- Kontur „links“ oder „rechts“ an offenen Linien: Die Bahn schneidet an Stufen,
+  Kerben und Rundungen, die kleiner als der Fräser sind, nicht mehr ins Teil.
+  G-Code mit solchen Bahnen aus älteren Versionen neu erzeugen
 - Windows: kleinerer Installer, weil ungenutzte Teile für Videos fehlen
 - Anleitung: richtiger Ort des Benutzerordners unter Windows
 
