@@ -1,6 +1,10 @@
 # Versionsverlauf
 
-## Nächste Version
+## 0.9.28 (01.01.2027)
+- 3D-Simulation: senkrechte Fräsflächen durchgehend in der Farbe des Werkzeugs,
+  auch an Bögen, an Durchbrüchen und nach dem Schlichten mit einem zweiten Werkzeug
+- Zahlenfelder einheitlich mit Pfeilen übereinander
+- Ziehen an den Pfeilen wirkt bei beiden Pfeilen und läuft am Bildschirmrand weiter
 - Lizenz festgelegt: GNU General Public License, Version 3 (nur diese Version);
   der Lizenztext liegt im Programmordner
 

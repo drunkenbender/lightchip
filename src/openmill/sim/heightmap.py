@@ -388,6 +388,16 @@ def cut_segment(
         assert hm.owner is not None
         hm.owner[r0:r1, c0:c1][lower] = min(max(tool.number, 1), 255)
         hm.mark(r0, r1, c0, c1)
+    if not check:
+        # Fährt ein anderes Werkzeug auf gleicher Tiefe nach (Schlichten der Wand),
+        # gehört die Fläche ihm, auch wenn dort keine Höhe mehr sinkt.
+        assert hm.owner is not None
+        number = min(max(tool.number, 1), 255)
+        owner = hm.owner[r0:r1, c0:c1]
+        again = (owner != 0) & (owner != number) & inside & (np.abs(zc - window) < 1e-3)
+        if again.any():
+            owner[again] = number
+            hm.mark(r0, r1, c0, c1)
     return hit
 
 

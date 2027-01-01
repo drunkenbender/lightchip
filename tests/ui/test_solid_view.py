@@ -3,6 +3,7 @@ Testumgebung OpenGL hat – ein echtes Bild."""
 
 import numpy as np
 import pytest
+from PySide6.QtGui import QVector3D
 from pytestqt.qtbot import QtBot
 
 from openmill.cam.stock import Stock
@@ -77,3 +78,28 @@ def test_solid_view_renders_stock_and_tool(qtbot: QtBot) -> None:
     assert view.ok
     colors = {img.pixelColor(x, y).name() for x in range(0, 400, 7) for y in range(0, 300, 7)}
     assert len(colors) > 20  # Rohteil, Tasche, Werkzeug – nicht nur Hintergrund
+
+
+def test_round_wall_has_tool_color_only(qtbot: QtBot) -> None:
+    """Senkrechte runde Wände tragen die Farbe des Fräsers, ohne Streifen in Holzfarbe."""
+    if not gl_available():
+        pytest.skip("kein OpenGL 3.3 in der Testumgebung")
+    t1 = Tool(id="T01", number=1, diameter=40.0, flute_length=20.0, length=60.0)
+    sim = Simulator([ToolChange(1, 1), Rapid(0, 0, 5), Linear(0, 0, -10, 300)],
+                    Stock(size=(60, 60, 20), origin="center"), {1: t1}, 0.25)
+    sim.step(100)
+    view = SolidSimView()
+    qtbot.addWidget(view)
+    view.resize(400, 300)
+    view.set_wood((1.0, 0.0, 0.0))
+    view.set_heightmap(sim.hm)
+    view.show()
+    qtbot.waitExposed(view)
+    img = view.grabFramebuffer()
+    mvp, _eye = view.matrices()
+    for deg in range(70, 171, 5):  # Wand, die der Betrachter sieht
+        a = np.radians(deg)
+        p = mvp.map(QVector3D(20 * float(np.cos(a)), 20 * float(np.sin(a)), -5.0))
+        color = img.pixelColor(round((p.x() + 1) / 2 * img.width()),
+                               round((1 - p.y()) / 2 * img.height()))
+        assert color.blue() > color.red(), deg

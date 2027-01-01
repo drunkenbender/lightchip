@@ -283,3 +283,15 @@ def test_advance_in_small_steps_equals_full_run() -> None:
     assert len(positions) > 20  # das Werkzeug fährt sichtbar zwischen den Punkten
     assert np.allclose(full.hm.z, slow.hm.z, atol=1e-4)
     assert int(slow.hm.owner.max()) == 1 and slow.hm.take_dirty() is not None
+
+
+def test_finishing_tool_owns_wall_at_same_depth() -> None:
+    """Schlichtet ein zweites Werkzeug auf gleicher Tiefe, gehört ihm die Wand."""
+    moves = [ToolChange(1, 1), Rapid(50, 50, 5), Linear(50, 50, -5, 300), Rapid(50, 50, 5),
+             ToolChange(2, 2), Rapid(52.2, 50, 5), Linear(52.2, 50, -5, 300),
+             Linear(52.2, 50.1, -5, 300)]
+    hm = simulate(moves, STOCK, TOOLS, 0.25)
+    assert hm.owner is not None
+    row = int(50 / 0.25)
+    cut = np.flatnonzero(hm.z[row] < -1)
+    assert hm.owner[row, cut[-1]] == 2 and hm.owner[row, cut[0]] == 1

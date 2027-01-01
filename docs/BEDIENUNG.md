@@ -108,6 +108,9 @@ sich unter **Projekt → Tastenbelegung** ändern.
 
 ![Reiter Geometrie](bilder/reiter-geometrie.png)
 
+- Zahlenfelder: Auf einen der beiden Pfeile klicken ändert den Wert um einen Schritt.
+  Mit gedrückter linker Maustaste auf einem Pfeil nach oben oder unten ziehen ändert
+  ihn fortlaufend, auch über den Bildschirmrand hinaus.
 - Ein Pfeil neben einem Knopf öffnet die Varianten, zum Beispiel alle Arten,
   einen Kreis zu zeichnen. Die zuletzt benutzte liegt danach auf dem Knopf.
 - Ein geschlossener Linienzug wird automatisch zu einem Element. „Aufbrechen“

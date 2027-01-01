@@ -246,18 +246,28 @@ uniform int wall;       // 0 = Oberfläche, 1..4 = Seitenwände
 out vec3 worldPos;
 out vec2 uv;
 out float isWall;
+flat out vec2 cell;      // Gitterfeld der Oberfläche (je Dreieck gleich)
 const ivec2 corner[6] = ivec2[6](ivec2(0,0), ivec2(1,0), ivec2(1,1),
                                  ivec2(0,0), ivec2(1,1), ivec2(0,1));
+// Höhe am Gitterpunkt c. Die Punkte liegen genau auf den Grenzen der Texel, deshalb
+// wird das Texel fest ausgewählt (gleiche Regel wie im Fragment-Shader).
+float heightAt(ivec2 c, ivec2 grid) {
+    ivec2 ts = textureSize(heightTex, 0);
+    return texelFetch(heightTex, min(c * ts / grid, ts - 1), 0).r;
+}
 void main() {
     ivec2 grid = ivec2(gridF + 0.5);
+    cell = vec2(0.0);
     int id = gl_VertexID;
     ivec2 k = corner[id % 6];
     int cellIndex = id / 6;
     vec3 p;
     if (wall == 0) {
-        ivec2 c = ivec2(cellIndex % grid.x, cellIndex / grid.x) + k;
+        ivec2 f = ivec2(cellIndex % grid.x, cellIndex / grid.x);
+        ivec2 c = f + k;
+        cell = vec2(f);
         uv = vec2(c) / vec2(grid);
-        float z = texture(heightTex, uv).r;
+        float z = heightAt(c, grid);
         p = vec3(origin + uv * size, z);
         isWall = 0.0;
     } else {
@@ -267,7 +277,7 @@ void main() {
         else if (wall == 2) uv = vec2(1.0 - t, 1.0);
         else if (wall == 3) uv = vec2(1.0, t);
         else uv = vec2(0.0, 1.0 - t);
-        float top = texture(heightTex, uv).r;
+        float top = heightAt(ivec2(uv * vec2(grid) + 0.5), grid);
         float z = (k.y == 1) ? top : bottom;
         p = vec3(origin + uv * size, z);
         isWall = 1.0;
@@ -281,8 +291,8 @@ SURFACE_FS = """
 #version 330 core
 uniform sampler2D heightTex;
 uniform sampler2D ownerTex;
-uniform vec2 texel;      // 1/Texturgröße
-uniform vec2 cellSize;   // mm je Texel
+uniform vec2 gridF;      // Gitterfelder je Seite
+uniform vec2 cellSize;   // mm je Gitterfeld
 uniform float top;
 uniform float bottom;
 uniform vec3 toolColors[8];
@@ -293,7 +303,13 @@ uniform float alpha;
 in vec3 worldPos;
 in vec2 uv;
 in float isWall;
+flat in vec2 cell;
 out vec4 color;
+ivec2 texelAt(ivec2 c) {
+    ivec2 ts = textureSize(heightTex, 0);
+    ivec2 grid = ivec2(gridF + 0.5);
+    return min(clamp(c, ivec2(0), grid) * ts / grid, ts - 1);
+}
 void main() {
     vec3 n;
     vec3 base;
@@ -301,13 +317,38 @@ void main() {
         n = wallNormal;
         base = wood * 0.85;
     } else {
-        float hl = texture(heightTex, uv - vec2(texel.x, 0.0)).r;
-        float hr = texture(heightTex, uv + vec2(texel.x, 0.0)).r;
-        float hd = texture(heightTex, uv - vec2(0.0, texel.y)).r;
-        float hu = texture(heightTex, uv + vec2(0.0, texel.y)).r;
-        n = normalize(vec3((hl - hr) / (2.0 * cellSize.x), (hd - hu) / (2.0 * cellSize.y), 1.0));
-        int owner = int(texture(ownerTex, uv).r * 255.0 + 0.5);
-        float z = texture(heightTex, uv).r;
+        // Farbe und Licht gelten für das ganze Gitterfeld. An senkrechten Flächen
+        // liegt ein Teil der Ecken oben und ein Teil unten; die Wand hat das Werkzeug
+        // gefräst, das die tiefste Ecke bearbeitet hat.
+        ivec2 c = ivec2(cell + 0.5);
+        float lo = 1e9;
+        float hi = -1e9;
+        ivec2 low = ivec2(0);
+        vec2 slope = vec2(0.0);
+        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+            ivec2 t = texelAt(c + ivec2(i, j));
+            float h = texelFetch(heightTex, t, 0).r;
+            if (h < lo) { lo = h; low = t; }
+            hi = max(hi, h);
+            slope += vec2(float(2 * i - 1), float(2 * j - 1)) * h * 0.5;
+        }
+        if (hi - lo > 1.5 * max(cellSize.x, cellSize.y)) {
+            // Steile Wand: Richtung aus der weiteren Umgebung, sonst wechselt das
+            // Licht an runden Wänden von Feld zu Feld (Treppenstufen des Gitters).
+            slope = vec2(0.0);
+            float sum = 0.0;
+            for (int j = -4; j <= 5; j++) for (int i = -4; i <= 5; i++) {
+                vec2 d = vec2(float(i), float(j)) - 0.5;
+                float weight = max(1.0 - dot(d, d) / 25.0, 0.0);
+                if (weight <= 0.0) continue;
+                slope += weight * d * texelFetch(heightTex, texelAt(c + ivec2(i, j)), 0).r;
+                sum += weight * d.x * d.x;
+            }
+            slope /= sum;
+        }
+        n = normalize(vec3(-slope / cellSize, 1.0));
+        float z = worldPos.z;
+        int owner = int(texelFetch(ownerTex, low, 0).r * 255.0 + 0.5);
         if (owner == 0 || z > top - 0.001) {
             base = wood;
         } else {
@@ -854,7 +895,6 @@ class SolidSimView(QOpenGLWidget):
         p = self.surface
         p.bind()
         rows, cols = hm.z.shape
-        w, h = self._tex_size
         p.setUniformValue("mvp", mvp)
         p.setUniformValue("eye", eye)
         p.setUniformValue1i("heightTex", 0)
@@ -862,8 +902,8 @@ class SolidSimView(QOpenGLWidget):
         p.setUniformValue("gridF", float(self._grid[0]), float(self._grid[1]))
         p.setUniformValue("origin", float(hm.x0), float(hm.y0))
         p.setUniformValue("size", float(cols * hm.cell), float(rows * hm.cell))
-        p.setUniformValue("texel", 1.0 / w, 1.0 / h)
-        p.setUniformValue("cellSize", float(cols * hm.cell / w), float(rows * hm.cell / h))
+        p.setUniformValue("cellSize", float(cols * hm.cell / self._grid[0]),
+                          float(rows * hm.cell / self._grid[1]))
         p.setUniformValue1f("top", float(hm.top))
         p.setUniformValue1f("bottom", float(hm.bottom))
         p.setUniformValue1f("alpha", self.alpha["stock"])

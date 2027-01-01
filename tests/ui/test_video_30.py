@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSettings, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QStyle, QStyleOptionSpinBox
 from pytestqt.qtbot import QtBot
@@ -169,33 +169,77 @@ def test_ribbon_image_group_only_insert(window: MainWindow) -> None:
     assert "image_load" in window.nc_actions
 
 
-def test_spin_drag_on_arrows(qtbot: QtBot) -> None:
+def _spin_box(qtbot: QtBot) -> QDoubleSpinBox:
     app = QApplication.instance()
     assert isinstance(app, QApplication)
     spin_drag.install(app)
     box = QDoubleSpinBox()
-    box.setRange(0, 100)
+    box.setRange(-1000, 1000)
     box.setValue(10)
     box.resize(120, 30)
     qtbot.addWidget(box)
     box.show()
     qtbot.waitExposed(box)
+    return box
+
+
+def _arrow_rect(box: QDoubleSpinBox, sub: QStyle.SubControl) -> QRect:
     opt = QStyleOptionSpinBox()
     opt.initFrom(box)
-    opt.subControls = QStyle.SubControl.SC_SpinBoxUp
-    rect = box.style().subControlRect(QStyle.ComplexControl.CC_SpinBox, opt,
-                                      QStyle.SubControl.SC_SpinBoxUp, box)
-    start = QPointF(rect.center())
+    opt.subControls = sub
+    return box.style().subControlRect(QStyle.ComplexControl.CC_SpinBox, opt, sub, box)
 
-    def send(kind: QEvent.Type, pos: QPointF, buttons: Qt.MouseButton) -> None:
-        ev = QMouseEvent(kind, pos, box.mapToGlobal(pos), Qt.MouseButton.LeftButton,
-                         buttons, Qt.KeyboardModifier.NoModifier)
-        QApplication.sendEvent(box, ev)
 
-    send(QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton)
+def _send(box: QDoubleSpinBox, kind: QEvent.Type, pos: QPointF, global_y: float,
+          buttons: Qt.MouseButton = Qt.MouseButton.LeftButton) -> None:
+    ev = QMouseEvent(kind, pos, QPointF(box.mapToGlobal(pos).x(), global_y),
+                     Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(box, ev)
+
+
+def test_spin_arrows_on_top_of_each_other(qtbot: QtBot) -> None:
+    box = _spin_box(qtbot)
+    up = _arrow_rect(box, QStyle.SubControl.SC_SpinBoxUp)
+    down = _arrow_rect(box, QStyle.SubControl.SC_SpinBoxDown)
+    assert up.bottom() <= down.top() and up.left() == down.left()
+    image = box.grab().toImage()
+    ratio = image.devicePixelRatio()
+    assert all(len({image.pixelColor(round(x * ratio), round(y * ratio)).name()
+                    for x in range(r.left(), r.right() + 1)
+                    for y in range(r.top(), r.bottom() + 1)}) > 1 for r in (up, down))
+
+
+@pytest.mark.parametrize("arrow", [QStyle.SubControl.SC_SpinBoxUp,
+                                   QStyle.SubControl.SC_SpinBoxDown])
+@pytest.mark.parametrize("direction", [1, -1])
+def test_spin_drag_on_arrows(qtbot: QtBot, arrow: QStyle.SubControl, direction: int) -> None:
+    box = _spin_box(qtbot)
+    pos = QPointF(_arrow_rect(box, arrow).center())
+    _send(box, QEvent.Type.MouseButtonPress, pos, 300)
     after_click = box.value()
-    send(QEvent.Type.MouseMove, start - QPointF(0, 5 * spin_drag.STEP_PX),
-         Qt.MouseButton.LeftButton)
-    send(QEvent.Type.MouseButtonRelease, start - QPointF(0, 5 * spin_drag.STEP_PX),
-         Qt.MouseButton.NoButton)
-    assert box.value() == pytest.approx(after_click + 5)
+    assert after_click == (11 if arrow == QStyle.SubControl.SC_SpinBoxUp else 9)
+    y = 300 - direction * 5 * spin_drag.STEP_PX
+    _send(box, QEvent.Type.MouseMove, pos, y)
+    _send(box, QEvent.Type.MouseButtonRelease, pos, y, Qt.MouseButton.NoButton)
+    assert box.value() == pytest.approx(after_click + 5 * direction)
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_spin_drag_continues_at_screen_edge(
+        qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, direction: int) -> None:
+    jumps: list[int] = []
+    monkeypatch.setattr(spin_drag.QCursor, "setPos", lambda p: jumps.append(p.y()))
+    box = _spin_box(qtbot)
+    screen = box.screen().geometry()
+    pos = QPointF(_arrow_rect(box, QStyle.SubControl.SC_SpinBoxUp).center())
+    edge = screen.top() if direction > 0 else screen.bottom()
+    start = edge + direction * 60
+    _send(box, QEvent.Type.MouseButtonPress, pos, start)
+    before = box.value()
+    _send(box, QEvent.Type.MouseMove, pos, edge)
+    assert box.value() == before + 10 * direction
+    assert len(jumps) == 1 and abs(jumps[0] - edge) > screen.height() / 2
+    _send(box, QEvent.Type.MouseMove, pos, edge)  # veraltete Meldung zählt nicht
+    assert box.value() == before + 10 * direction
+    _send(box, QEvent.Type.MouseMove, pos, jumps[0] - direction * 60)
+    assert box.value() == before + 20 * direction
