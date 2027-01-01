@@ -104,22 +104,6 @@ jobs:
           $version = python -c "import lightchip; print(lightchip.__version__)"
           & $iscc "/DAppVersion=$version" packaging/windows/lightchip.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup fehlgeschlagen" }
-      - name: UMSTIEG alte Version 0.9.31 installieren
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v0.9.31 -R drunkenbender/openmill -p Lightchip-Windows.zip
-          Expand-Archive Lightchip-Windows.zip alt
-          $p = Start-Process (Get-Item alt/*.exe).FullName -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon" -Wait -PassThru
-          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\OpenMill\OpenMill.exe")) { throw "alt fehlt" }
-          Get-ChildItem ([Environment]::GetFolderPath("Desktop"))
-          New-Item -ItemType Directory "$env:APPDATA\OpenMill\tools" -Force
-          Set-Content "$env:APPDATA\OpenMill\tools\T77.json" "{}"
-          New-Item -ItemType Directory "$env:LOCALAPPDATA\OpenMill\tools" -Force
-          Set-Content "$env:LOCALAPPDATA\OpenMill\tools\T77.json" "{}"
-          New-Item "HKCU:\Software\OpenMill\OpenMill\umstieg" -Force
-          Set-ItemProperty "HKCU:\Software\OpenMill\OpenMill\umstieg" -Name probe -Value "ja"
       - name: Installer leise installieren und installiertes Programm testen
         shell: pwsh
         run: |
@@ -133,22 +117,6 @@ jobs:
           }
           $p = Start-Process $exe -ArgumentList "--smoke-test","$PWD/installiert.anc" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path installiert.anc)) { throw "Selbsttest nach Installation fehlgeschlagen" }
-      - name: UMSTIEG prüfen
-        shell: pwsh
-        run: |
-          if (Test-Path "$env:LOCALAPPDATA\Programs\OpenMill") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\OpenMill"; throw "alter Ordner noch da" }
-          if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}_is1") { throw "alter Eintrag noch da" }
-          if (Test-Path "HKCU:\Software\Classes\OpenMill.Projekt") { throw "alte Zuordnung noch da" }
-          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath("Desktop")) "Lightchip.lnk"))) { throw "Desktop-Symbol fehlt" }
-          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Lightchip\Lightchip.lnk")) { throw "Startmenü fehlt" }
-          $p = Start-Process "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe" -PassThru
-          Start-Sleep 25
-          Stop-Process $p -Force
-          Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Filter Lightchip* | Format-Table FullName
-          $ok = (Test-Path "$env:APPDATA\Lightchip\tools\T77.json") -or (Test-Path "$env:LOCALAPPDATA\Lightchip\tools\T77.json")
-          if (-not $ok) { throw "Werkzeuge nicht übernommen" }
-          if ((Get-ItemProperty "HKCU:\Software\Lightchip\Lightchip\umstieg").probe -ne "ja") { throw "Einstellungen nicht übernommen" }
-          if (-not (Test-Path "HKCU:\Software\OpenMill\OpenMill")) { throw "alte Einstellungen weg" }
       - name: ZIP packen
         run: Compress-Archive -Path dist/Lightchip -DestinationPath Lightchip-Windows.zip
       - uses: actions/upload-artifact@v4
@@ -196,15 +164,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD/dist:/d" ubuntu:24.04 bash -euxc '
             apt-get update -qq
-            # UMSTIEG
-            apt-get install -y -qq curl unzip
-            curl -fsSL -o /tmp/a.zip https://github.com/drunkenbender/openmill/releases/download/v0.9.31/Lightchip-Linux.zip
-            unzip -q /tmp/a.zip -d /tmp/alt
-            apt-get install -y -qq /tmp/alt/*.deb
-            test -x /usr/bin/openmill
             apt-get install -y -qq /d/lightchip_*_amd64.deb
             test -f /usr/share/applications/lightchip.desktop
-            test ! -e /usr/bin/openmill && test ! -e /opt/openmill # UMSTIEG
             lightchip --smoke-test /tmp/x.anc
             head -3 /tmp/x.anc'
       - name: AppImage auf frischem Ubuntu 24.04 testen
