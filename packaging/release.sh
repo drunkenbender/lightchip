@@ -11,9 +11,10 @@ set -euo pipefail
 
 PAKETE="$1"
 COMMIT="$2"
-SETUP="$PAKETE/OpenMill-Setup.exe"
+# Die Pakete können in Unterordnern liegen (im CI: pakete/dist/).
+SETUP="$(find "$PAKETE" -name OpenMill-Setup.exe | head -1)"
 DEB="$(find "$PAKETE" -name 'openmill_*_amd64.deb' | head -1)"
-[ -f "$SETUP" ] || { echo "Fehlt: $SETUP"; exit 1; }
+[ -f "$SETUP" ] || { echo "Fehlt: OpenMill-Setup.exe"; exit 1; }
 [ -f "$DEB" ] || { echo "Fehlt: openmill_<version>_amd64.deb"; exit 1; }
 VERSION="$(basename "$DEB")"
 VERSION="${VERSION#openmill_}"
