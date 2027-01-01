@@ -1,7 +1,7 @@
 # Tests auf Windows und Linux (Ubuntu 24.04 = Basis von Linux Mint 22.3).
 name: Tests
 
-# Jeder Push wird geprüft. Installer entstehen nur auf main und auf Wunsch:
+# Jeder Push wird geprüft. Installer entstehen auf main, review/* und auf Wunsch:
 # mit „Run workflow“ (Actions) oder mit [testversion] in der Commit-Nachricht.
 on:
   push:
@@ -64,6 +64,7 @@ jobs:
     needs: test
     if: &bauen >-
       github.ref == 'refs/heads/main' && github.event_name == 'push' ||
+      startsWith(github.ref, 'refs/heads/review/') && github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'push' && contains(github.event.head_commit.message, '[testversion]')
     runs-on: windows-latest
@@ -107,12 +108,12 @@ jobs:
       - name: Installer leise installieren und installiertes Programm testen
         shell: pwsh
         run: |
-          $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/ALLUSERS","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installation fehlgeschlagen" }
-          $exe = "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe"
-          if (-not (Test-Path $exe)) { throw "Lightchip.exe nicht installiert" }
+          $exe = "$env:ProgramFiles\Lightchip\Lightchip.exe"
+          if (-not (Test-Path $exe)) { throw "Lightchip.exe nicht in Program Files installiert" }
           foreach ($endung in ".lightchip", ".omp") {
-            $assoc = (Get-ItemProperty "HKCU:\Software\Classes\$endung").'(default)'
+            $assoc = (Get-ItemProperty "HKLM:\Software\Classes\$endung").'(default)'
             if ($assoc -ne "Lightchip.Projekt") { throw "Dateizuordnung $endung fehlt" }
           }
           $p = Start-Process $exe -ArgumentList "--smoke-test","$PWD/installiert.anc" -Wait -PassThru
@@ -125,7 +126,7 @@ jobs:
           path: |
             Lightchip-Windows.zip
             dist/Lightchip-Setup.exe
-          retention-days: 2
+          retention-days: 14
 
   # Linux Mint 22.3 (= Ubuntu 24.04): AppImage und .deb, M9.2.
   linux-build:
@@ -182,10 +183,11 @@ jobs:
           path: |
             dist/Lightchip-x86_64.AppImage
             dist/lightchip_*_amd64.deb
-          retention-days: 2
+          retention-days: 14
 
   # Vorab-Version „testversion“ mit allen Paketen, ersetzt die vorige.
   release:
+    if: ${{ !startsWith(github.ref, 'refs/heads/review/') }}
     needs: [windows-build, linux-build]
     runs-on: ubuntu-24.04
     # Zwei Branches dürfen die Vorab-Version nicht gleichzeitig ersetzen.

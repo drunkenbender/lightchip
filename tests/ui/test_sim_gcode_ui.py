@@ -7,6 +7,7 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from pytestqt.qtbot import QtBot
 
+from lightchip.cam.fixtures import Fixture
 from lightchip.core.construct import rectangle
 from lightchip.core.vec import Vec2
 from lightchip.sim.checks import CheckWarning
@@ -157,3 +158,21 @@ def test_3d_view_shows_pocket(window: MainWindow) -> None:
     assert hm is not None and float(hm.z.min()) < hm.top - 1  # Tasche ist tiefer
     page.view3d.repaint()
     assert page.view3d.quads_drawn > 100
+
+
+def test_hidden_machine_and_fixtures_do_not_disable_nc_check(window: MainWindow) -> None:
+    window.project.machine = "haase_al1065"
+    window.project_page.set_project(window.project)
+    window.project.fixtures = [Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)]
+    page = window.simulation_page
+    window.set_fixtures_visible(False)
+    window.set_machine_visible(False)
+    page.load_gcode("T1 D10\nG00 X10 Y50 Z2\nG00 X100 Y50\n")
+    assert any(w.kind == "machine_collision" for w in page.warnings)
+    assert page.sim is not None
+    page.to_end()
+    assert page.sim.index == 0
+    page.toggle_play()
+    assert not page.timer.isActive()
+    window.set_fixtures_visible(True)
+    assert any(w.kind == "machine_collision" for w in window._check_machine_program())

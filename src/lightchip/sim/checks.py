@@ -46,6 +46,25 @@ def _fmt(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+def _arc_extrema(start: tuple[float, float, float], m: ArcXY
+                 ) -> list[tuple[float, float, float]]:
+    """Exakte XY-Extrema eines Kreisbogens, einschließlich Vollkreis."""
+    cx, cy = start[0] + m.i, start[1] + m.j
+    radius = math.hypot(m.i, m.j)
+    a0 = math.atan2(start[1] - cy, start[0] - cx)
+    a1 = math.atan2(m.y - cy, m.x - cx)
+    length = ((a0 - a1) if m.cw else (a1 - a0)) % math.tau
+    if length <= 1e-9 or math.tau - length <= 1e-9:
+        length = math.tau
+    points = []
+    for angle in (0.0, math.pi / 2, math.pi, 3 * math.pi / 2):
+        delta = ((a0 - angle) if m.cw else (angle - a0)) % math.tau
+        if delta <= length + 1e-9:
+            z = start[2] + (m.z - start[2]) * delta / length
+            points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle), z))
+    return points
+
+
 def _arc_length(start: tuple[float, float, float], m: ArcXY) -> float:
     cx, cy = start[0] + m.i, start[1] + m.j
     r = math.hypot(m.i, m.j)
@@ -164,9 +183,13 @@ def check(
             continue
         if not isinstance(m, (Rapid, Linear, ArcXY)):
             continue
-        for k, v in enumerate((m.x, m.y, m.z)):
-            lo[k] = min(lo[k], v)
-            hi[k] = max(hi[k], v)
+        bounds = [(m.x, m.y, m.z)]
+        if isinstance(m, ArcXY) and pos is not None:
+            bounds.extend(_arc_extrema(pos, m))
+        for point in bounds:
+            for k, v in enumerate(point):
+                lo[k] = min(lo[k], v)
+                hi[k] = max(hi[k], v)
         if pos is None:
             pos = (m.x, m.y, m.z)
             continue

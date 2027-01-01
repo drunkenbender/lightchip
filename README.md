@@ -83,13 +83,18 @@ Der Verlauf aller Versionen steht in [CHANGELOG.md](CHANGELOG.md).
 
 | System | Herunterladen | Vorgehen |
 |---|---|---|
-| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken, „Weiter“. Keine Administratorrechte nötig. |
+| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken. Standard: für alle Benutzer unter `C:\Program Files\Lightchip` (Administratorrechte/UAC); alternativ nur für mich. |
 | Linux Mint 22.3 | [Lightchip-Linux.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Linux.zip) | ZIP entpacken, `.deb`-Datei doppelklicken, „Paket installieren“ |
 
 Die Links führen immer zur aktuellen Version. Alle Versionen stehen unter
 [Releases](https://github.com/drunkenbender/lightchip/releases). Die
 „Testversion“ dort ist ein Zwischenstand aus der Entwicklung; sie enthält auch
 Pakete ohne Installation (`Lightchip-Windows.zip`, AppImage).
+
+Beim Wechsel einer bestehenden Lightchip-Installation vom Benutzerordner zu
+`Program Files` zuerst die bisherige Installation über Windows deinstallieren.
+Projekte, Werkzeuge und persönliche Einstellungen vorher sichern; sie liegen
+nicht im Programmordner. Die Anwendung selbst wird nicht mit Adminrechten benötigt.
 
 Wer noch eine Version mit dem früheren Namen OpenMill hat (bis 0.9.31),
 installiert einfach darüber: Die alte Installation wird entfernt, Einstellungen,

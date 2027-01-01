@@ -295,3 +295,27 @@ def test_finishing_tool_owns_wall_at_same_depth() -> None:
     row = int(50 / 0.25)
     cut = np.flatnonzero(hm.z[row] < -1)
     assert hm.owner[row, cut[-1]] == 2 and hm.owner[row, cut[0]] == 1
+
+
+def test_full_circle_without_xy_endpoint_is_read() -> None:
+    program = parse("G00 X10 Y0 Z5\nG03 I-10 J0 F100\n")
+    assert not program.warnings
+    assert program.moves[-1] == ArcXY(10, 0, 5, -10, 0, False, 100)
+
+
+def test_unsupported_machine_move_is_not_invented() -> None:
+    program = parse("G00 X10 Y0 Z5\nG53 G00 X0 Y0 Z0\n")
+    assert program.moves == [Rapid(10, 0, 5)]
+    assert any("G53" in w.text for w in program.warnings)
+
+
+def test_radius_arc_is_not_silently_rendered_as_invalid_ij_arc() -> None:
+    program = parse("G00 X0 Y0 Z5\nG02 X10 Y0 R5 F100\n")
+    assert not any(isinstance(m, ArcXY) for m in program.moves)
+    assert program.warnings
+
+
+def test_travel_check_includes_extrema_of_full_circle() -> None:
+    moves = [Rapid(10, 0, 5), ArcXY(10, 0, 5, -10, 0, False, 100)]
+    assert "travel" in kinds(moves, Machine(travel_x=(0, 15)))
+    assert "travel" not in kinds(moves, Machine(travel_x=(0, 25)))

@@ -17,6 +17,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -72,10 +73,30 @@ class Part:
     mesh: np.ndarray = field(repr=False, compare=False)
     role: str = ""
 
-    @property
+    @cached_property
     def zmin(self) -> float:
         """Unterste Stelle der Baugruppe (gezeichnete Stellung)."""
         return float(self.mesh[:, 2].min()) if len(self.mesh) else 0.0
+
+
+def _segment_in_box(start: tuple[float, float, float], end: tuple[float, float, float],
+                    lower: tuple[float, float, float],
+                    upper: tuple[float, float, float]) -> bool:
+    """Prüft die ganze Strecke gegen das offene, achsparallele Rechteckvolumen."""
+    enter, leave = 0.0, 1.0
+    for a, b, lo, hi in zip(start, end, lower, upper, strict=True):
+        if lo >= hi:
+            return False
+        d = b - a
+        if abs(d) < 1e-12:
+            if not lo < a < hi:
+                return False
+        else:
+            t0, t1 = sorted(((lo - a) / d, (hi - a) / d))
+            enter, leave = max(enter, t0), min(leave, t1)
+            if enter >= leave:
+                return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -102,25 +123,46 @@ class MachineModel:
         (Quader in Werkstückkoordinaten).
         Das Rohteil zählt nicht – dort soll der Fräser ja schneiden.
         """
+        return self.collisions_along(pos, pos, zero, stickout, radius, fixtures)
+
+    def collisions_along(
+        self, start: tuple[float, float, float], end: tuple[float, float, float],
+        zero: tuple[float, float, float], stickout: float = 0.0, radius: float = 0.0,
+        fixtures: Sequence[tuple[str, tuple[tuple[float, float, float],
+                                            tuple[float, float, float]]]] = (),
+    ) -> list[tuple[str, str]]:
+        """Konservative Streckenprüfung für Tisch, Fräser, Sensor und Spannmittel.
+
+        Kein vollständiger STL-Kollisionstest: Spannmittel und Sensor sind Quader.
+        Auch schnell abgespielte lineare Bewegungen prüfen die Zwischenpositionen.
+        """
         hits: list[tuple[str, str]] = []
-        mz = pos[2]
-        tip_model = self.tip[2] + mz - stickout
-        if stickout > 0 and tip_model < self.table_z - COLLISION_TOL:
+        mz = min(start[2], end[2])
+        if stickout > 0 and self.tip[2] + mz - stickout < self.table_z - COLLISION_TOL:
             hits.append((TOOL_PART, TABLE))
+        tip_start = (self.tip[0] + start[0], self.tip[1] + start[1],
+                     self.tip[2] + start[2] - stickout)
+        tip_end = (self.tip[0] + end[0], self.tip[1] + end[1],
+                   self.tip[2] + end[2] - stickout)
         for p in self.parts:
             if p.axis == "z" and p.zmin + mz < self.table_z - COLLISION_TOL:
                 hits.append((p.name, TABLE))
             if p.role == "sensor" and stickout > 0 and len(p.mesh):
                 lo, hi = p.mesh[:, :3].min(axis=0), p.mesh[:, :3].max(axis=0)
-                x, y = self.tip[0] + pos[0], self.tip[1] + pos[1]
-                if (lo[0] - radius < x < hi[0] + radius and lo[1] - radius < y < hi[1] + radius
-                        and tip_model < hi[2] - COLLISION_TOL and tip_model + stickout > lo[2]):
+                if _segment_in_box(
+                    tip_start, tip_end,
+                    (lo[0] - radius, lo[1] - radius, lo[2] - stickout),
+                    (hi[0] + radius, hi[1] + radius, hi[2] - COLLISION_TOL),
+                ):
                     hits.append((TOOL_PART, SENSOR))
         if stickout > 0 and fixtures:
-            tx, ty, tz = self.machine_to_work(pos, zero)
+            a = self.machine_to_work(start, zero)
+            b = self.machine_to_work(end, zero)
             for name, ((ax, ay, az), (bx, by, bz)) in fixtures:
-                if (ax - radius < tx < bx + radius and ay - radius < ty < by + radius
-                        and tz < bz - COLLISION_TOL and tz + stickout > az):
+                if _segment_in_box(
+                    a, b, (ax - radius, ay - radius, az - stickout),
+                    (bx + radius, by + radius, bz - COLLISION_TOL),
+                ):
                     hits.append((TOOL_PART, name))
         return hits
 

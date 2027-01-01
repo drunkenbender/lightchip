@@ -243,6 +243,7 @@ class SimulationPage(QWidget):
         side.addWidget(safety)
 
         self._last: tuple[str, str | None] | None = None
+        self.machine_check: Callable[[], list[CheckWarning]] | None = None
         self.collision_check: Callable[[], str] | None = None
         """Liefert eine Meldung, wenn gerade etwas anstößt (setzt das Hauptfenster)."""
         self.machine_pos: Callable[[tuple[float, float, float]],
@@ -282,6 +283,9 @@ class SimulationPage(QWidget):
         self.sim = Simulator(self.program.moves, stock, tools, self.cell())
         self.sim.step(len(self.program.moves) + 1)
         self.warnings = check(self.program.moves, machine, tools, stock, self.sim)
+        self.warnings.extend(CheckWarning("read", f"Zeile {w.line}: {w.text}")
+                             for w in self.program.warnings)
+        self._refresh_machine_checks()
         self._show_runtime(machine)
         notes: list[str] = []
         if self.sim.unknown_tools:
@@ -467,11 +471,34 @@ class SimulationPage(QWidget):
         """Maschinenlage anzeigen, solange das Programm noch nicht läuft."""
         self.spindle_label.setText(texts.SIM_SPINDLE_MACHINE.format(x=pos[0], y=pos[1], z=pos[2]))
 
+    def _refresh_machine_checks(self) -> None:
+        self.warnings = [w for w in self.warnings if not w.kind.startswith("machine_")]
+        if self.machine_check is not None:
+            self.warnings.extend(self.machine_check())
+        self._fill_checks()
+
+    def _machine_guard(self) -> bool:
+        """Vor jeder Wiedergabe prüfen; die Prüfung hängt nicht von Bildern pro Sekunde ab."""
+        self._refresh_machine_checks()
+        for warning in self.warnings:
+            if warning.kind == "machine_collision":
+                self.timer.stop()
+                self._set_playing(False)
+                self.collision_found.emit(warning.text)
+                return False
+        return True
+
+    def pause(self) -> None:
+        """Ablauf anhalten; ein wartender Werkzeugwechsel darf nicht fortsetzen."""
+        self.timer.stop()
+        self._waiting = False
+        self._set_playing(False)
+
     def toggle_play(self) -> None:
         if self.timer.isActive() or self._waiting:
-            self.timer.stop()
-            self._waiting = False
-            self._set_playing(False)
+            self.pause()
+            return
+        if not self._machine_guard():
             return
         if self.sim is not None and self.sim.done:
             self.sim.reset()
@@ -509,14 +536,14 @@ class SimulationPage(QWidget):
     def single_step(self) -> None:
         self.timer.stop()
         self._set_playing(False)
-        if self.sim is not None:
+        if self.sim is not None and self._machine_guard():
             self.sim.step(1)
         self._redraw()
 
     def to_end(self) -> None:
         self.timer.stop()
         self._set_playing(False)
-        if self.sim is not None:
+        if self.sim is not None and self._machine_guard():
             self.sim.step(len(self.program.moves) + 1)
         self._redraw()
 
