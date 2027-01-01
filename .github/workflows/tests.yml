@@ -183,3 +183,30 @@ jobs:
           gh release create testversion $(find pakete -type f) \
             --prerelease --target "$GITHUB_SHA" --title "OpenMill Testversion" \
             --notes "Automatisch gebaut aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Windows: OpenMill-Setup.exe ausführen (oder ZIP entpacken). Linux Mint: .deb doppelklicken oder AppImage ausführbar machen und starten."
+
+  # Installationsdateien der Version auf main: Release v<version> mit je einer ZIP
+  # für Windows und Linux. Andere Branches ändern nur die Testversion.
+  veroeffentlichen:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [windows-build, linux-build]
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: veroeffentlichen
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: pakete
+          merge-multiple: true
+      - name: Release aktualisieren
+        run: |
+          # Ein älterer Lauf darf einen neueren Stand nicht überschreiben.
+          neu="$(gh api "repos/$GH_REPO/commits/main" --jq .sha)"
+          if [ "$neu" != "$GITHUB_SHA" ]; then echo "main ist schon weiter ($neu)"; exit 0; fi
+          packaging/release.sh pakete "$GITHUB_SHA"

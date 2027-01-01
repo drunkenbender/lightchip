@@ -81,12 +81,15 @@ Der Verlauf aller Versionen steht in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installieren
 
-| System | Datei | Vorgehen |
+| System | Herunterladen | Vorgehen |
 |---|---|---|
-| Windows 11 | `OpenMill-Setup.exe` | Doppelklick, „Weiter“. Keine Administratorrechte nötig. |
-| Windows 11 | `OpenMill-Windows.zip` | Ohne Installation: entpacken, `OpenMill.exe` starten |
-| Linux Mint 22.3 | `openmill_<version>_amd64.deb` | Doppelklick, „Paket installieren“ |
-| Linux Mint 22.3 | `OpenMill-x86_64.AppImage` | Als Programm ausführen erlauben, dann doppelklicken |
+| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/openmill/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken, „Weiter“. Keine Administratorrechte nötig. |
+| Linux Mint 22.3 | [Lightchip-Linux.zip](https://github.com/drunkenbender/openmill/releases/latest/download/Lightchip-Linux.zip) | ZIP entpacken, `.deb`-Datei doppelklicken, „Paket installieren“ |
+
+Die Links führen immer zur aktuellen Version. Alle Versionen stehen unter
+[Releases](https://github.com/drunkenbender/openmill/releases). Die
+„Testversion“ dort ist ein Zwischenstand aus der Entwicklung; sie enthält auch
+Pakete ohne Installation (`OpenMill-Windows.zip`, AppImage).
 
 Datei-, Ordner- und Paketnamen lauten weiterhin `OpenMill`, damit vorhandene
 Einstellungen, Werkzeuge und Projekte bei einem Update erhalten bleiben.
@@ -131,7 +134,8 @@ tests/       gegliedert wie src/
 Alle Maße sind in mm, Winkel in Grad, Y zeigt nach oben. Die Texte der
 Oberfläche stehen in `src/openmill/ui/texts.py`. Installer und Pakete baut
 `.github/workflows/tests.yml` bei jedem Push und prüft sie mit einem
-Selbsttest (`OpenMill --smoke-test datei.anc`).
+Selbsttest (`OpenMill --smoke-test datei.anc`). Jeder Stand auf `main` wird
+danach mit `packaging/release.sh` als Release veröffentlicht.
 
 
 ## Sicherheit an der Maschine
