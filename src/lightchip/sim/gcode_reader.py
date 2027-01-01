@@ -1,9 +1,9 @@
 """G-Code lesen (M8.2): Text -> Bewegungsliste für Simulation und Prüfungen.
 
-Verstanden werden G00, G01, G02, G03, G17, G40, G53, G54–G59, G70/G71,
-G90/G91, G43/G49, T, D, H, M03/M04/M05, M06, M07/M08/M09, M30/M02, S, F
-sowie Satznummern N und Kommentare in Klammern oder nach ``;``.
-Alles andere erzeugt eine Warnung mit Zeilennummer – kein Absturz.
+Vorschau des Lightchip/cncGraF-Dialekts: G00–G03 (XY-Bögen mit I/J),
+G71/G21, G90/G91, T/D, M03/M04/M05, M06, M07/M08/M09, M30/M02, S, F.
+Nicht modellierte Koordinatensysteme und Befehle erzeugen Warnungen; die
+Vorschau ist dann keine vollständige Simulation der Steuerung.
 
 Ist am Anfang eine Achse noch unbekannt (z. B. „G00 Z10“ vor dem ersten X/Y),
 wird der erste später bekannte Wert eingesetzt.
@@ -11,6 +11,7 @@ wird der erste später bekannte Wert eingesetzt.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field, replace
 
@@ -25,7 +26,7 @@ from lightchip.cam.toolpath import (
 )
 
 _WORD = re.compile(r"([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))")
-_IGNORED_G = {17, 40, 49, 54, 55, 56, 57, 58, 59, 64, 80, 94, 97}
+_IGNORED_G = {17, 40, 64, 80, 94, 97}
 START_Z = 50.0
 """Angenommene Z-Höhe, solange das Programm noch keine genannt hat."""
 
@@ -58,6 +59,7 @@ def parse(text: str) -> Program:
     pos: list[float | None] = [None, None, None]
     motion = 0
     absolute = True
+    metric = True
     feed = 0.0
     rpm = 0.0
     spindle_on = False
@@ -79,8 +81,13 @@ def parse(text: str) -> Program:
         values: dict[str, float] = {}
         gcodes: list[int] = []
         mcodes: list[int] = []
+        unsupported_block = bool(rest)
         for letter, num in words:
             v = float(num)
+            if letter in ("G", "M") and not v.is_integer():
+                warn(n, f"Nicht unterstützter Befehl {letter}{num}; Satz übersprungen.")
+                unsupported_block = True
+                continue
             if letter == "G":
                 gcodes.append(round(v))
             elif letter == "M":
@@ -99,13 +106,18 @@ def parse(text: str) -> Program:
                 absolute = False
             elif g == 53:
                 machine_coords = True
-            elif g == 71 or g == 21:
-                pass
-            elif g == 70 or g == 20:
-                warn(n, "Zoll-Angaben (G70/G20) werden nicht unterstützt; Werte gelten als mm.")
-            elif g in (43,) or g in _IGNORED_G:
+            elif g in (71, 21):
+                metric = True
+            elif g in (70, 20):
+                metric = False
+                warn(n, "Zoll-Angaben werden nicht unterstützt; Bewegungen übersprungen.")
+            elif g in (54, 55, 56, 57, 58, 59, 43, 49):
+                warn(n, f"G{g}: Koordinaten-/Längenkorrektur nicht modelliert; "
+                     "Vorschau verwendet Projektkoordinaten.")
+            elif g in _IGNORED_G:
                 pass
             else:
+                unsupported_block = True
                 key = f"G{g}"
                 if key not in unknown_seen:
                     warn(n, f"Unbekannter Befehl {key} wird übersprungen.")
@@ -157,14 +169,17 @@ def parse(text: str) -> Program:
             if key not in unknown_seen:
                 warn(n, f"Unbekannte {key} wird übersprungen.")
                 unknown_seen.add(key)
-        if not axes:
+        arc_command = motion in (2, 3) and (i != 0.0 or j != 0.0)
+        if not axes and not arc_command:
             continue
         if machine_coords:
-            # G53: Maschinenkoordinaten, meist „ganz nach oben“. Nur Z hochfahren.
-            z_now = pos[2] if pos[2] is not None else START_Z
-            prog.moves.append(Rapid(pos[0] or 0.0, pos[1] or 0.0, max(z_now, START_Z)))
-            prog.lines.append(n)
-            pos[2] = max(z_now, START_Z)
+            # G53 ohne Achsen ist der übliche Kopf des Lightchip-Posts.
+            warn(n, "G53-Bewegung in Maschinenkoordinaten nicht modelliert; Satz übersprungen.")
+            continue
+        if unsupported_block or not metric:
+            continue
+        if values:
+            # Insbesondere R-Bögen und weitere Achsen nicht als I/J-Bogen raten.
             continue
         new = list(pos)
         for idx, k in enumerate("XYZ"):
@@ -180,11 +195,16 @@ def parse(text: str) -> Program:
         elif motion == 1:
             prog.moves.append(Linear(x, y, z, feed))
         else:
-            if pos[0] is None or pos[1] is None:
-                warn(n, "Bogen ohne bekannten Startpunkt wird als Gerade gelesen.")
-                prog.moves.append(Linear(x, y, z, feed))
-            else:
-                prog.moves.append(ArcXY(x, y, z, i, j, motion == 2, feed))
+            sx, sy = pos[0], pos[1]
+            if sx is None or sy is None or math.hypot(i, j) < 1e-9:
+                warn(n, "Bogen ohne bekannten Startpunkt oder I/J-Radius übersprungen.")
+                continue
+            cx, cy = sx + i, sy + j
+            radius = math.hypot(i, j)
+            if abs(math.hypot(x - cx, y - cy) - radius) > max(0.01, radius * 1e-6):
+                warn(n, "I/J-Radius und Bogenendpunkt widersprechen sich; Satz übersprungen.")
+                continue
+            prog.moves.append(ArcXY(x, y, z, i, j, motion == 2, feed))
         prog.lines.append(n)
         pos = new
     _fill_unknown(prog)

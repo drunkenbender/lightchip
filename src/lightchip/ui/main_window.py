@@ -80,6 +80,8 @@ from lightchip.io.project_file import (
     load_project,
     save_project,
 )
+from lightchip.sim.checks import CheckWarning
+from lightchip.sim.machine_checks import check_machine_program
 from lightchip.ui import spin_drag, texts, theme
 from lightchip.ui.backstage import KEY_LIMIT, BackstagePage, add_recent, recent_limit
 from lightchip.ui.data_store import DataStore
@@ -276,6 +278,7 @@ class MainWindow(QMainWindow):
         self.jog_panel.moved.connect(self._jog_moved)
         self.jog_panel.point_changed.connect(self._point_changed)
         self.simulation_page.collision_check = self.collision_message
+        self.simulation_page.machine_check = self._check_machine_program
         self.simulation_page.machine_pos = self._sim_machine_pos
         self.simulation_page.sequence = self._sim_sequence
         self.jog_panel.arrived.connect(self._jog_arrived)
@@ -1168,6 +1171,7 @@ class MainWindow(QMainWindow):
 
     def set_fixtures(self, fixtures: list[Fixture]) -> None:
         self.project.fixtures = list(fixtures)
+        self.simulation_page.pause()
         self._show_stock()
         self._mark_modified()
         self.statusBar().showMessage(texts.MSG_FIXTURES_SET.format(count=len(fixtures)), 6000)
@@ -1240,17 +1244,17 @@ class MainWindow(QMainWindow):
         return (0.0, 0.0, self.project.stock.size[2])
 
     def _sim_stickout(self) -> float:
-        """Ausspannlänge für die Anzeige: Werkzeug der Simulation, sonst das erste
-        Werkzeug der Bibliothek."""
-        solid = self.simulation_page.solid
-        if solid is not None and solid.tool is not None:
-            return solid.tool.stickout
+        """Ausspannlänge aus dem Simulationszustand, nicht aus der 3D-Ansicht."""
+        sim = self.simulation_page.sim
+        if sim is not None:
+            return sim.tool.stickout
         tools = list(self.store.tools.values())
         return tools[0].stickout if tools else 0.0
 
     def _point_changed(self, key: str, pos: tuple[float, float, float]) -> None:
         """Maschinenpunkt aus dem Fahrfeld übernehmen (nur Simulation, nie G-Code)."""
         if key == "zero":
+            self.simulation_page.pause()
             self.project.sim_work_zero = pos  # Z wird aus Werkstück und Tisch berechnet
             self._mark_modified()
             self._show_machine_in_sim()
@@ -1271,6 +1275,23 @@ class MainWindow(QMainWindow):
         if message:
             self.jog_panel.stop()
             self._collision_found(message)
+
+    def _check_machine_program(self) -> list[CheckWarning]:
+        # Das zugeordnete Maschinenprofil entscheidet, nicht die 3D-Anzeige.
+        # Ein nur zur Vorschau geladenes Ersatzmodell ist keine Prüfgrundlage.
+        name = self.project_page.machine().model
+        model = None
+        if name:
+            try:
+                model = load_model(self.store.models_dir / name)
+            except (OSError, DataFileError) as exc:
+                return [CheckWarning("machine_incomplete",
+                                     f"Maschinenmodell nicht prüfbar: {exc}")]
+        return check_machine_program(
+            self.simulation_page.program.moves, model,
+            self.simulation_page.tools_by_number(), self._zero_xy(),
+            self.project.stock.size[2], self.project.fixtures,
+        )
 
     def collision_message(self, pos: tuple[float, float, float] | None = None) -> str:
         """Meldung, wenn Fräser, Spannzangenmutter oder Spindel anstoßen (sonst "").
@@ -1293,8 +1314,7 @@ class MainWindow(QMainWindow):
             pos = model.work_to_machine(work, zero)
         stickout = tool.stickout if tool is not None else 0.0
         radius = tool.radius if tool is not None else 0.0
-        fixtures = ([(f.name, f.box()) for f in self.project.fixtures]
-                    if self.canvas.show_fixtures else [])
+        fixtures = [(f.name, f.box()) for f in self.project.fixtures]
         hits = model.collisions(pos, zero, stickout, radius, fixtures)
         if not hits:
             return ""
@@ -2124,6 +2144,7 @@ class MainWindow(QMainWindow):
     def _program_changed(self) -> None:
         """Bearbeitungen, Rohteil oder Maschine geändert: G-Code und Simulation veraltet."""
         self.gcode_page.mark_stale()
+        self.simulation_page.pause()
         self.simulation_page.mark_stale()
 
     def _tab_changed(self, index: int) -> None:

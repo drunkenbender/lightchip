@@ -3,10 +3,11 @@
 ; Bauen (nach PyInstaller, siehe .github/workflows/tests.yml):
 ;   iscc /DAppVersion=0.9.32 /DSourceDir=..\..\dist\Lightchip packaging\windows\lightchip.iss
 ;
-; Der Installer braucht keine Administratorrechte: Standard ist „nur für mich“
-; (Ordner %LOCALAPPDATA%\Programs\Lightchip). Mit Adminrechten kann man im
-; Dialog „für alle Benutzer“ wählen (C:\Program Files\Lightchip).
-; Leise Installation: Lightchip-Setup.exe /VERYSILENT /CURRENTUSER
+; Standard: für alle Benutzer in C:\Program Files\Lightchip (UAC erforderlich).
+; Alternative: „nur für mich“, %LOCALAPPDATA%\Programs\Lightchip.
+; Leise Installation: Lightchip-Setup.exe /VERYSILENT /ALLUSERS oder /CURRENTUSER.
+; Beim Wechsel des Installationsmodus zuerst die alte Lightchip-Installation
+; über Windows deinstallieren; Benutzerdaten werden nicht mit deinstalliert.
 
 #ifndef AppVersion
   #define AppVersion "0.9.32"
@@ -25,8 +26,9 @@ DefaultDirName={autopf}\Lightchip
 DefaultGroupName=Lightchip
 DisableProgramGroupPage=yes
 UsePreviousGroup=no
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog commandline
+UsePreviousPrivileges=no
 ChangesAssociations=yes
 OutputDir=..\..\dist
 OutputBaseFilename=Lightchip-Setup
