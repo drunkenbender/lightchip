@@ -7,12 +7,12 @@ import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.core.entities import Circle, Line
-from openmill.core.snap import SnapMode
-from openmill.core.vec import Vec2
-from openmill.ui.main_window import MainWindow
-from openmill.ui.shortcuts import DEFAULT_KEYS, load_keys
-from openmill.ui.view_transform import ViewTransform
+from lightchip.core.entities import Circle, Line
+from lightchip.core.snap import SnapMode
+from lightchip.core.vec import Vec2
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.shortcuts import DEFAULT_KEYS, load_keys
+from lightchip.ui.view_transform import ViewTransform
 
 
 def make_settings(tmp_path: Path) -> QSettings:

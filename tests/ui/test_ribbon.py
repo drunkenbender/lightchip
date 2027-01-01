@@ -8,12 +8,12 @@ from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtGui import QColor
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.entities import Line
-from openmill.core.vec import Vec2
-from openmill.ui import texts
-from openmill.ui.icons import ICONS, icon
-from openmill.ui.main_window import (
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Line
+from lightchip.core.vec import Vec2
+from lightchip.ui import texts
+from lightchip.ui.icons import ICONS, icon
+from lightchip.ui.main_window import (
     BACKSTAGE_TAB,
     DRAW_TAB,
     GCODE_TAB,
@@ -23,9 +23,9 @@ from openmill.ui.main_window import (
     VECTORIZE_TAB,
     MainWindow,
 )
-from openmill.ui.ribbon import ARROW, SMALL, RibbonButton, wrap
-from openmill.ui.snap_bar import ORDER
-from openmill.ui.tools.catalog import TOOLS
+from lightchip.ui.ribbon import ARROW, SMALL, RibbonButton, wrap
+from lightchip.ui.snap_bar import ORDER
+from lightchip.ui.tools.catalog import TOOLS
 
 
 @pytest.fixture

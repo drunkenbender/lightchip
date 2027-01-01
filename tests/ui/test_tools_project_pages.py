@@ -9,11 +9,11 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.tools import Tool
-from openmill.core.vec import Vec2
-from openmill.ui import texts
-from openmill.ui.main_window import PROJECT_TAB, TOOLS_TAB, MainWindow, page_widget
-from openmill.ui.tool_preview import tool_outline
+from lightchip.cam.tools import Tool
+from lightchip.core.vec import Vec2
+from lightchip.ui import texts
+from lightchip.ui.main_window import PROJECT_TAB, TOOLS_TAB, MainWindow, page_widget
+from lightchip.ui.tool_preview import tool_outline
 
 
 @pytest.fixture
@@ -132,7 +132,7 @@ def test_stock_and_machine_saved_in_project(window: MainWindow, tmp_path: Path) 
     page.material.setCurrentText("Sperrholz")
     page.name.setText("Shadowboard")
     page._name_edited("Shadowboard")
-    target = tmp_path / "projekt.omp"
+    target = tmp_path / "projekt.lightchip"
     assert window.save_to(target)
     assert not window.is_modified()
     window.new_project()
@@ -158,7 +158,7 @@ def test_tools_page_has_done_button(window: MainWindow) -> None:
     """Fertig-Knopf oben rechts."""
     from PySide6.QtWidgets import QPushButton
 
-    from openmill.ui.main_window import DRAW_TAB, TOOLS_TAB
+    from lightchip.ui.main_window import DRAW_TAB, TOOLS_TAB
 
     window.show_tools()
     assert window.tabs.currentIndex() == TOOLS_TAB

@@ -4,9 +4,9 @@ import importlib
 
 
 def test_import() -> None:
-    mod = importlib.import_module("openmill")
+    mod = importlib.import_module("lightchip")
     assert mod.APP_NAME == "Lightchip"
-    assert mod.DATA_NAME == "OpenMill"  # Datenordner und Einstellungen bleiben
+    assert mod.OLD_DATA_NAME == "OpenMill"  # von dort werden Daten übernommen
     assert mod.__version__
 
 
@@ -14,7 +14,7 @@ def test_core_has_no_qt_import() -> None:
     """Der Kern darf Qt nicht importieren (Spezifikation, Qualitätsregeln)."""
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[1] / "src" / "openmill"
+    root = Path(__file__).resolve().parents[1] / "src" / "lightchip"
     for package in ("core", "cam", "post", "sim", "io", "image"):
         for path in (root / package).rglob("*.py"):
             text = path.read_text(encoding="utf-8")

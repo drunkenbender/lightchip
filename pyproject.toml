@@ -6,8 +6,8 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "openmill"
-version = "0.9.31"
+name = "lightchip"
+version = "0.9.32"
 description = "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, G-Code"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,18 +28,19 @@ dependencies = [
 dev = [
     "pytest>=8",
     "pytest-qt>=4.4",
+    "pytest-cov>=5",                 # Testabdeckung messen
     "ruff>=0.5",
     "mypy>=1.10",
 ]
 
 [project.scripts]
-openmill = "openmill.__main__:main"
+lightchip = "lightchip.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-openmill = ["py.typed", "post/templates/*.j2", "data/*.json", "data/*.jpg", "data/*/*.json", "data/examples/*.omp", "data/icons/*", "data/icons/*/*.svg", "data/icons/*/*.md", "data/werkzeugkatalog/*.json", "data/geometrie/*.txt", "data/geometrie/*/*.txt", "data/geometrie/maschinen/*/*.json", "data/geometrie/maschinen/*/*.stl"]
+lightchip = ["py.typed", "post/templates/*.j2", "data/*.json", "data/*.jpg", "data/*/*.json", "data/examples/*.lightchip", "data/icons/*", "data/icons/*/*.svg", "data/icons/*/*.md", "data/werkzeugkatalog/*.json", "data/geometrie/*.txt", "data/geometrie/*/*.txt", "data/geometrie/maschinen/*/*.json", "data/geometrie/maschinen/*/*.stl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -60,15 +61,22 @@ ignore = ["RUF001", "RUF002", "RUF003", "SIM108"]  # SIM108: if/else oft lesbare
 [tool.mypy]
 python_version = "3.12"
 mypy_path = "src"
-packages = ["openmill"]
+packages = ["lightchip"]
 warn_unused_configs = false
 
-# Der Geometriekern muss strikt typisiert sein (Spezifikation, Qualitätsregeln).
+# Alles, was Fräsbahnen und G-Code berechnet, muss strikt typisiert sein.
 [[tool.mypy.overrides]]
-module = ["openmill.core.*"]
+module = [
+    "lightchip.core.*", "lightchip.cam.*", "lightchip.sim.*",
+    "lightchip.post.*", "lightchip.io.*", "lightchip.image.*",
+]
 strict = true
 
 # Bibliotheken ohne Typangaben (kommen ab M4/M5/M8 dazu)
 [[tool.mypy.overrides]]
 module = ["pyclipr.*", "cv2.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["lightchip"]
+branch = true

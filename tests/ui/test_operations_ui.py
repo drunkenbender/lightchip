@@ -7,14 +7,14 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.toolpath import Rapid
-from openmill.core.construct import rectangle
-from openmill.core.entities import Polyline
-from openmill.core.vec import Vec2
-from openmill.ui import texts
-from openmill.ui.dialogs.operation_dialog import OperationDialog
-from openmill.ui.main_window import MainWindow
-from openmill.ui.operations_model import STATE_OK, STATE_STALE
+from lightchip.cam.toolpath import Rapid
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Polyline
+from lightchip.core.vec import Vec2
+from lightchip.ui import texts
+from lightchip.ui.dialogs.operation_dialog import OperationDialog
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.operations_model import STATE_OK, STATE_STALE
 
 
 @pytest.fixture
@@ -146,7 +146,7 @@ def test_order_copy_delete(window: MainWindow) -> None:
 def test_operations_saved_in_project(window: MainWindow, tmp_path: Path) -> None:
     sq = add_square(window, 0, -50, 50)
     op_id = make_op(window, "pocket", sq)
-    target = tmp_path / "p.omp"
+    target = tmp_path / "p.lightchip"
     assert window.save_to(target)
     window.new_project()
     assert window.ops_model.ops == []
@@ -158,7 +158,7 @@ def test_operations_saved_in_project(window: MainWindow, tmp_path: Path) -> None
 
 def test_deleted_contour_hides_path_and_auto_update(window: MainWindow, qtbot: QtBot) -> None:
     """Kontur gelöscht → Bahn weg; geändert → Bahn zieht von selbst nach."""
-    from openmill.ui.operations_model import STATE_MISSING
+    from lightchip.ui.operations_model import STATE_MISSING
 
     sq = add_square(window, 0, 0, 50)
     op_id = make_op(window, "pocket", sq)

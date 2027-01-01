@@ -4,8 +4,8 @@ import math
 
 import pytest
 
-from openmill.core import construct as c
-from openmill.core.edit import (
+from lightchip.core import construct as c
+from lightchip.core.edit import (
     Affine2,
     array,
     chamfer,
@@ -18,9 +18,9 @@ from openmill.core.edit import (
     trim,
     trim_both,
 )
-from openmill.core.entities import Arc, Circle, Line, Polyline, end_point, length, start_point
-from openmill.core.polygon import signed_area
-from openmill.core.vec import Vec2
+from lightchip.core.entities import Arc, Circle, Line, Polyline, end_point, length, start_point
+from lightchip.core.polygon import signed_area
+from lightchip.core.vec import Vec2
 
 
 def close(a: Vec2, b: Vec2, tol: float = 1e-6) -> bool:

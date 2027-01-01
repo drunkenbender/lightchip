@@ -11,14 +11,14 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QStyle, QStyleOptionSpinBox
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.entities import Circle, Line
-from openmill.core.snap import Restrict, SnapMode, snap
-from openmill.core.vec import Vec2
-from openmill.image.vectorize import _corners, _smooth_ring
-from openmill.ui import spin_drag
-from openmill.ui.main_window import DRAW_TAB, MainWindow
-from openmill.ui.view_transform import ViewTransform
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Circle, Line
+from lightchip.core.snap import Restrict, SnapMode, snap
+from lightchip.core.vec import Vec2
+from lightchip.image.vectorize import _corners, _smooth_ring
+from lightchip.ui import spin_drag
+from lightchip.ui.main_window import DRAW_TAB, MainWindow
+from lightchip.ui.view_transform import ViewTransform
 
 
 @pytest.fixture

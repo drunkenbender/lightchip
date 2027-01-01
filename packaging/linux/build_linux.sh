@@ -1,36 +1,36 @@
 #!/usr/bin/env bash
-# Linux-Pakete für OpenMill (M9.2): AppImage und .deb für Linux Mint 22.3.
+# Linux-Pakete für Lightchip (M9.2): AppImage und .deb für Linux Mint 22.3.
 #
-# Voraussetzung: PyInstaller-Ordner dist/OpenMill (wie im CI gebaut).
-# Aufruf aus dem Projektordner:  packaging/linux/build_linux.sh 0.9.31
-# Ergebnis: dist/OpenMill-x86_64.AppImage und dist/openmill_<version>_amd64.deb
+# Voraussetzung: PyInstaller-Ordner dist/Lightchip (wie im CI gebaut).
+# Aufruf aus dem Projektordner:  packaging/linux/build_linux.sh 0.9.32
+# Ergebnis: dist/Lightchip-x86_64.AppImage und dist/lightchip_<version>_amd64.deb
 #
 # appimagetool wird bei Bedarf von GitHub geladen (einmalig, ~10 MB). Für einen
 # Bau ganz ohne Internet die Datei vorher nach packaging/linux/appimagetool legen.
 set -euo pipefail
 
-VERSION="${1:-0.9.31}"
+VERSION="${1:-0.9.32}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 DIST="$ROOT/dist"
-APP="$DIST/OpenMill"
-ICON="$ROOT/src/openmill/data/icons/openmill.png"
-[ -x "$APP/OpenMill" ] || { echo "Fehlt: $APP/OpenMill (erst PyInstaller laufen lassen)"; exit 1; }
+APP="$DIST/Lightchip"
+ICON="$ROOT/src/lightchip/data/icons/lightchip.png"
+[ -x "$APP/Lightchip" ] || { echo "Fehlt: $APP/Lightchip (erst PyInstaller laufen lassen)"; exit 1; }
 
 # --- AppImage -----------------------------------------------------------------
-APPDIR="$DIST/OpenMill.AppDir"
+APPDIR="$DIST/Lightchip.AppDir"
 rm -rf "$APPDIR"
-mkdir -p "$APPDIR/usr/lib/openmill" "$APPDIR/usr/share/applications" \
+mkdir -p "$APPDIR/usr/lib/lightchip" "$APPDIR/usr/share/applications" \
          "$APPDIR/usr/share/icons/hicolor/256x256/apps"
-cp -a "$APP/." "$APPDIR/usr/lib/openmill/"
-cp "$HERE/openmill.desktop" "$APPDIR/openmill.desktop"
-cp "$HERE/openmill.desktop" "$APPDIR/usr/share/applications/openmill.desktop"
-cp "$ICON" "$APPDIR/openmill.png"
-cp "$ICON" "$APPDIR/usr/share/icons/hicolor/256x256/apps/openmill.png"
+cp -a "$APP/." "$APPDIR/usr/lib/lightchip/"
+cp "$HERE/lightchip.desktop" "$APPDIR/lightchip.desktop"
+cp "$HERE/lightchip.desktop" "$APPDIR/usr/share/applications/lightchip.desktop"
+cp "$ICON" "$APPDIR/lightchip.png"
+cp "$ICON" "$APPDIR/usr/share/icons/hicolor/256x256/apps/lightchip.png"
 cat > "$APPDIR/AppRun" <<'RUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/lib/openmill/OpenMill" "$@"
+exec "$HERE/usr/lib/lightchip/Lightchip" "$@"
 RUN
 chmod +x "$APPDIR/AppRun"
 
@@ -43,27 +43,29 @@ if [ ! -x "$TOOL" ]; then
     chmod +x "$TOOL"
   fi
 fi
-rm -f "$DIST/OpenMill-x86_64.AppImage"
+rm -f "$DIST/Lightchip-x86_64.AppImage"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream "$APPDIR" \
-  "$DIST/OpenMill-x86_64.AppImage"
+  "$DIST/Lightchip-x86_64.AppImage"
 
 # --- .deb -------------------------------------------------------------------------
 PKG="$DIST/deb"
 rm -rf "$PKG"
-mkdir -p "$PKG/DEBIAN" "$PKG/opt/openmill" "$PKG/usr/bin" "$PKG/usr/share/applications" \
+mkdir -p "$PKG/DEBIAN" "$PKG/opt/lightchip" "$PKG/usr/bin" "$PKG/usr/share/applications" \
          "$PKG/usr/share/icons/hicolor/256x256/apps" "$PKG/usr/share/mime/packages"
-cp -a "$APP/." "$PKG/opt/openmill/"
-ln -s /opt/openmill/OpenMill "$PKG/usr/bin/openmill"
-cp "$HERE/openmill.desktop" "$PKG/usr/share/applications/openmill.desktop"
-cp "$ICON" "$PKG/usr/share/icons/hicolor/256x256/apps/openmill.png"
-cp "$HERE/openmill-mime.xml" "$PKG/usr/share/mime/packages/openmill.xml"
+cp -a "$APP/." "$PKG/opt/lightchip/"
+ln -s /opt/lightchip/Lightchip "$PKG/usr/bin/lightchip"
+cp "$HERE/lightchip.desktop" "$PKG/usr/share/applications/lightchip.desktop"
+cp "$ICON" "$PKG/usr/share/icons/hicolor/256x256/apps/lightchip.png"
+cp "$HERE/lightchip-mime.xml" "$PKG/usr/share/mime/packages/lightchip.xml"
 SIZE="$(du -sk "$PKG" | cut -f1)"
 cat > "$PKG/DEBIAN/control" <<CONTROL
-Package: openmill
+Package: lightchip
 Version: $VERSION
 Section: graphics
 Priority: optional
 Architecture: amd64
+Conflicts: openmill
+Replaces: openmill
 Installed-Size: $SIZE
 Depends: libc6 (>= 2.39), libegl1, libgl1, libfontconfig1, libfreetype6, libdbus-1-3, libxkbcommon0, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-xinerama0, libxcb-xkb1
 Maintainer: Lightchip <noreply@localhost>
@@ -81,5 +83,5 @@ exit 0
 POST
 cp "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/postrm"
 chmod 755 "$PKG/DEBIAN/postinst" "$PKG/DEBIAN/postrm"
-dpkg-deb --root-owner-group --build "$PKG" "$DIST/openmill_${VERSION}_amd64.deb"
-echo "Fertig: $DIST/OpenMill-x86_64.AppImage und $DIST/openmill_${VERSION}_amd64.deb"
+dpkg-deb --root-owner-group --build "$PKG" "$DIST/lightchip_${VERSION}_amd64.deb"
+echo "Fertig: $DIST/Lightchip-x86_64.AppImage und $DIST/lightchip_${VERSION}_amd64.deb"

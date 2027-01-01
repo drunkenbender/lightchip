@@ -6,18 +6,18 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill import __version__
-from openmill.__main__ import main
-from openmill.cam.compute import compute_operation
-from openmill.cam.datafiles import default_data_dir
-from openmill.cam.tools import load_tools
-from openmill.io.project_file import load_project
-from openmill.ui.app import ICON, smoke_test
-from openmill.ui.main_window import EXAMPLE_PROJECT, MainWindow
+from lightchip import __version__
+from lightchip.__main__ import main
+from lightchip.cam.compute import compute_operation
+from lightchip.cam.datafiles import default_data_dir
+from lightchip.cam.tools import load_tools
+from lightchip.io.project_file import load_project
+from lightchip.ui.app import ICON, smoke_test
+from lightchip.ui.main_window import EXAMPLE_PROJECT, MainWindow
 
 
 def test_version_option(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["openmill", "--version"]) == 0
+    assert main(["lightchip", "--version"]) == 0
     assert capsys.readouterr().out.strip() == __version__
 
 

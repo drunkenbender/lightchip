@@ -2,11 +2,11 @@
 
 import pytest
 
-from openmill.core.contours import cam_contours
-from openmill.core.document import Document, Layer
-from openmill.core.entities import Arc, Circle, Line, Polyline
-from openmill.core.selection import grips, move_grip, pick, select_in_box
-from openmill.core.vec import Vec2
+from lightchip.core.contours import cam_contours
+from lightchip.core.document import Document, Layer
+from lightchip.core.entities import Arc, Circle, Line, Polyline
+from lightchip.core.selection import grips, move_grip, pick, select_in_box
+from lightchip.core.vec import Vec2
 
 
 def three_elements() -> list:

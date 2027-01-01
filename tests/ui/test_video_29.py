@@ -9,20 +9,20 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.fixtures import Fixture, fixture_from_dict, fixture_to_dict, preset
-from openmill.cam.machine import Machine, machine_from_dict, machine_to_dict
-from openmill.core import edit
-from openmill.core.document import Document
-from openmill.core.entities import Line
-from openmill.core.vec import Vec2
-from openmill.io.project_file import Project, load_project, save_project
-from openmill.ui import ribbon
-from openmill.ui.dialogs.fixtures_dialog import FixturesDialog
-from openmill.ui.main_window import DRAW_TAB, SIM_TAB, MainWindow
-from openmill.ui.panels.layers import COL_LOCKED, COL_VISIBLE
-from openmill.ui.solid_view import box_mesh
-from openmill.ui.tools.base import ToolContext
-from openmill.ui.tools.catalog import tool_by_key
+from lightchip.cam.fixtures import Fixture, fixture_from_dict, fixture_to_dict, preset
+from lightchip.cam.machine import Machine, machine_from_dict, machine_to_dict
+from lightchip.core import edit
+from lightchip.core.document import Document
+from lightchip.core.entities import Line
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import Project, load_project, save_project
+from lightchip.ui import ribbon
+from lightchip.ui.dialogs.fixtures_dialog import FixturesDialog
+from lightchip.ui.main_window import DRAW_TAB, SIM_TAB, MainWindow
+from lightchip.ui.panels.layers import COL_LOCKED, COL_VISIBLE
+from lightchip.ui.solid_view import box_mesh
+from lightchip.ui.tools.base import ToolContext
+from lightchip.ui.tools.catalog import tool_by_key
 
 
 def make(key: str, doc: Document):
@@ -106,7 +106,7 @@ def test_fixtures_roundtrip_and_dialog(qtbot: QtBot, tmp_path: Path) -> None:
     assert fixture_from_dict(fixture_to_dict(f)) == f
     project = Project()
     project.fixtures = [f, preset("clamp", (300.0, 200.0, 20.0), (0.0, 0.0))]
-    path = tmp_path / "p.omp"
+    path = tmp_path / "p.lightchip"
     save_project(path, project)
     assert load_project(path).fixtures == project.fixtures
     dlg = FixturesDialog(project.fixtures, (300.0, 200.0, 20.0), (0.0, 0.0))
@@ -150,7 +150,7 @@ def test_old_project_with_haas_machine_loads_as_haase() -> None:
 
 
 def test_machine_visible_and_model_choice(window: MainWindow, qtbot: QtBot) -> None:
-    from openmill.ui.dialogs.machine_dialog import MachineDialog
+    from lightchip.ui.dialogs.machine_dialog import MachineDialog
 
     al1290 = window.store.machines["haase_al1290"]
     dlg = MachineDialog(al1290, window, ["haase_al1065"])
@@ -170,7 +170,7 @@ def test_machine_visible_and_model_choice(window: MainWindow, qtbot: QtBot) -> N
 
 
 def test_jog_motion_and_clamp() -> None:
-    from openmill.ui.panels.jog_panel import JogMotion, clamp
+    from lightchip.ui.panels.jog_panel import JogMotion, clamp
 
     m = JogMotion((0.0, 0.0, 0.0), (100.0, 0.0, 0.0), 6000.0)  # 100 mm/s
     assert m.advance(0.5) == pytest.approx((50.0, 0.0, 0.0))
@@ -179,8 +179,8 @@ def test_jog_motion_and_clamp() -> None:
 
 
 def test_jog_panel_starts_at_park_and_steps(window: MainWindow, qtbot: QtBot) -> None:
-    from openmill.cam.machine_model import load_model
-    from openmill.ui.panels.jog_panel import JogPanel
+    from lightchip.cam.machine_model import load_model
+    from lightchip.ui.panels.jog_panel import JogPanel
 
     al1065 = window.store.machines["haase_al1065"]
     assert al1065.park == (840.0, 640.0, 124.0)
@@ -228,7 +228,7 @@ def test_jog_panel_starts_at_park_and_steps(window: MainWindow, qtbot: QtBot) ->
 def test_sim_work_zero_saved_in_project_only(tmp_path: Path) -> None:
     project = Project()
     project.sim_work_zero = (255.87, 161.43, 94.67)
-    path = tmp_path / "z.omp"
+    path = tmp_path / "z.lightchip"
     save_project(path, project)
     assert load_project(path).sim_work_zero == (255.87, 161.43, 94.67)
     save_project(path, Project())
@@ -236,8 +236,8 @@ def test_sim_work_zero_saved_in_project_only(tmp_path: Path) -> None:
 
 
 def test_shipped_machine_points() -> None:
-    from openmill.cam.datafiles import default_data_dir
-    from openmill.cam.machine import load_machine
+    from lightchip.cam.datafiles import default_data_dir
+    from lightchip.cam.machine import load_machine
 
     al1290 = load_machine(default_data_dir() / "machines" / "haase_al1290.json")
     assert al1290.park == (750.5, 850.0, 124.0) and al1290.tool_sensor == (1229.02, 924.8)
@@ -263,7 +263,7 @@ def test_collision_message_when_jogging_into_table(window: MainWindow) -> None:
 
 
 def test_approach_order_and_rapid_per_axis() -> None:
-    from openmill.ui.panels.jog_panel import JogMotion, approach
+    from lightchip.ui.panels.jog_panel import JogMotion, approach
 
     # Punkt anfahren: erst Z frei (124), dann X/Y gemeinsam, dann Z
     path = approach((100.0, 100.0, 20.0), (840.0, 640.0, 50.0), 124.0)

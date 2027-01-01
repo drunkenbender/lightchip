@@ -5,9 +5,9 @@ import time
 import cv2
 import numpy as np
 
-from openmill.core.entities import Polyline
-from openmill.core.polygon import area, linearize, signed_area
-from openmill.image.vectorize import VectorizeParams, load_image, vectorize
+from lightchip.core.entities import Polyline
+from lightchip.core.polygon import area, linearize, signed_area
+from lightchip.image.vectorize import VectorizeParams, load_image, vectorize
 
 
 def white(w: int, h: int) -> np.ndarray:

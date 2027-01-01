@@ -3,9 +3,9 @@
 import cv2
 import numpy as np
 
-from openmill.core.entities import bbox
-from openmill.image.background import default_background, pixel_to_world, world_to_pixel
-from openmill.image.vectorize import (
+from lightchip.core.entities import bbox
+from lightchip.image.background import default_background, pixel_to_world, world_to_pixel
+from lightchip.image.vectorize import (
     VectorizeParams,
     color_mask,
     material_mask,

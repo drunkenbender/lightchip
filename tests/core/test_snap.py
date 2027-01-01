@@ -2,10 +2,10 @@
 
 import pytest
 
-from openmill.core.entities import Arc, Circle, Line, Polyline
-from openmill.core.intersect import intersections
-from openmill.core.snap import AUTO_MODES, Restrict, SnapMode, snap
-from openmill.core.vec import Vec2
+from lightchip.core.entities import Arc, Circle, Line, Polyline
+from lightchip.core.intersect import intersections
+from lightchip.core.snap import AUTO_MODES, Restrict, SnapMode, snap
+from lightchip.core.vec import Vec2
 
 M = SnapMode
 SCALE = 1.0  # 1 px = 1 mm: Fangradius 10 px = 10 mm

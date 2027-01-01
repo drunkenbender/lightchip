@@ -8,7 +8,7 @@ Werkzeug seine passend gefräste Tasche hat (Shadowboards).
 
 Das Programm arbeitet in 2D und 2,5D, läuft ohne Internet und ohne Cloud auf
 Windows 11 und Linux Mint 22.3 und liegt vollständig als Quellcode vor
-(Python, Qt). Bis Version 0.9.24 hieß es OpenMill.
+(Python, Qt). Der frühere Name war OpenMill.
 
 ![Fräsbahnen einer Werkzeugtafel](docs/bilder/fraesbahnen.png)
 
@@ -48,7 +48,7 @@ Windows 11 und Linux Mint 22.3 und liegt vollständig als Quellcode vor
 | Werkzeuge | Bibliothek mit Schnittdaten je Material; Schaumstofffräser vhf DS-FO mit 3, 6 und 10 mm |
 | Simulation | Materialabtrag in 3D, bewegte Maschine, Werkzeugwechsel-Ablauf, Spannmittel, Kollisionsstopp, Laufzeit, Handfahren |
 | G-Code | DIN-Format für cncGraF; vorhandene Programme lassen sich laden und simulieren |
-| Dateien | Projekt `.omp`, Zeichnungsvorlagen, DXF lesen und schreiben, G-Code `.anc` |
+| Dateien | Projekt `.lightchip` (früher `.omp`), Zeichnungsvorlagen, DXF lesen und schreiben, G-Code `.anc` |
 
 ![Simulation mit der HAASE AL1065](docs/bilder/maschine.png)
 
@@ -66,7 +66,7 @@ Bearbeitung des Werkstücks, das Einrichten übernimmt cncGraF.
 
 ## Stand
 
-Aktuelle Version: **0.9.31**. Der Weg vom Foto bis zum G-Code ist durchgängig
+Aktuelle Version: **0.9.32**. Der Weg vom Foto bis zum G-Code ist durchgängig
 nutzbar. Gefräst wurde mit einem Programm aus Lightchip noch nicht; die
 [Abnahme an der Maschine](docs/ABNAHME.md) steht aus.
 
@@ -83,16 +83,18 @@ Der Verlauf aller Versionen steht in [CHANGELOG.md](CHANGELOG.md).
 
 | System | Herunterladen | Vorgehen |
 |---|---|---|
-| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/openmill/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken, „Weiter“. Keine Administratorrechte nötig. |
-| Linux Mint 22.3 | [Lightchip-Linux.zip](https://github.com/drunkenbender/openmill/releases/latest/download/Lightchip-Linux.zip) | ZIP entpacken, `.deb`-Datei doppelklicken, „Paket installieren“ |
+| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken, „Weiter“. Keine Administratorrechte nötig. |
+| Linux Mint 22.3 | [Lightchip-Linux.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Linux.zip) | ZIP entpacken, `.deb`-Datei doppelklicken, „Paket installieren“ |
 
 Die Links führen immer zur aktuellen Version. Alle Versionen stehen unter
-[Releases](https://github.com/drunkenbender/openmill/releases). Die
+[Releases](https://github.com/drunkenbender/lightchip/releases). Die
 „Testversion“ dort ist ein Zwischenstand aus der Entwicklung; sie enthält auch
-Pakete ohne Installation (`OpenMill-Windows.zip`, AppImage).
+Pakete ohne Installation (`Lightchip-Windows.zip`, AppImage).
 
-Datei-, Ordner- und Paketnamen lauten weiterhin `OpenMill`, damit vorhandene
-Einstellungen, Werkzeuge und Projekte bei einem Update erhalten bleiben.
+Wer noch eine Version mit dem früheren Namen OpenMill hat (bis 0.9.31),
+installiert einfach darüber: Die alte Installation wird entfernt, Einstellungen,
+Werkzeuge und Maschinen werden übernommen, Projekte mit der Endung `.omp` lassen
+sich weiter öffnen.
 
 Zum Ausprobieren: Reiter **Projekt → Beispielprojekt öffnen**. Die Bedienung
 beschreibt [docs/BEDIENUNG.md](docs/BEDIENUNG.md).
@@ -107,10 +109,11 @@ python -m venv .venv
 # Windows:  .venv\Scripts\activate
 # Linux:    source .venv/bin/activate
 pip install -e ".[dev]"
-python -m openmill        # Programm starten
+python -m lightchip        # Programm starten
 pytest                    # Tests
 ruff check src tests      # Stil
-mypy                      # Typen (Geometriekern strikt)
+mypy                      # Typen (alles außer der Oberfläche strikt)
+pytest --cov              # Tests mit Testabdeckung
 ```
 
 Für einen Rechner ohne Internet die Pakete vorher auf einem gleichen System
@@ -118,12 +121,12 @@ laden (`pip download -d pakete setuptools wheel ".[dev]"`) und dort mit
 `pip install --no-index --find-links pakete -e ".[dev]"` installieren.
 
 ```
-src/openmill/
+src/lightchip/
   core/      Geometriekern ohne Qt: Elemente, Dokument mit Rückgängig, Fangen
   cam/       Werkzeuge, Rohteil, Maschine, Vorlagen, Fräsbahnen
   post/      Postprozessor: Bahnen zu G-Code (Vorlagen in post/templates)
   sim/       G-Code lesen, Materialabtrag, Prüfungen, Laufzeit
-  io/        Projektdatei (.omp) und DXF
+  io/        Projektdatei (.lightchip) und DXF
   image/     Bild vektorisieren
   ui/        Oberfläche; nur hier wird Qt (PySide6) importiert
   data/      Vorgaben: Werkzeuge, Materialien, Vorlagen, Maschinen, 3D-Modelle
@@ -132,10 +135,12 @@ tests/       gegliedert wie src/
 ```
 
 Alle Maße sind in mm, Winkel in Grad, Y zeigt nach oben. Die Texte der
-Oberfläche stehen in `src/openmill/ui/texts.py`. Installer und Pakete baut
-`.github/workflows/tests.yml` bei jedem Push und prüft sie mit einem
-Selbsttest (`OpenMill --smoke-test datei.anc`). Jeder Stand auf `main` wird
-danach mit `packaging/release.sh` als Release veröffentlicht.
+Oberfläche stehen in `src/lightchip/ui/texts.py`. Installer und Pakete baut
+`.github/workflows/tests.yml` für jeden Stand auf `main` und prüft sie mit
+einem Selbsttest (`Lightchip --smoke-test datei.anc`); danach veröffentlicht
+`packaging/release.sh` sie als Release. Andere Branches werden nur getestet.
+Eine Testversion mit Installern entsteht dort auf Wunsch, siehe
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 
 ## Sicherheit an der Maschine

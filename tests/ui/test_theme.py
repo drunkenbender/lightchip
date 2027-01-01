@@ -9,8 +9,8 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QPalette
 from pytestqt.qtbot import QtBot
 
-from openmill.ui import icons, theme
-from openmill.ui.main_window import MainWindow
+from lightchip.ui import icons, theme
+from lightchip.ui.main_window import MainWindow
 
 
 def luminance(name: str) -> float:

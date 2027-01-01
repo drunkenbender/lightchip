@@ -2,15 +2,15 @@
 
 import pytest
 
-from openmill.core.entities import Line
-from openmill.core.vec import Vec2
-from openmill.image.background import (
+from lightchip.core.entities import Line
+from lightchip.core.vec import Vec2
+from lightchip.image.background import (
     default_background,
     pixel_to_world,
     place,
     scale_from_points,
 )
-from openmill.io.project_file import BackgroundImage
+from lightchip.io.project_file import BackgroundImage
 
 
 def test_scale_from_two_points() -> None:

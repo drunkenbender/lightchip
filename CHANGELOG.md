@@ -1,5 +1,16 @@
 # Versionsverlauf
 
+## 0.9.32 (01.01.2027)
+- Ein Name für alles: Programmdatei, Installer, Ordner, Pakete und Quellcode
+  heißen jetzt Lightchip, der frühere Name OpenMill entfällt
+- Einstellungen, Werkzeuge, Maschinen und Vorlagen werden beim ersten Start
+  übernommen; der alte Ordner bleibt als Sicherung stehen
+- Der Installer entfernt die alte Installation; das Desktop-Symbol bleibt
+- Projekte haben die Endung `.lightchip`; `.omp` lässt sich weiter öffnen und
+  speichern
+- Windows: kleinerer Installer, weil ungenutzte Teile für Videos fehlen
+- Anleitung: richtiger Ort des Benutzerordners unter Windows
+
 ## 0.9.31 (01.01.2027)
 - „Maschine bauen“ im Fenster „Maschine“: Gestell, X-, Y-, Z-Achse, Spindel und
   Werkzeugsensor als STL-Dateien laden; alle sind am Maschinennullpunkt

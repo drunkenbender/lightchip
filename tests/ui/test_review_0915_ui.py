@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QSettings
 
-from openmill.core.construct import rectangle
-from openmill.core.vec import Vec2
-from openmill.io.project_file import Project, save_project
-from openmill.ui.main_window import MainWindow
+from lightchip.core.construct import rectangle
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import Project, save_project
+from lightchip.ui.main_window import MainWindow
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def test_save_uses_current_operations(window: MainWindow, tmp_path: Path,
     window.ops_model.update(replace(op, depth=-7.25))
     assert page.stale
     out = tmp_path / "p.anc"
-    monkeypatch.setattr("openmill.ui.gcode_page.QFileDialog.getSaveFileName",
+    monkeypatch.setattr("lightchip.ui.gcode_page.QFileDialog.getSaveFileName",
                         lambda *_a, **_k: (str(out), ""))
     page.save_as()
     assert "Z-7.25" in out.read_text()
@@ -69,7 +69,7 @@ def test_insert_project_keeps_depth_and_tool_side(window: MainWindow, tmp_path: 
     other.document.add(r)
     other.document.set_depth([r.id], 6.0)
     other.document.set_tool_side([r.id], "inside", "conventional")
-    path = tmp_path / "o.omp"
+    path = tmp_path / "o.lightchip"
     save_project(path, other)
     assert window.insert_project_file(path) == 1
     doc = window.project.document

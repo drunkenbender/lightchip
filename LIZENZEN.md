@@ -33,6 +33,7 @@ Prüfen mit: `pip install -e ".[dev]"` und danach `pip show <paket>` bzw.
 | pytest | Tests | MIT |
 | pytest-qt | Oberflächentests | MIT |
 | ruff | Lint und Formatierung | MIT |
+| pytest-cov | Testabdeckung | MIT |
 | mypy | Typprüfung | MIT |
 
 ## Symbole
@@ -40,7 +41,7 @@ Prüfen mit: `pip install -e ".[dev]"` und danach `pip show <paket>` bzw.
 | Quelle | Lizenz |
 |---|---|
 | LibreCAD-Symbole (`data/icons/librecad`) | CC0 (gemeinfrei), siehe `QUELLE.md` |
-| Eigene Symbole (`data/icons/openmill`) | wie Lightchip |
+| Eigene Symbole (`data/icons/lightchip`) | wie Lightchip |
 
 ## Verträglichkeit mit der GPL 3
 

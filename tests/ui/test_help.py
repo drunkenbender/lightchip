@@ -7,8 +7,8 @@ from PySide6.QtCore import QSettings, Qt, QUrl
 from PySide6.QtGui import QTextDocument
 from pytestqt.qtbot import QtBot
 
-from openmill.ui.help_window import HelpWindow, manual_path
-from openmill.ui.main_window import MainWindow
+from lightchip.ui.help_window import HelpWindow, manual_path
+from lightchip.ui.main_window import MainWindow
 
 
 def test_help_button_on_every_tab(qtbot: QtBot, tmp_path: Path) -> None:

@@ -4,12 +4,12 @@ import math
 
 import pytest
 
-from openmill.core import construct as c
-from openmill.core.boolean import difference, intersection, union, xor
-from openmill.core.entities import Circle, circle_to_polyline, length, segments_of
-from openmill.core.offset import offset
-from openmill.core.polygon import area, linearize, ring_to_polyline, signed_area
-from openmill.core.vec import Vec2
+from lightchip.core import construct as c
+from lightchip.core.boolean import difference, intersection, union, xor
+from lightchip.core.entities import Circle, circle_to_polyline, length, segments_of
+from lightchip.core.offset import offset
+from lightchip.core.polygon import area, linearize, ring_to_polyline, signed_area
+from lightchip.core.vec import Vec2
 
 
 def square(x: float, y: float, size: float = 10):
@@ -47,7 +47,7 @@ def test_offset_circle_minus_2() -> None:
 
 
 def test_offset_independent_of_direction() -> None:
-    from openmill.core.edit import reverse
+    from lightchip.core.edit import reverse
 
     rect = c.rectangle(Vec2(0, 0), Vec2(50, 30), "L1")
     (a,) = offset([rect], 2)

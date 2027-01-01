@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from openmill.core.entities import (
+from lightchip.core.entities import (
     Arc,
     Circle,
     Line,
@@ -17,7 +17,7 @@ from openmill.core.entities import (
     point_at,
     start_point,
 )
-from openmill.core.vec import Vec2
+from lightchip.core.vec import Vec2
 
 
 def v(x: float, y: float) -> Vec2:

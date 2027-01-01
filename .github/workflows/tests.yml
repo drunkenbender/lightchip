@@ -1,11 +1,12 @@
 # Tests auf Windows und Linux (Ubuntu 24.04 = Basis von Linux Mint 22.3).
 name: Tests
 
-# Jeder Push auf jeden Branch wird geprüft und baut die Testversion (daraus kommen
-# die Installer, auch vor dem Übernehmen nach main).
+# Jeder Push wird geprüft. Installer entstehen nur auf main und auf Wunsch:
+# mit „Run workflow“ (Actions) oder mit [testversion] in der Commit-Nachricht.
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 # Kommt ein neuer Push, ist der ältere Lauf desselben Branches überflüssig.
 # Auf main läuft jeder Stand vollständig durch.
@@ -18,7 +19,7 @@ jobs:
     # Branches aus diesem Repository prüft schon der Push; ein Pull Request liefe
     # sonst doppelt. Nur Pull Requests aus Kopien (Forks) brauchen einen eigenen Lauf.
     if: >-
-      github.event_name == 'push' ||
+      github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
@@ -41,14 +42,30 @@ jobs:
           pip install -e ".[dev]"
       - name: ruff
         run: ruff check src tests
-      - name: mypy (Kern strikt)
+      - name: mypy (Berechnung strikt)
         run: mypy
       - name: pytest
+        if: runner.os != 'Linux'
         run: pytest
+      - name: pytest mit Testabdeckung
+        if: runner.os == 'Linux'
+        run: pytest --cov
+      - name: Testabdeckung der Berechnung (Untergrenze)
+        if: runner.os == 'Linux'
+        run: |
+          kern="*/core/*,*/cam/*,*/post/*,*/sim/*"
+          { echo '## Testabdeckung: Geometrie, Fräsbahnen, G-Code, Simulation'
+            coverage report --format=markdown --include="$kern"
+            echo; echo "Ganzes Programm: $(coverage report --format=total) %"; } >> "$GITHUB_STEP_SUMMARY"
+          coverage report --include="$kern" --fail-under=88
 
-  # Windows: Ordner mit OpenMill.exe (ZIP) und Installer (Inno Setup), M9.1.
+  # Windows: Ordner mit Lightchip.exe (ZIP) und Installer (Inno Setup), M9.1.
   windows-build:
     needs: test
+    if: &bauen >-
+      github.ref == 'refs/heads/main' && github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' && contains(github.event.head_commit.message, '[testversion]')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,21 +76,24 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install . pyinstaller
-      - name: OpenMill.exe bauen
+      - name: Lightchip.exe bauen
         run: >
-          pyinstaller --noconfirm --windowed --name OpenMill
-          --icon packaging/windows/openmill.ico
-          --collect-submodules openmill --collect-data openmill
-          --add-data docs/BEDIENUNG.md:openmill/data/anleitung
-          --add-data docs/bilder:openmill/data/anleitung/bilder
-          packaging/windows/start_openmill.py
+          pyinstaller --noconfirm --windowed --name Lightchip
+          --icon packaging/windows/lightchip.ico
+          --collect-submodules lightchip --collect-data lightchip
+          --add-data docs/BEDIENUNG.md:lightchip/data/anleitung
+          --add-data docs/bilder:lightchip/data/anleitung/bilder
+          packaging/windows/start_lightchip.py
+      - name: FFmpeg von OpenCV weglassen (nur für Videos, 41 MB)
+        shell: pwsh
+        run: Remove-Item dist/Lightchip/_internal/cv2/opencv_videoio_ffmpeg*.dll
       - name: Lizenztext beilegen
         shell: pwsh
-        run: Copy-Item LICENSE, LIZENZEN.md dist/OpenMill/
+        run: Copy-Item LICENSE, LIZENZEN.md dist/Lightchip/
       - name: Selbsttest des Ordners (Start, Beispielprojekt, G-Code)
         shell: pwsh
         run: |
-          $p = Start-Process dist/OpenMill/OpenMill.exe -ArgumentList "--smoke-test","$PWD/selbsttest.anc" -Wait -PassThru
+          $p = Start-Process dist/Lightchip/Lightchip.exe -ArgumentList "--smoke-test","$PWD/selbsttest.anc" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path selbsttest.anc)) { throw "Selbsttest fehlgeschlagen" }
           Get-Content selbsttest.anc -TotalCount 3
       - name: Installer bauen (Inno Setup)
@@ -81,33 +101,68 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          $version = python -c "import openmill; print(openmill.__version__)"
-          & $iscc "/DAppVersion=$version" packaging/windows/openmill.iss
+          $version = python -c "import lightchip; print(lightchip.__version__)"
+          & $iscc "/DAppVersion=$version" packaging/windows/lightchip.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup fehlgeschlagen" }
+      - name: UMSTIEG alte Version 0.9.31 installieren
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.9.31 -R drunkenbender/openmill -p Lightchip-Windows.zip
+          Expand-Archive Lightchip-Windows.zip alt
+          $p = Start-Process (Get-Item alt/*.exe).FullName -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon" -Wait -PassThru
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\OpenMill\OpenMill.exe")) { throw "alt fehlt" }
+          Get-ChildItem ([Environment]::GetFolderPath("Desktop"))
+          New-Item -ItemType Directory "$env:APPDATA\OpenMill\tools" -Force
+          Set-Content "$env:APPDATA\OpenMill\tools\T77.json" "{}"
+          New-Item -ItemType Directory "$env:LOCALAPPDATA\OpenMill\tools" -Force
+          Set-Content "$env:LOCALAPPDATA\OpenMill\tools\T77.json" "{}"
+          New-Item "HKCU:\Software\OpenMill\OpenMill\umstieg" -Force
+          Set-ItemProperty "HKCU:\Software\OpenMill\OpenMill\umstieg" -Name probe -Value "ja"
       - name: Installer leise installieren und installiertes Programm testen
         shell: pwsh
         run: |
-          $p = Start-Process dist/OpenMill-Setup.exe -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installation fehlgeschlagen" }
-          $exe = "$env:LOCALAPPDATA\Programs\OpenMill\OpenMill.exe"
-          if (-not (Test-Path $exe)) { throw "OpenMill.exe nicht installiert" }
-          $assoc = (Get-ItemProperty "HKCU:\Software\Classes\.omp").'(default)'
-          if ($assoc -ne "OpenMill.Projekt") { throw "Dateizuordnung .omp fehlt" }
+          $exe = "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe"
+          if (-not (Test-Path $exe)) { throw "Lightchip.exe nicht installiert" }
+          foreach ($endung in ".lightchip", ".omp") {
+            $assoc = (Get-ItemProperty "HKCU:\Software\Classes\$endung").'(default)'
+            if ($assoc -ne "Lightchip.Projekt") { throw "Dateizuordnung $endung fehlt" }
+          }
           $p = Start-Process $exe -ArgumentList "--smoke-test","$PWD/installiert.anc" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path installiert.anc)) { throw "Selbsttest nach Installation fehlgeschlagen" }
+      - name: UMSTIEG prüfen
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:LOCALAPPDATA\Programs\OpenMill") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\OpenMill"; throw "alter Ordner noch da" }
+          if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}_is1") { throw "alter Eintrag noch da" }
+          if (Test-Path "HKCU:\Software\Classes\OpenMill.Projekt") { throw "alte Zuordnung noch da" }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath("Desktop")) "Lightchip.lnk"))) { throw "Desktop-Symbol fehlt" }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Lightchip\Lightchip.lnk")) { throw "Startmenü fehlt" }
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe" -PassThru
+          Start-Sleep 25
+          Stop-Process $p -Force
+          Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Filter Lightchip* | Format-Table FullName
+          $ok = (Test-Path "$env:APPDATA\Lightchip\tools\T77.json") -or (Test-Path "$env:LOCALAPPDATA\Lightchip\tools\T77.json")
+          if (-not $ok) { throw "Werkzeuge nicht übernommen" }
+          if ((Get-ItemProperty "HKCU:\Software\Lightchip\Lightchip\umstieg").probe -ne "ja") { throw "Einstellungen nicht übernommen" }
+          if (-not (Test-Path "HKCU:\Software\OpenMill\OpenMill")) { throw "alte Einstellungen weg" }
       - name: ZIP packen
-        run: Compress-Archive -Path dist/OpenMill -DestinationPath OpenMill-Windows.zip
+        run: Compress-Archive -Path dist/Lightchip -DestinationPath Lightchip-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
-            OpenMill-Windows.zip
-            dist/OpenMill-Setup.exe
+            Lightchip-Windows.zip
+            dist/Lightchip-Setup.exe
           retention-days: 2
 
   # Linux Mint 22.3 (= Ubuntu 24.04): AppImage und .deb, M9.2.
   linux-build:
     needs: test
+    if: *bauen
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -122,28 +177,35 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install . pyinstaller
-      - name: OpenMill bauen
+      - name: Lightchip bauen
         # libxcb-cursor fehlt auf manchen frischen Systemen, Qt braucht es für X11: mitliefern.
         run: >
-          pyinstaller --noconfirm --windowed --name OpenMill
-          --collect-submodules openmill --collect-data openmill
-          --add-data docs/BEDIENUNG.md:openmill/data/anleitung
-          --add-data docs/bilder:openmill/data/anleitung/bilder
+          pyinstaller --noconfirm --windowed --name Lightchip
+          --collect-submodules lightchip --collect-data lightchip
+          --add-data docs/BEDIENUNG.md:lightchip/data/anleitung
+          --add-data docs/bilder:lightchip/data/anleitung/bilder
           --add-binary /usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0:.
-          packaging/windows/start_openmill.py
+          packaging/windows/start_lightchip.py
       - name: Lizenztext beilegen
-        run: cp LICENSE LIZENZEN.md dist/OpenMill/
+        run: cp LICENSE LIZENZEN.md dist/Lightchip/
       - name: Selbsttest des Ordners
-        run: dist/OpenMill/OpenMill --smoke-test selbsttest.anc && head -3 selbsttest.anc
+        run: dist/Lightchip/Lightchip --smoke-test selbsttest.anc && head -3 selbsttest.anc
       - name: AppImage und .deb bauen
-        run: packaging/linux/build_linux.sh "$(python -c 'import openmill; print(openmill.__version__)')"
+        run: packaging/linux/build_linux.sh "$(python -c 'import lightchip; print(lightchip.__version__)')"
       - name: .deb auf frischem Ubuntu 24.04 installieren und testen
         run: |
           docker run --rm -v "$PWD/dist:/d" ubuntu:24.04 bash -euxc '
             apt-get update -qq
-            apt-get install -y -qq /d/openmill_*_amd64.deb
-            test -f /usr/share/applications/openmill.desktop
-            openmill --smoke-test /tmp/x.anc
+            # UMSTIEG
+            apt-get install -y -qq curl unzip
+            curl -fsSL -o /tmp/a.zip https://github.com/drunkenbender/openmill/releases/download/v0.9.31/Lightchip-Linux.zip
+            unzip -q /tmp/a.zip -d /tmp/alt
+            apt-get install -y -qq /tmp/alt/*.deb
+            test -x /usr/bin/openmill
+            apt-get install -y -qq /d/lightchip_*_amd64.deb
+            test -f /usr/share/applications/lightchip.desktop
+            test ! -e /usr/bin/openmill && test ! -e /opt/openmill # UMSTIEG
+            lightchip --smoke-test /tmp/x.anc
             head -3 /tmp/x.anc'
       - name: AppImage auf frischem Ubuntu 24.04 testen
         # Grafikbibliotheken (OpenGL/EGL, Fontconfig) sind auf jedem Mint-Desktop vorhanden.
@@ -151,19 +213,18 @@ jobs:
           docker run --rm -v "$PWD/dist:/d" ubuntu:24.04 bash -euxc '
             apt-get update -qq
             apt-get install -y -qq libgl1 libegl1 libfontconfig1 libdbus-1-3 libxkbcommon0
-            APPIMAGE_EXTRACT_AND_RUN=1 /d/OpenMill-x86_64.AppImage --smoke-test /tmp/x.anc
+            APPIMAGE_EXTRACT_AND_RUN=1 /d/Lightchip-x86_64.AppImage --smoke-test /tmp/x.anc
             head -3 /tmp/x.anc'
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: |
-            dist/OpenMill-x86_64.AppImage
-            dist/openmill_*_amd64.deb
+            dist/Lightchip-x86_64.AppImage
+            dist/lightchip_*_amd64.deb
           retention-days: 2
 
   # Vorab-Version „testversion“ mit allen Paketen, ersetzt die vorige.
   release:
-    if: github.event_name == 'push'
     needs: [windows-build, linux-build]
     runs-on: ubuntu-24.04
     # Zwei Branches dürfen die Vorab-Version nicht gleichzeitig ersetzen.
@@ -185,8 +246,8 @@ jobs:
           ls -R pakete
           gh release delete testversion --yes --cleanup-tag || true
           gh release create testversion $(find pakete -type f) \
-            --prerelease --target "$GITHUB_SHA" --title "OpenMill Testversion" \
-            --notes "Automatisch gebaut aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Windows: OpenMill-Setup.exe ausführen (oder ZIP entpacken). Linux Mint: .deb doppelklicken oder AppImage ausführbar machen und starten."
+            --prerelease --target "$GITHUB_SHA" --title "Lightchip Testversion" \
+            --notes "Automatisch gebaut aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Windows: Lightchip-Setup.exe ausführen (oder ZIP entpacken). Linux Mint: .deb doppelklicken oder AppImage ausführbar machen und starten."
 
   # Installationsdateien der Version auf main: Release v<version> mit je einer ZIP
   # für Windows und Linux. Andere Branches ändern nur die Testversion.

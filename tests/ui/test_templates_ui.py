@@ -7,9 +7,9 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.vec import Vec2
-from openmill.ui.main_window import MainWindow
+from lightchip.core.construct import rectangle
+from lightchip.core.vec import Vec2
+from lightchip.ui.main_window import MainWindow
 
 
 @pytest.fixture
@@ -82,7 +82,7 @@ def test_open_edit_and_rename_template(window: MainWindow) -> None:
     """Vorlagen (Styles) öffnen, ändern und anwenden."""
     from dataclasses import replace
 
-    from openmill.cam.templates import TemplateStep
+    from lightchip.cam.templates import TemplateStep
 
     panel = window.templates_panel
     dialog = window.template_dialog("Schlichten D06 T07")
@@ -118,7 +118,7 @@ def test_new_and_copy_template(window: MainWindow) -> None:
 
 
 def test_step_dialog_in_template_mode_hides_contours(window: MainWindow) -> None:
-    from openmill.ui.dialogs.operation_dialog import OperationDialog
+    from lightchip.ui.dialogs.operation_dialog import OperationDialog
 
     dialog = window.template_dialog("Schlichten D06 T07")
     op = dialog._op_for(dialog.steps[0])

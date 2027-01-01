@@ -8,16 +8,16 @@ import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.entities import Circle, Line, bbox
-from openmill.core.textitem import TextItem
-from openmill.core.vec import Vec2
-from openmill.io.project_file import Project
-from openmill.ui import texts
-from openmill.ui.canvas import DisplayOptions
-from openmill.ui.main_window import DRAW_TAB, MainWindow
-from openmill.ui.tools.catalog import tool_by_key
-from openmill.ui.view_transform import ViewTransform
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Circle, Line, bbox
+from lightchip.core.textitem import TextItem
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import Project
+from lightchip.ui import texts
+from lightchip.ui.canvas import DisplayOptions
+from lightchip.ui.main_window import DRAW_TAB, MainWindow
+from lightchip.ui.tools.catalog import tool_by_key
+from lightchip.ui.view_transform import ViewTransform
 
 
 def make(qtbot: QtBot, tmp_path: Path) -> MainWindow:
@@ -104,7 +104,7 @@ def test_text_create_edit_and_save(qtbot: QtBot, window: MainWindow, tmp_path: P
     boxes = [bbox(e) for e in doc.entities]
     height = max(hi.y for _, hi in boxes) - min(lo.y for lo, _ in boxes)
     assert height == pytest.approx(20.0, abs=1.5)
-    path = tmp_path / "text.omp"
+    path = tmp_path / "text.lightchip"
     assert window.save_to(path)
     assert window.load(path)
     assert window.project.document.state.texts[0].height == 20.0
@@ -190,7 +190,7 @@ def test_drawing_template_opens_as_new_project(qtbot: QtBot, window: MainWindow)
     assert window.store_drawing_template(path)
     window._set_project(Project(), None)
     assert not window.project.document.entities
-    assert window.load_drawing_template(path.with_suffix(".omp"))
+    assert window.load_drawing_template(path.with_suffix(".lightchip"))
     assert len(window.project.document.entities) == 1
     assert window.path is None
 
@@ -222,7 +222,7 @@ def test_insert_keeps_text(qtbot: QtBot, window: MainWindow, tmp_path: Path) -> 
     params(window, item=TextItem("", "A"), on_path=False)
     window.draw_page.start_tool("text")
     click(qtbot, window, 0, 0)
-    path = tmp_path / "teil.omp"
+    path = tmp_path / "teil.lightchip"
     assert window.save_to(path)
     window._set_project(Project(), None)
     window.insert_project_file(path)

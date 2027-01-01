@@ -8,15 +8,15 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.operations import Entry
-from openmill.core.construct import rectangle
-from openmill.core.entities import Arc, Line, Polyline
-from openmill.core.vec import Vec2
-from openmill.ui.dialogs.corner_dialog import CornerDialog
-from openmill.ui.main_window import DRAW_TAB, MainWindow
-from openmill.ui.tools.base import GatherTool
-from openmill.ui.tools.edit_catalog import CornerPickTool
-from openmill.ui.view_transform import ViewTransform
+from lightchip.cam.operations import Entry
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Arc, Line, Polyline
+from lightchip.core.vec import Vec2
+from lightchip.ui.dialogs.corner_dialog import CornerDialog
+from lightchip.ui.main_window import DRAW_TAB, MainWindow
+from lightchip.ui.tools.base import GatherTool
+from lightchip.ui.tools.edit_catalog import CornerPickTool
+from lightchip.ui.view_transform import ViewTransform
 
 
 @pytest.fixture

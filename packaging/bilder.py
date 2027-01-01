@@ -20,13 +20,13 @@ from PySide6.QtCore import QLocale, QPoint, QSettings, QSize
 from PySide6.QtGui import QCursor, QFont, QFontDatabase
 from PySide6.QtWidgets import QDialog, QWidget
 
-from openmill.core.construct import rectangle
-from openmill.core.entities import Circle
-from openmill.core.shape import ellipse
-from openmill.core.textitem import TextItem
-from openmill.core.vec import Vec2
-from openmill.ui import texts, theme
-from openmill.ui.app import _app
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Circle
+from lightchip.core.shape import ellipse
+from lightchip.core.textitem import TextItem
+from lightchip.core.vec import Vec2
+from lightchip.ui import texts, theme
+from lightchip.ui.app import _app
 
 OUT = Path(sys.argv[1])
 QLocale.setDefault(QLocale(QLocale.Language.German))  # Komma in Zahlenfeldern
@@ -38,16 +38,16 @@ if len(sys.argv) > 2:
         FAMILY = FAMILY or QFontDatabase.applicationFontFamilies(number)[0]
     app.setFont(QFont(FAMILY, 9))
 
-from openmill.cam.machine_model import list_models  # noqa: E402
-from openmill.ui.dialogs.build_machine_dialog import BuildMachineDialog  # noqa: E402
-from openmill.ui.dialogs.fields_dialog import FieldsDialog  # noqa: E402
-from openmill.ui.dialogs.machine_dialog import MachineDialog  # noqa: E402
-from openmill.ui.dialogs.settings_dialog import GridDialog, SettingsDialog  # noqa: E402
-from openmill.ui.dialogs.text_dialog import TextDialog  # noqa: E402
-from openmill.ui.dialogs.type_dialog import TypeDialog  # noqa: E402
-from openmill.ui.main_window import EXAMPLE_PROJECT, MainWindow  # noqa: E402
-from openmill.ui.text_outline import outlines  # noqa: E402
-from openmill.ui.tools.catalog import tool_by_key  # noqa: E402
+from lightchip.cam.machine_model import list_models  # noqa: E402
+from lightchip.ui.dialogs.build_machine_dialog import BuildMachineDialog  # noqa: E402
+from lightchip.ui.dialogs.fields_dialog import FieldsDialog  # noqa: E402
+from lightchip.ui.dialogs.machine_dialog import MachineDialog  # noqa: E402
+from lightchip.ui.dialogs.settings_dialog import GridDialog, SettingsDialog  # noqa: E402
+from lightchip.ui.dialogs.text_dialog import TextDialog  # noqa: E402
+from lightchip.ui.dialogs.type_dialog import TypeDialog  # noqa: E402
+from lightchip.ui.main_window import EXAMPLE_PROJECT, MainWindow  # noqa: E402
+from lightchip.ui.text_outline import outlines  # noqa: E402
+from lightchip.ui.tools.catalog import tool_by_key  # noqa: E402
 
 
 def settle(seconds: float = 0.4) -> None:

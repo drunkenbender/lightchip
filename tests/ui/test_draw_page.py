@@ -7,10 +7,10 @@ import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.core.entities import Circle, Line, length
-from openmill.core.vec import Vec2
-from openmill.ui.main_window import MainWindow
-from openmill.ui.view_transform import ViewTransform
+from lightchip.core.entities import Circle, Line, length
+from lightchip.core.vec import Vec2
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.view_transform import ViewTransform
 
 
 @pytest.fixture
@@ -174,7 +174,7 @@ def test_zoom_wheel_keeps_cursor_point(qtbot: QtBot, window: MainWindow) -> None
 
 def test_save_and_load_project(qtbot: QtBot, window: MainWindow, tmp_path: Path) -> None:
     add_three(window)
-    path = tmp_path / "test.omp"
+    path = tmp_path / "test.lightchip"
     assert window.save_to(path)
     assert "*" not in window.windowTitle()
     window.project.document.remove(["weit"])
@@ -228,7 +228,7 @@ def test_small_hand_jitter_still_selects(qtbot: QtBot, window: MainWindow) -> No
 
 def test_properties_panel_edits(qtbot: QtBot, window: MainWindow) -> None:
     """Eigenschaften-Feld: Werte eintippen."""
-    from openmill.ui import texts
+    from lightchip.ui import texts
 
     doc = window.project.document
     doc.add(Circle("k", doc.layers[0].id, Vec2(0, 0), 20))

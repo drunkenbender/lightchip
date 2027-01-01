@@ -7,11 +7,11 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.vec import Vec2
-from openmill.sim.checks import CheckWarning
-from openmill.ui import texts
-from openmill.ui.main_window import GCODE_TAB, SIM_TAB, MainWindow, page_widget
+from lightchip.core.construct import rectangle
+from lightchip.core.vec import Vec2
+from lightchip.sim.checks import CheckWarning
+from lightchip.ui import texts
+from lightchip.ui.main_window import GCODE_TAB, SIM_TAB, MainWindow, page_widget
 
 
 @pytest.fixture

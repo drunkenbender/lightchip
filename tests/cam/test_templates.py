@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from openmill.cam.datafiles import DataFileError, default_data_dir
-from openmill.cam.operations import Operation
-from openmill.cam.templates import (
+from lightchip.cam.datafiles import DataFileError, default_data_dir
+from lightchip.cam.operations import Operation
+from lightchip.cam.templates import (
     Template,
     TemplateStep,
     apply_template,
@@ -15,7 +15,7 @@ from openmill.cam.templates import (
     save_templates,
     template_from_ops,
 )
-from openmill.cam.tools import Tool
+from lightchip.cam.tools import Tool
 
 
 def tools() -> list[Tool]:

@@ -5,7 +5,7 @@ Shadowboard (Werkzeugtafel), das passt, ohne Alarm an der Maschine.
 
 ## Am PC
 
-- [ ] Lightchip installiert (Windows: `OpenMill-Setup.exe`, Mint: `.deb`) und startet.
+- [ ] Lightchip installiert (Windows: `Lightchip-Setup.exe`, Mint: `.deb`) und startet.
 - [ ] Reiter **Projekt → Maschine & Rohteil**: Rohteilgröße und Material stimmen, Nullpunkt
       wie an der Maschine (Vorgabe: links unten, Z0 = Oberseite).
 - [ ] Richtige Maschine gewählt (AL1065 oder AL1290). Bei der AL1290 unter

@@ -2,8 +2,8 @@
 
 import pytest
 
-from openmill.core.vec import Vec2
-from openmill.ui.view_transform import ViewTransform, grid_step
+from lightchip.core.vec import Vec2
+from lightchip.ui.view_transform import ViewTransform, grid_step
 
 
 @pytest.mark.parametrize("scale", [1.0, 2.0, 0.5])

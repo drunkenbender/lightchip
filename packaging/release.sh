@@ -2,7 +2,7 @@
 # Veröffentlicht die Installationsdateien der aktuellen Version auf GitHub.
 #
 # Aufruf: packaging/release.sh <ordner mit den gebauten Paketen> <commit>
-# Erwartet im Ordner: OpenMill-Setup.exe und openmill_<version>_amd64.deb
+# Erwartet im Ordner: Lightchip-Setup.exe und lightchip_<version>_amd64.deb
 # Ergebnis: Release v<version> mit Lightchip-Windows.zip und Lightchip-Linux.zip.
 # Gibt es das Release schon, werden seine Dateien ersetzt. Die Namen der
 # ZIP-Dateien bleiben gleich, damit die Links im README immer stimmen.
@@ -12,12 +12,12 @@ set -euo pipefail
 PAKETE="$1"
 COMMIT="$2"
 # Die Pakete können in Unterordnern liegen (im CI: pakete/dist/).
-SETUP="$(find "$PAKETE" -name OpenMill-Setup.exe | head -1)"
-DEB="$(find "$PAKETE" -name 'openmill_*_amd64.deb' | head -1)"
-[ -f "$SETUP" ] || { echo "Fehlt: OpenMill-Setup.exe"; exit 1; }
-[ -f "$DEB" ] || { echo "Fehlt: openmill_<version>_amd64.deb"; exit 1; }
+SETUP="$(find "$PAKETE" -name Lightchip-Setup.exe | head -1)"
+DEB="$(find "$PAKETE" -name 'lightchip_*_amd64.deb' | head -1)"
+[ -f "$SETUP" ] || { echo "Fehlt: Lightchip-Setup.exe"; exit 1; }
+[ -f "$DEB" ] || { echo "Fehlt: lightchip_<version>_amd64.deb"; exit 1; }
 VERSION="$(basename "$DEB")"
-VERSION="${VERSION#openmill_}"
+VERSION="${VERSION#lightchip_}"
 VERSION="${VERSION%_amd64.deb}"
 TAG="v$VERSION"
 

@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from openmill.cam.datafiles import (
+from lightchip.cam.datafiles import (
     LEGACY_DEFAULTS,
     DataFileError,
     default_data_dir,
     ensure_user_data,
 )
-from openmill.cam.machine import Machine, load_machine, load_machines, save_machine
-from openmill.cam.stock import Stock, stock_rect
-from openmill.cam.tools import (
+from lightchip.cam.machine import Machine, load_machine, load_machines, save_machine
+from lightchip.cam.stock import Stock, stock_rect
+from lightchip.cam.tools import (
     Material,
     Tool,
     compute_cutting,
@@ -29,7 +29,7 @@ from openmill.cam.tools import (
     tool_from_dict,
     tool_to_dict,
 )
-from openmill.core.vec import Vec2
+from lightchip.core.vec import Vec2
 
 T10 = Tool(diameter=10.0, flutes=3, feed_per_tooth=0.049)
 VC100 = Material("Test", cutting_speed=100.0, plunge_factor=0.5)
@@ -168,7 +168,7 @@ def test_untouched_old_defaults_are_updated(tmp_path: Path) -> None:
 
 def test_placeholder_machine_and_materials_are_updated(tmp_path: Path) -> None:
     """Bis 0.9.3 kopierte Platzhalter werden ersetzt, selbst eingetragene Werte bleiben."""
-    from openmill.cam.datafiles import LEGACY_FILES
+    from lightchip.cam.datafiles import LEGACY_FILES
 
     for key, olds in LEGACY_FILES.items():
         target = tmp_path / key
@@ -184,7 +184,7 @@ def test_placeholder_machine_and_materials_are_updated(tmp_path: Path) -> None:
 
 def test_old_haas_machine_file_moves_with_own_values(tmp_path: Path) -> None:
     """Bis 0.9.16 hieß die Maschine „haas“: eigene Werte ziehen in die neue Datei um."""
-    from openmill.cam.datafiles import LEGACY_FILES
+    from lightchip.cam.datafiles import LEGACY_FILES
 
     old = tmp_path / "machines" / "haas.json"
     old.parent.mkdir(parents=True)

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from openmill.cam.machine import Machine
-from openmill.cam.toolpath import (
+from lightchip.cam.machine import Machine
+from lightchip.cam.toolpath import (
     ArcXY,
     Comment,
     Coolant,
@@ -17,8 +17,8 @@ from openmill.cam.toolpath import (
     ToolChange,
     Toolpath,
 )
-from openmill.io.project_file import load_project
-from openmill.post.postprocessor import (
+from lightchip.io.project_file import load_project
+from lightchip.post.postprocessor import (
     MAX_LINE,
     PostError,
     available_posts,
@@ -28,14 +28,14 @@ from openmill.post.postprocessor import (
     load_post,
     save_gcode,
 )
-from openmill.sim.gcode_reader import parse
+from lightchip.sim.gcode_reader import parse
 
 _spec = importlib.util.spec_from_file_location("golden", Path(__file__).with_name("golden.py"))
 assert _spec is not None and _spec.loader is not None
 golden = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(golden)
 
-REFERENZ = Path(os.environ.get("OPENMILL_REFERENZ", "/mnt/project-files/referenz"))
+REFERENZ = Path(os.environ.get("LIGHTCHIP_REFERENZ", "/mnt/project-files/referenz"))
 
 
 def lines_of(moves: list, name: str = "P") -> list[str]:
@@ -152,7 +152,7 @@ def test_unknown_post_and_alias() -> None:
 
 
 def test_own_template_in_extra_dir(tmp_path: Path) -> None:
-    src = Path(__file__).resolve().parents[2] / "src/openmill/post/templates/haase_cncgraf.j2"
+    src = Path(__file__).resolve().parents[2] / "src/lightchip/post/templates/haase_cncgraf.j2"
     text = src.read_text(encoding="utf-8").replace("{% set number_step = 10 %}",
                                                    "{% set number_step = 5 %}")
     (tmp_path / "eigen.j2").write_text(text, encoding="utf-8")
@@ -170,7 +170,7 @@ def test_reference_program_round_trip() -> None:
     """Referenzprogramm lesen und neu schreiben → Zeile für Zeile gleich.
 
     Einzige Ausnahme: Das Referenzprogramm enthält einmal „I0“, wo der Wert vor dem Runden
-    nicht ganz 0 war; OpenMill lässt I0 weg (gleiche Bedeutung).
+    nicht ganz 0 war; Lightchip lässt I0 weg (gleiche Bedeutung).
     """
     raw = (REFERENZ / "Board_IMC_Schrank_2_Schublade_5_30.anc").read_bytes().decode("ascii")
     ref = raw.replace("\r\n", "\n").splitlines()

@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from openmill.cam.datafiles import DataFileError, default_data_dir, ensure_user_data
-from openmill.cam.machine import load_machine
-from openmill.cam.machine_model import list_models, load_model, read_stl
+from lightchip.cam.datafiles import DataFileError, default_data_dir, ensure_user_data
+from lightchip.cam.machine import load_machine
+from lightchip.cam.machine_model import list_models, load_model, read_stl
 
 AL1065 = default_data_dir() / "geometrie" / "maschinen" / "haase_al1065"
 
@@ -80,7 +80,7 @@ def test_bad_model_file(tmp_path: Path) -> None:
 
 
 def test_untouched_old_al1065_aufbau_gets_spindle(tmp_path: Path) -> None:
-    from openmill.cam.datafiles import LEGACY_FILES
+    from lightchip.cam.datafiles import LEGACY_FILES
 
     ensure_user_data(tmp_path)
     target = tmp_path / "geometrie" / "maschinen" / "haase_al1065" / "aufbau.json"

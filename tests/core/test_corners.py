@@ -4,8 +4,8 @@ import math
 
 import pytest
 
-from openmill.core.construct import rectangle
-from openmill.core.corners import (
+from lightchip.core.construct import rectangle
+from lightchip.core.corners import (
     chamfer_all,
     chamfer_corner,
     explode,
@@ -13,9 +13,9 @@ from openmill.core.corners import (
     fillet_corner,
     nearest_corner,
 )
-from openmill.core.entities import Arc, Line, Polyline
-from openmill.core.polygon import area
-from openmill.core.vec import Vec2
+from lightchip.core.entities import Arc, Line, Polyline
+from lightchip.core.polygon import area
+from lightchip.core.vec import Vec2
 
 
 def rect() -> Polyline:

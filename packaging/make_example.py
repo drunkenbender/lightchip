@@ -1,7 +1,7 @@
 """Erzeugt das mitgelieferte Beispielprojekt neu.
 
 ``python packaging/make_example.py`` schreibt
-``src/openmill/data/examples/Beispiel_Shadowboard.omp``.
+``src/lightchip/data/examples/Beispiel_Shadowboard.lightchip``.
 
 Werkzeugtafel (Shadowboard) 420 × 300 × 35 mm, Nullpunkt oben links:
 Taschen mit T01 (10 mm, 0,5 mm Aufmaß), danach Schlichten der Wände mit T02
@@ -12,16 +12,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from openmill.cam.operations import Operation
-from openmill.cam.stock import Stock
-from openmill.core.construct import rectangle
-from openmill.core.entities import Circle
-from openmill.core.vec import Vec2
-from openmill.io.project_file import Project, save_project
+from lightchip.cam.operations import Operation
+from lightchip.cam.stock import Stock
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Circle
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import Project, save_project
 
 TARGET = (
     Path(__file__).resolve().parent.parent
-    / "src/openmill/data/examples/Beispiel_Shadowboard.omp"
+    / "src/lightchip/data/examples/Beispiel_Shadowboard.lightchip"
 )
 
 

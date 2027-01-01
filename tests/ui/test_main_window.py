@@ -6,8 +6,8 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QDockWidget
 from pytestqt.qtbot import QtBot
 
-from openmill.ui import texts
-from openmill.ui.main_window import MainWindow
+from lightchip.ui import texts
+from lightchip.ui.main_window import MainWindow
 
 
 def make_settings(tmp_path: Path) -> QSettings:

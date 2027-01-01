@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from openmill.cam.toolpath import ArcXY, PathBuilder
-from openmill.core.edit import Affine2, transform
-from openmill.core.entities import (
+from lightchip.cam.toolpath import ArcXY, PathBuilder
+from lightchip.core.edit import Affine2, transform
+from lightchip.core.entities import (
     Arc,
     Circle,
     Entity,
@@ -20,10 +20,10 @@ from openmill.core.entities import (
     is_closed,
     segments_of,
 )
-from openmill.core.polygon import area, linearize
-from openmill.core.vec import Vec2
-from openmill.io.project_file import Project, ProjectFileError, load_project, save_project
-from openmill.post.postprocessor import generate_moves, load_post
+from lightchip.core.polygon import area, linearize
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import Project, ProjectFileError, load_project, save_project
+from lightchip.post.postprocessor import generate_moves, load_post
 
 
 # --- G-Code: winziger Bogen darf kein Vollkreis werden -----------------------
@@ -84,21 +84,21 @@ def test_circle_stays_circle(m: Affine2) -> None:
 
 # --- Projektdatei -------------------------------------------------------------
 def test_failed_save_keeps_old_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "a.omp"
+    path = tmp_path / "a.lightchip"
     save_project(path, Project(name="alt"))
 
     def broken(_fd: int) -> None:
         raise OSError("Platte voll")
 
-    monkeypatch.setattr("openmill.io.project_file.os.fsync", broken)
+    monkeypatch.setattr("lightchip.io.project_file.os.fsync", broken)
     with pytest.raises(OSError):
         save_project(path, Project(name="neu"))
     assert load_project(path).name == "alt"
-    assert [p.name for p in tmp_path.iterdir()] == ["a.omp"]
+    assert [p.name for p in tmp_path.iterdir()] == ["a.lightchip"]
 
 
 def test_save_works_when_rename_is_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "a.omp"
+    path = tmp_path / "a.lightchip"
 
     def blocked(self: Path, _target: Path) -> None:
         raise PermissionError("OneDrive")
@@ -106,13 +106,13 @@ def test_save_works_when_rename_is_blocked(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(Path, "replace", blocked)
     save_project(path, Project(name="neu"))
     assert load_project(path).name == "neu"
-    assert [p.name for p in tmp_path.iterdir()] == ["a.omp"]
+    assert [p.name for p in tmp_path.iterdir()] == ["a.lightchip"]
 
 
 @pytest.mark.parametrize("raw", [b"\xff\xfe\x00kaputt",
                                  json.dumps({"format_version": 1, "operations": 5}).encode()])
 def test_broken_file_gives_german_message(tmp_path: Path, raw: bytes) -> None:
-    path = tmp_path / "x.omp"
+    path = tmp_path / "x.lightchip"
     path.write_bytes(raw)
     with pytest.raises(ProjectFileError):
         load_project(path)

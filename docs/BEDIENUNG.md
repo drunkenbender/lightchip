@@ -1,6 +1,6 @@
 # Bedienung von Lightchip
 
-Stand: Version 0.9.31
+Stand: Version 0.9.32
 
 ## Fenster
 
@@ -256,8 +256,13 @@ Bild selbst.
 - **NC-Pfade → Werkzeug definieren:** Werkzeugbibliothek mit berechneten
   Schnittdaten (n = vc · 1000 / (π · d), F = fz · z · n).
 - Werkzeuge, Materialien, Vorlagen und Maschinen gelten für alle Projekte und
-  liegen im Benutzerordner: Windows `%APPDATA%\OpenMill`, Linux
-  `~/.local/share/OpenMill`. Ein Update überschreibt eigene Änderungen nicht.
+  liegen im Benutzerordner: Windows `%LOCALAPPDATA%\Lightchip`, Linux
+  `~/.local/share/Lightchip`. Ein Update überschreibt eigene Änderungen nicht.
+- Bis Version 0.9.31 hieß dieser Ordner `OpenMill`. Lightchip kopiert ihn beim
+  ersten Start samt allen Einstellungen; der alte Ordner bleibt als Sicherung
+  stehen und kann gelöscht werden, wenn alles da ist.
+- Projekte haben die Endung `.lightchip`. Ältere Projekte mit `.omp` lassen sich
+  weiter öffnen und speichern.
 
 ### Eigene Maschine anlegen
 

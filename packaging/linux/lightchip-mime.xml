@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dateityp Lightchip-Projekt (bis 0.9.31 mit der Endung .omp) für Linux-Dateimanager -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-lightchip-project">
+    <comment>Lightchip-Projekt</comment>
+    <glob pattern="*.lightchip"/>
+    <glob pattern="*.omp"/>
+    <icon name="lightchip"/>
+  </mime-type>
+</mime-info>

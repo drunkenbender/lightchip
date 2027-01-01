@@ -1,4 +1,4 @@
-"""Startbild rendern (nur zum Neubau nötig, OpenMill selbst braucht Blender nicht).
+"""Startbild rendern (nur zum Neubau nötig, Lightchip selbst braucht Blender nicht).
 
 Ein Maul-Ringschlüssel im Lichtstrahl wirft seinen Schatten auf eine
 Schaumstoffmatte (oben 5 mm schwarz, darunter 35 mm rot), ein Schaftfräser

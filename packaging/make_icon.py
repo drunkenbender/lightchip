@@ -1,7 +1,7 @@
 """Erzeugt das Programmsymbol neu (braucht Pillow: ``pip install pillow``).
 
-Schreibt ``src/openmill/data/icons/openmill.png`` (256 px, Fenster und Linux)
-und ``packaging/windows/openmill.ico`` (16–256 px, Windows).
+Schreibt ``src/lightchip/data/icons/lightchip.png`` (256 px, Fenster und Linux)
+und ``packaging/windows/lightchip.ico`` (16–256 px, Windows).
 Motiv: Holzplatte mit gefräster Tasche und Fräser von oben.
 """
 
@@ -12,8 +12,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-PNG = ROOT / "src/openmill/data/icons/openmill.png"
-ICO = ROOT / "packaging/windows/openmill.ico"
+PNG = ROOT / "src/lightchip/data/icons/lightchip.png"
+ICO = ROOT / "packaging/windows/lightchip.ico"
 
 
 def draw(size: int = 1024) -> Image.Image:

@@ -8,16 +8,16 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.operations import Operation
-from openmill.cam.profile import profile_paths
-from openmill.core.construct import rectangle
-from openmill.core.entities import Line, Polyline
-from openmill.core.vec import Vec2
-from openmill.io.project_file import load_project, save_project
-from openmill.ui.canvas import tool_side_marker
-from openmill.ui.draw_page import PROMPT_WIDTH
-from openmill.ui.main_window import MainWindow
-from openmill.ui.tools.edit_catalog import clockwise_deg
+from lightchip.cam.operations import Operation
+from lightchip.cam.profile import profile_paths
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Line, Polyline
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import load_project, save_project
+from lightchip.ui.canvas import tool_side_marker
+from lightchip.ui.draw_page import PROMPT_WIDTH
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.tools.edit_catalog import clockwise_deg
 
 
 @pytest.fixture
@@ -125,7 +125,7 @@ def test_tool_side_set_saved_and_used(window: MainWindow, tmp_path: Path) -> Non
     made = window.ops_model.find(op.id)
     assert made is not None and made.side == "outside" and made.direction == "climb"
     window.canvas.grab()  # Pfeil zeichnen ohne Fehler
-    path = tmp_path / "s.omp"
+    path = tmp_path / "s.lightchip"
     save_project(path, window.project)
     assert load_project(path).document.tool_side_of(r.id) == ("outside", "climb")
     window.apply_tool_side("inside", "conventional")  # Bearbeitung zieht mit
@@ -146,7 +146,7 @@ def test_tool_side_marker_points_outside_cw() -> None:
 
 
 def test_open_line_left_right_offset() -> None:
-    from openmill.cam.tools import Tool
+    from lightchip.cam.tools import Tool
 
     line = Polyline("p", "L1", ((Vec2(0, 0), 0.0), (Vec2(50, 0), 0.0)), False)
     tool = Tool(id="T1", number=1, name="t", diameter=6.0)

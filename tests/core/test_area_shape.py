@@ -4,12 +4,12 @@ import math
 
 import pytest
 
-from openmill.core import area, shape
-from openmill.core.construct import rectangle
-from openmill.core.entities import Arc, Circle, Line, bbox, is_closed, length
-from openmill.core.polygon import area as size
-from openmill.core.touch import Touch, touch_line
-from openmill.core.vec import Vec2
+from lightchip.core import area, shape
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Arc, Circle, Line, bbox, is_closed, length
+from lightchip.core.polygon import area as size
+from lightchip.core.touch import Touch, touch_line
+from lightchip.core.vec import Vec2
 
 V = Vec2
 

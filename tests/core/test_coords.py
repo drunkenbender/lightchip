@@ -4,8 +4,8 @@ import math
 
 import pytest
 
-from openmill.core.coords import eval_number, parse_point
-from openmill.core.vec import Vec2
+from lightchip.core.coords import eval_number, parse_point
+from lightchip.core.vec import Vec2
 
 ZERO = Vec2(0, 0)
 

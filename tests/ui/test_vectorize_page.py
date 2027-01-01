@@ -9,8 +9,8 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.ui import texts
-from openmill.ui.main_window import VECTORIZE_TAB, MainWindow
+from lightchip.ui import texts
+from lightchip.ui.main_window import VECTORIZE_TAB, MainWindow
 
 
 @pytest.fixture
@@ -120,7 +120,7 @@ def test_save_and_reload_keeps_background(
     page = window.vectorize_page
     page.load_file(photo)
     page.scale_spin.setValue(0.25)
-    target = tmp_path / "projekt.omp"
+    target = tmp_path / "projekt.lightchip"
     assert window.save_to(target)
     assert not window.is_modified()
     window.new_project()
@@ -136,7 +136,7 @@ def test_missing_image_keeps_placement(
 ) -> None:
     page = window.vectorize_page
     page.load_file(photo)
-    target = tmp_path / "projekt.omp"
+    target = tmp_path / "projekt.lightchip"
     window.save_to(target)
     photo.unlink()
     window.new_project()
@@ -158,7 +158,7 @@ def test_pick_color_in_image(window: MainWindow, tmp_path: Path) -> None:
     page.start_pick_tool()
     assert not page.color_box.isHidden() and page.brightness_box.isHidden()
     assert page.canvas.tool is not None
-    from openmill.image.background import pixel_to_world
+    from lightchip.image.background import pixel_to_world
     assert page.bg is not None
     world = pixel_to_world(page.bg, 300, 200, 150)
     page.canvas.tool.click(world)

@@ -8,13 +8,13 @@ import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.document import Document
-from openmill.core.entities import Circle, Polyline
-from openmill.core.vec import Vec2
-from openmill.io.project_file import load_project, save_project
-from openmill.ui.main_window import DRAW_TAB, MainWindow
-from openmill.ui.wire_view import COLOR_BOTTOM, COLOR_EDGE, COLOR_TOP
+from lightchip.core.construct import rectangle
+from lightchip.core.document import Document
+from lightchip.core.entities import Circle, Polyline
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import load_project, save_project
+from lightchip.ui.main_window import DRAW_TAB, MainWindow
+from lightchip.ui.wire_view import COLOR_BOTTOM, COLOR_EDGE, COLOR_TOP
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def test_depth_saved_in_project_file(window: MainWindow, tmp_path: Path) -> None
     r = rectangle(Vec2(0, 0), Vec2(40, 20), "L1")
     doc.add(r)
     doc.set_depth([r.id], 7.0)
-    path = tmp_path / "t.omp"
+    path = tmp_path / "t.lightchip"
     save_project(path, window.project)
     assert load_project(path).document.depth_of(r.id) == 7.0
 
@@ -145,12 +145,12 @@ def test_depth_button_without_selection_explains(window: MainWindow) -> None:
 def test_backstage_shows_preview_at_once(window: MainWindow, tmp_path: Path) -> None:
     doc = window.project.document
     doc.add(rectangle(Vec2(0, 0), Vec2(40, 20), doc.layers[0].id))
-    assert window.save_to(tmp_path / "teil.omp")
+    assert window.save_to(tmp_path / "teil.lightchip")
     window.show_backstage()
     bs = window.backstage
     pm = bs.preview.pixmap()
     assert pm is not None and not pm.isNull()  # ohne Überfahren schon da
-    assert "teil.omp" in bs.file_info.text()
+    assert "teil.lightchip" in bs.file_info.text()
 
 
 def test_line_chain_closes_to_one_contour(window: MainWindow) -> None:

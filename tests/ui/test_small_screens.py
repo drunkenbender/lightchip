@@ -8,13 +8,13 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QToolButton
 from pytestqt.qtbot import QtBot
 
-from openmill.ui import texts
-from openmill.ui.app import install_german
-from openmill.ui.dialogs import machine_dialog
-from openmill.ui.dialogs.machine_dialog import MachineDialog
-from openmill.ui.draw_page import PromptEdit
-from openmill.ui.main_window import MainWindow
-from openmill.ui.ribbon import RibbonGroup
+from lightchip.ui import texts
+from lightchip.ui.app import install_german
+from lightchip.ui.dialogs import machine_dialog
+from lightchip.ui.dialogs.machine_dialog import MachineDialog
+from lightchip.ui.draw_page import PromptEdit
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.ribbon import RibbonGroup
 
 
 @pytest.fixture

@@ -6,7 +6,7 @@ from pathlib import Path
 import ezdxf
 import pytest
 
-from openmill.core.entities import (
+from lightchip.core.entities import (
     Arc,
     Circle,
     Entity,
@@ -16,8 +16,8 @@ from openmill.core.entities import (
     length,
     point_at,
 )
-from openmill.core.vec import Vec2
-from openmill.io.dxf_io import DxfError, export_dxf, import_dxf, read_dxf
+from lightchip.core.vec import Vec2
+from lightchip.io.dxf_io import DxfError, export_dxf, import_dxf, read_dxf
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 ALL = FIXTURES / "alle_elemente.dxf"

@@ -4,14 +4,14 @@ import math
 
 import pytest
 
-from openmill.core import construct as c
-from openmill.core.document import Document
-from openmill.core.entities import Arc, Circle, Line, Polyline, length
-from openmill.core.polygon import area
-from openmill.core.vec import Vec2
-from openmill.ui.tools.base import ToolContext
-from openmill.ui.tools.catalog import tool_by_key
-from openmill.ui.tools.edit_catalog import InstantTool
+from lightchip.core import construct as c
+from lightchip.core.document import Document
+from lightchip.core.entities import Arc, Circle, Line, Polyline, length
+from lightchip.core.polygon import area
+from lightchip.core.vec import Vec2
+from lightchip.ui.tools.base import ToolContext
+from lightchip.ui.tools.catalog import tool_by_key
+from lightchip.ui.tools.edit_catalog import InstantTool
 
 
 def make(key: str, doc: Document, **kw):
@@ -197,7 +197,7 @@ def test_boolean_accepts_closed_chain_of_lines() -> None:
 
 def test_gather_then_move() -> None:
     """Erst Befehl, dann Elemente anklicken, rechte Maustaste schließt die Auswahl ab."""
-    from openmill.ui.tools.base import GatherTool
+    from lightchip.ui.tools.base import GatherTool
 
     doc = two_lines()
     chosen: set[str] = set()

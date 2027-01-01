@@ -9,13 +9,13 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.templates import load_templates
-from openmill.core.construct import rectangle
-from openmill.core.entities import Line
-from openmill.core.vec import Vec2
-from openmill.ui.dialogs.tool_side_dialog import direction_for, sense_for
-from openmill.ui.main_window import MainWindow
-from openmill.ui.tools.base import PickTool
+from lightchip.cam.templates import load_templates
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Line
+from lightchip.core.vec import Vec2
+from lightchip.ui.dialogs.tool_side_dialog import direction_for, sense_for
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.tools.base import PickTool
 
 
 @pytest.fixture
@@ -137,8 +137,8 @@ def test_template_dialog_simple_values_and_save_as_new(window: MainWindow) -> No
 
 
 def test_old_default_templates_are_migrated(tmp_path: Path, qtbot: QtBot) -> None:
-    from openmill.cam.datafiles import default_data_dir
-    from openmill.ui.data_store import DataStore
+    from lightchip.cam.datafiles import default_data_dir
+    from lightchip.ui.data_store import DataStore
 
     user = tmp_path / "daten"
     user.mkdir()

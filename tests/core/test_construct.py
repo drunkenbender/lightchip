@@ -4,9 +4,9 @@ import math
 
 import pytest
 
-from openmill.core import construct as c
-from openmill.core.entities import Arc, Line, bbox, is_closed, length, point_at
-from openmill.core.vec import Vec2
+from lightchip.core import construct as c
+from lightchip.core.entities import Arc, Line, bbox, is_closed, length, point_at
+from lightchip.core.vec import Vec2
 
 
 def close(a: Vec2, b: Vec2, tol: float = 1e-6) -> bool:

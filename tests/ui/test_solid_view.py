@@ -6,11 +6,11 @@ import pytest
 from PySide6.QtGui import QVector3D
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.stock import Stock
-from openmill.cam.toolpath import Linear, Rapid, ToolChange
-from openmill.cam.tools import Tool
-from openmill.sim.heightmap import Simulator, empty_heightmap
-from openmill.ui.solid_view import (
+from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import Linear, Rapid, ToolChange
+from lightchip.cam.tools import Tool
+from lightchip.sim.heightmap import Simulator, empty_heightmap
+from lightchip.ui.solid_view import (
     SolidSimView,
     _block,
     display_arrays,

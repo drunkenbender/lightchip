@@ -7,11 +7,11 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.vec import Vec2
-from openmill.ui import texts
-from openmill.ui.backstage import add_recent, pinned, recent_files, set_pinned
-from openmill.ui.main_window import BACKSTAGE_TAB, DRAW_TAB, EXAMPLE_PROJECT, MainWindow
+from lightchip.core.construct import rectangle
+from lightchip.core.vec import Vec2
+from lightchip.ui import texts
+from lightchip.ui.backstage import add_recent, pinned, recent_files, set_pinned
+from lightchip.ui.main_window import BACKSTAGE_TAB, DRAW_TAB, EXAMPLE_PROJECT, MainWindow
 
 
 @pytest.fixture
@@ -28,21 +28,21 @@ def window(qtbot: QtBot, tmp_path: Path) -> Iterator[MainWindow]:
 def test_recent_list_order_limit_and_pins(tmp_path: Path) -> None:
     s = QSettings(str(tmp_path / "r.ini"), QSettings.Format.IniFormat)
     for i in range(5):
-        add_recent(s, tmp_path / f"{i}.omp", limit=3)
-    assert recent_files(s) == [str(tmp_path / f"{i}.omp") for i in (4, 3, 2)]
-    set_pinned(s, str(tmp_path / "2.omp"), True)
-    add_recent(s, tmp_path / "5.omp", limit=3)
-    add_recent(s, tmp_path / "6.omp", limit=3)
+        add_recent(s, tmp_path / f"{i}.lightchip", limit=3)
+    assert recent_files(s) == [str(tmp_path / f"{i}.lightchip") for i in (4, 3, 2)]
+    set_pinned(s, str(tmp_path / "2.lightchip"), True)
+    add_recent(s, tmp_path / "5.lightchip", limit=3)
+    add_recent(s, tmp_path / "6.lightchip", limit=3)
     files = recent_files(s)
-    assert files[0] == str(tmp_path / "2.omp")  # angeheftet: oben und bleibt
-    assert str(tmp_path / "6.omp") in files
-    assert pinned(s) == [str(tmp_path / "2.omp")]
+    assert files[0] == str(tmp_path / "2.lightchip")  # angeheftet: oben und bleibt
+    assert str(tmp_path / "6.lightchip") in files
+    assert pinned(s) == [str(tmp_path / "2.lightchip")]
 
 
 def test_save_and_open_fill_recent_list(window: MainWindow, tmp_path: Path) -> None:
     doc = window.project.document
     doc.add(rectangle(Vec2(0, 0), Vec2(40, 20), doc.layers[0].id))
-    path = tmp_path / "teil.omp"
+    path = tmp_path / "teil.lightchip"
     assert window.save_to(path)
     window.show_backstage()
     assert window.tabs.currentIndex() == BACKSTAGE_TAB
@@ -50,7 +50,7 @@ def test_save_and_open_fill_recent_list(window: MainWindow, tmp_path: Path) -> N
     assert lst.count() == 1
     pm, info = window.backstage.describe(str(path))
     assert not pm.isNull()
-    assert "teil.omp" in info and "Elemente: 1" in info
+    assert "teil.lightchip" in info and "Elemente: 1" in info
     window.backstage._hover(lst.item(0))
     assert window.backstage.preview.pixmap() is not None
     window.backstage._clicked(lst.item(0))

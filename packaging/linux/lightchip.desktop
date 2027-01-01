@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lightchip
+GenericName=CAD/CAM
+Comment=Zeichnen, Fräsbahnen und G-Code
+Exec=lightchip %f
+Icon=lightchip
+Terminal=false
+Categories=Graphics;Engineering;
+MimeType=application/x-lightchip-project;
+Keywords=CAD;CAM;CNC;G-Code;Fräsen;

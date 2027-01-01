@@ -9,13 +9,13 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QDialogButtonBox, QMessageBox
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.datafiles import DataFileError, default_data_dir, safe_file_name
-from openmill.cam.machine import load_machine
-from openmill.cam.machine_model import PartFile, Plan, build_model, load_model, read_plan
-from openmill.ui.dialogs.build_machine_dialog import BuildMachineDialog
-from openmill.ui.dialogs.machine_dialog import MachineDialog
-from openmill.ui.main_window import MainWindow
-from openmill.ui.solid_view import box_mesh
+from lightchip.cam.datafiles import DataFileError, default_data_dir, safe_file_name
+from lightchip.cam.machine import load_machine
+from lightchip.cam.machine_model import PartFile, Plan, build_model, load_model, read_plan
+from lightchip.ui.dialogs.build_machine_dialog import BuildMachineDialog
+from lightchip.ui.dialogs.machine_dialog import MachineDialog
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.solid_view import box_mesh
 
 AL1065 = default_data_dir() / "geometrie" / "maschinen" / "haase_al1065"
 Box = tuple[tuple[float, float, float], tuple[float, float, float]]

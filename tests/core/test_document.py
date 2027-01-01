@@ -2,9 +2,9 @@
 
 import pytest
 
-from openmill.core.document import Document, Layer
-from openmill.core.entities import Circle, Line
-from openmill.core.vec import Vec2
+from lightchip.core.document import Document, Layer
+from lightchip.core.entities import Circle, Line
+from lightchip.core.vec import Vec2
 
 
 def line(id: str) -> Line:
@@ -111,10 +111,10 @@ def test_cannot_remove_layer_with_entities() -> None:
 
 
 def test_groups_follow_changes_and_undo():
-    from openmill.core.document import Document
-    from openmill.core.entities import Line
-    from openmill.core.textitem import TextItem
-    from openmill.core.vec import Vec2
+    from lightchip.core.document import Document
+    from lightchip.core.entities import Line
+    from lightchip.core.textitem import TextItem
+    from lightchip.core.vec import Vec2
 
     doc = Document()
     for k in range(4):
@@ -136,10 +136,10 @@ def test_groups_follow_changes_and_undo():
 
 
 def test_groups_and_texts_are_saved(tmp_path):
-    from openmill.core.entities import Line
-    from openmill.core.textitem import TextItem
-    from openmill.core.vec import Vec2
-    from openmill.io.project_file import Project, dumps, load_project, save_project
+    from lightchip.core.entities import Line
+    from lightchip.core.textitem import TextItem
+    from lightchip.core.vec import Vec2
+    from lightchip.io.project_file import Project, dumps, load_project, save_project
 
     project = Project()
     doc = project.document
@@ -149,7 +149,7 @@ def test_groups_and_texts_are_saved(tmp_path):
     item = TextItem(g, "Ä\nB", "DejaVu Sans", True, False, 8.0, 0.9, 0.5, 1.5, 30.0, "center",
                     0.0, Vec2(1, 2), Line("p", "L1", Vec2(0, 0), Vec2(50, 0)))
     doc.set_text(item)
-    path = tmp_path / "t.omp"
+    path = tmp_path / "t.lightchip"
     save_project(path, project)
     again = load_project(path)
     assert again.document.state.groups == ((g, ("b", "a")),)

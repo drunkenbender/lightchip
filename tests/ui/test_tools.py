@@ -4,11 +4,11 @@ import math
 
 import pytest
 
-from openmill.core.document import Document, Layer
-from openmill.core.entities import Arc, Circle, Line, Polyline, length
-from openmill.core.vec import Vec2
-from openmill.ui.tools.base import ToolContext
-from openmill.ui.tools.catalog import TOOLS, tool_by_key
+from lightchip.core.document import Document, Layer
+from lightchip.core.entities import Arc, Circle, Line, Polyline, length
+from lightchip.core.vec import Vec2
+from lightchip.ui.tools.base import ToolContext
+from lightchip.ui.tools.catalog import TOOLS, tool_by_key
 
 
 def make(key: str, doc: Document | None = None, layer: str = "L1"):

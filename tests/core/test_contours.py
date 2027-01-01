@@ -4,9 +4,9 @@ import math
 
 import pytest
 
-from openmill.core.contours import build_contours
-from openmill.core.entities import Arc, Circle, Line, Polyline, length, to_contours
-from openmill.core.vec import Vec2
+from lightchip.core.contours import build_contours
+from lightchip.core.entities import Arc, Circle, Line, Polyline, length, to_contours
+from lightchip.core.vec import Vec2
 
 
 def v(x: float, y: float) -> Vec2:

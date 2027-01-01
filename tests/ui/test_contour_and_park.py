@@ -8,12 +8,12 @@ from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtWidgets import QMessageBox
 from pytestqt.qtbot import QtBot
 
-from openmill.core.construct import rectangle
-from openmill.core.entities import Polyline
-from openmill.core.vec import Vec2
-from openmill.ui import texts
-from openmill.ui.main_window import MainWindow
-from openmill.ui.tools.base import GatherTool
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Polyline
+from lightchip.core.vec import Vec2
+from lightchip.ui import texts
+from lightchip.ui.main_window import MainWindow
+from lightchip.ui.tools.base import GatherTool
 
 LEFT, RIGHT = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
 

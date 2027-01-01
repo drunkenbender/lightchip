@@ -1,6 +1,6 @@
 """Golden-File-Test (M8.1): Beispielprojekt → G-Code.
 
-``python tests/post/golden.py`` schreibt ``tests/fixtures/square_pocket.omp``
+``python tests/post/golden.py`` schreibt ``tests/fixtures/square_pocket.lightchip``
 und ``tests/fixtures/square_pocket.anc`` neu. Danach die Änderung im
 G-Code von Hand prüfen, bevor sie eingecheckt wird!
 """
@@ -9,21 +9,21 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from openmill.cam.compute import compute_operation
-from openmill.cam.datafiles import default_data_dir
-from openmill.cam.machine import Machine
-from openmill.cam.operations import Entry, Operation
-from openmill.cam.stock import Stock
-from openmill.cam.toolpath import Toolpath
-from openmill.cam.tools import Tool, load_tools
-from openmill.core.construct import rectangle
-from openmill.core.entities import Circle
-from openmill.core.vec import Vec2
-from openmill.io.project_file import Project, load_project, save_project
-from openmill.post.postprocessor import generate
+from lightchip.cam.compute import compute_operation
+from lightchip.cam.datafiles import default_data_dir
+from lightchip.cam.machine import Machine
+from lightchip.cam.operations import Entry, Operation
+from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import Toolpath
+from lightchip.cam.tools import Tool, load_tools
+from lightchip.core.construct import rectangle
+from lightchip.core.entities import Circle
+from lightchip.core.vec import Vec2
+from lightchip.io.project_file import Project, load_project, save_project
+from lightchip.post.postprocessor import generate
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
-PROJECT = FIXTURES / "square_pocket.omp"
+PROJECT = FIXTURES / "square_pocket.lightchip"
 GOLDEN = FIXTURES / "square_pocket.anc"
 
 

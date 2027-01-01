@@ -7,19 +7,19 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from openmill.cam.compute import compute_operation, signature
-from openmill.cam.operations import Entry, Lead, Operation, Tabs, op_from_dict, op_to_dict
-from openmill.cam.order import order_operations
-from openmill.cam.pocket import compute_pocket
-from openmill.cam.profile import compute_profile, profile_paths
-from openmill.cam.stock import Stock
-from openmill.cam.toolpath import ArcXY, Linear, Rapid, Toolpath, depth_levels, total_length
-from openmill.cam.tools import Tool
-from openmill.core.construct import rectangle
-from openmill.core.document import Document
-from openmill.core.entities import Line, Polyline, Segment, polyline_from_segments
-from openmill.core.polygon import signed_area
-from openmill.core.vec import Vec2
+from lightchip.cam.compute import compute_operation, signature
+from lightchip.cam.operations import Entry, Lead, Operation, Tabs, op_from_dict, op_to_dict
+from lightchip.cam.order import order_operations
+from lightchip.cam.pocket import compute_pocket
+from lightchip.cam.profile import compute_profile, profile_paths
+from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import ArcXY, Linear, Rapid, Toolpath, depth_levels, total_length
+from lightchip.cam.tools import Tool
+from lightchip.core.construct import rectangle
+from lightchip.core.document import Document
+from lightchip.core.entities import Line, Polyline, Segment, polyline_from_segments
+from lightchip.core.polygon import signed_area
+from lightchip.core.vec import Vec2
 
 T6 = Tool(id="T02", number=2, diameter=6.0, flute_length=30.0, max_stepdown=20.0)
 STOCK = Stock(size=(420, 300, 35))
@@ -202,7 +202,7 @@ def test_pocket_with_island_is_fully_cleared() -> None:
 def test_narrow_neck_reports_rest_material() -> None:
     a, b = square(0, 0, 30), square(34, 0, 30)
     neck = rectangle(Vec2(29, 13), Vec2(35, 17), "L1")  # 4 mm breit
-    from openmill.core.boolean import union
+    from lightchip.core.boolean import union
 
     shape = union([a, neck], [b])
     tp = compute_pocket(pocket(), shape, T6, STOCK)
@@ -255,7 +255,7 @@ def test_compute_operation_and_signature() -> None:
 
 def test_circle_pocket_links_are_straight() -> None:
     """Kreistasche hatte eine Zickzack-Verbindungslinie."""
-    from openmill.core.entities import Circle
+    from lightchip.core.entities import Circle
 
     doc = Document()
     doc.add(Circle("e", doc.layers[0].id, Vec2(100, 100), 40))

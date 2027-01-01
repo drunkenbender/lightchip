@@ -7,19 +7,19 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from openmill.cam.machine import Machine
-from openmill.cam.operations import Entry, Operation
-from openmill.cam.pocket import compute_pocket
-from openmill.cam.profile import compute_profile
-from openmill.cam.stock import Stock
-from openmill.cam.toolpath import ArcXY, Linear, Rapid, ToolChange
-from openmill.cam.tools import Tool
-from openmill.core.construct import rectangle
-from openmill.core.vec import Vec2
-from openmill.post.postprocessor import generate
-from openmill.sim.checks import TOOL_CHANGE_SECONDS, check, format_duration, runtime
-from openmill.sim.gcode_reader import parse, read_gcode
-from openmill.sim.heightmap import Simulator, simulate
+from lightchip.cam.machine import Machine
+from lightchip.cam.operations import Entry, Operation
+from lightchip.cam.pocket import compute_pocket
+from lightchip.cam.profile import compute_profile
+from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import ArcXY, Linear, Rapid, ToolChange
+from lightchip.cam.tools import Tool
+from lightchip.core.construct import rectangle
+from lightchip.core.vec import Vec2
+from lightchip.post.postprocessor import generate
+from lightchip.sim.checks import TOOL_CHANGE_SECONDS, check, format_duration, runtime
+from lightchip.sim.gcode_reader import parse, read_gcode
+from lightchip.sim.heightmap import Simulator, simulate
 
 T10 = Tool(id="T01", number=1, offset_number=10, diameter=10.0, flute_length=30.0, flutes=3)
 T6 = Tool(id="T02", number=2, offset_number=6, diameter=6.0, flute_length=22.0, flutes=2)
@@ -237,7 +237,7 @@ def test_check_rapid_through_material() -> None:
 
 
 def test_check_rpm_and_feed_against_machine() -> None:
-    from openmill.cam.toolpath import Spindle
+    from lightchip.cam.toolpath import Spindle
     moves = [ToolChange(1, 1), Spindle(24000), Rapid(0, 0, 5), Linear(10, 0, 5, 9000)]
     ks = kinds(moves, Machine(max_rpm=18000, max_feed=6000))
     assert "rpm" in ks and "feed" in ks
@@ -264,7 +264,7 @@ def test_advance_in_small_steps_equals_full_run() -> None:
     """Langsames Abspielen (mitten in Bewegungen) ergibt dasselbe Ergebnis wie am Stück."""
     tool = Tool(id="T01", number=1, diameter=6.0, flute_length=30.0, max_stepdown=20.0)
     stock = Stock(size=(100, 80, 20))
-    from openmill.cam.stock import stock_rect
+    from lightchip.cam.stock import stock_rect
 
     lo, _hi = stock_rect(stock)
     sq = rectangle(lo + Vec2(20, 20), lo + Vec2(60, 50), "L1")

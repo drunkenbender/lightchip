@@ -8,15 +8,15 @@ import pytest
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
 from pytestqt.qtbot import QtBot
 
-from openmill.cam.operations import Lead, Operation
-from openmill.cam.profile import compute_profile
-from openmill.cam.stock import Stock
-from openmill.cam.toolpath import ArcXY, Linear
-from openmill.cam.tools import Tool
-from openmill.core.construct import rectangle
-from openmill.core.vec import Vec2
-from openmill.ui.dialogs.operation_dialog import OperationDialog
-from openmill.ui.main_window import MainWindow
+from lightchip.cam.operations import Lead, Operation
+from lightchip.cam.profile import compute_profile
+from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import ArcXY, Linear
+from lightchip.cam.tools import Tool
+from lightchip.core.construct import rectangle
+from lightchip.core.vec import Vec2
+from lightchip.ui.dialogs.operation_dialog import OperationDialog
+from lightchip.ui.main_window import MainWindow
 
 
 @pytest.fixture
@@ -115,14 +115,14 @@ def test_ctrl_right_click_opens_pie_menu(window: MainWindow, qtbot: QtBot) -> No
 
 
 def test_project_window_and_stock_color(window: MainWindow, tmp_path: Path) -> None:
-    from openmill.io.project_file import load_project, save_project
+    from lightchip.io.project_file import load_project, save_project
 
     window.show_machine()
     assert window.project_window.isVisible() and not window.project_window.isModal()
     window.project_page.set_color("#3080c0")
     assert window.project.stock.color == "#3080c0"
     assert window.canvas.stock_color.name() == "#3080c0"
-    path = tmp_path / "farbe.omp"
+    path = tmp_path / "farbe.lightchip"
     save_project(path, window.project)
     assert load_project(path).stock.color == "#3080c0"
     window.project_window.close()

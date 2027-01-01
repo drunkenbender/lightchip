@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from openmill.ui.view3d import downsample
+from lightchip.ui.view3d import downsample
 
 
 def test_downsample_keeps_deepest_value() -> None:
