@@ -1,6 +1,11 @@
-# Lizenzen der Abhängigkeiten
+# Lizenzen
 
-Stand: 17.12.2026, Versionen wie beim Erstellen getestet. Alle Pakete sind
+Lightchip selbst steht unter der GNU General Public License, Version 3 (nur
+diese Version, `GPL-3.0-only`), Copyright (C) 2026 drunkenbender. Der Text
+liegt in [LICENSE](LICENSE). Die folgenden Pakete und Symbole behalten ihre
+eigene Lizenz.
+
+Stand: 01.01.2027. Alle Pakete sind
 quelloffen, laufen offline und senden keine Daten.
 
 Prüfen mit: `pip install -e ".[dev]"` und danach `pip show <paket>` bzw.
@@ -37,13 +42,14 @@ Prüfen mit: `pip install -e ".[dev]"` und danach `pip show <paket>` bzw.
 | LibreCAD-Symbole (`data/icons/librecad`) | CC0 (gemeinfrei), siehe `QUELLE.md` |
 | Eigene Symbole (`data/icons/openmill`) | wie Lightchip |
 
-## Was das für die Freigabe bedeutet
+## Verträglichkeit mit der GPL 3
 
-* **LGPL (PySide6/Qt):** Für interne Nutzung ohne Auflagen. Bei Weitergabe
-  muss Qt austauschbar bleiben; das ist bei der geplanten Auslieferung als
-  Ordner (PyInstaller, Qt als eigene DLL/.so) erfüllt.
-* **Keine GPL-Pakete:** Die Vektorisierung (M5) nutzt nur OpenCV-Konturen
-  mit eigener Glättung. Das zunächst geplante `potracer` (GPL) wird nicht
-  verwendet; es wäre auch zu langsam für große Fotos gewesen.
-* Alle übrigen Lizenzen (MIT, BSD, Apache, Boost, PSF) sind freizügig.
-* Für Lightchip selbst ist noch keine Lizenz festgelegt (internes Projekt).
+* **Qt (PySide6, shiboken6)** wird unter LGPL-3.0 oder GPL-3.0 angeboten;
+  beides passt zur GPL 3.
+* **MIT, BSD, Boost, PSF und CC0** sind freizügig und mit der GPL 3 verträglich.
+* **Apache-2.0 (OpenCV)** ist mit der GPL 3 verträglich, mit der GPL 2 nicht.
+  Das mit OpenCV gelieferte FFmpeg steht unter LGPL-2.1.
+* **PyInstaller** (baut die Programmordner) steht unter GPL-2.0 oder neuer mit
+  einer Ausnahme, die das Weitergeben der gebauten Programme frei erlaubt.
+* Neue Abhängigkeiten müssen mit der GPL 3 verträglich sein. Nicht möglich sind
+  zum Beispiel Pakete, die nur unter GPL-2.0 stehen.

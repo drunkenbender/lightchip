@@ -22,7 +22,7 @@ Ablauf (alles mit OpenCV, schnell genug für Fotos mit 3000×2000 Pixeln):
 
 Die Vektorisierung von Potrace (``potracer``) war in der Spezifikation
 vorgesehen. Sie ist in reinem Python für große Fotos zu langsam (Vorgabe:
-unter 5 s) und steht unter GPL; dieser Weg kommt ohne sie aus.
+unter 5 s); dieser Weg kommt ohne sie aus.
 
 Koordinaten des Ergebnisses: linke untere Bildecke = (0, 0), 1 Pixel =
 ``mm_per_px`` mm. Die Oberfläche verschiebt und dreht das Ergebnis danach so,

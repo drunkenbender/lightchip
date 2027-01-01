@@ -65,6 +65,9 @@ jobs:
           --icon packaging/windows/openmill.ico
           --collect-submodules openmill --collect-data openmill
           packaging/windows/start_openmill.py
+      - name: Lizenztext beilegen
+        shell: pwsh
+        run: Copy-Item LICENSE, LIZENZEN.md dist/OpenMill/
       - name: Selbsttest des Ordners (Start, Beispielprojekt, G-Code)
         shell: pwsh
         run: |
@@ -124,6 +127,8 @@ jobs:
           --collect-submodules openmill --collect-data openmill
           --add-binary /usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0:.
           packaging/windows/start_openmill.py
+      - name: Lizenztext beilegen
+        run: cp LICENSE LIZENZEN.md dist/OpenMill/
       - name: Selbsttest des Ordners
         run: dist/OpenMill/OpenMill --smoke-test selbsttest.anc && head -3 selbsttest.anc
       - name: AppImage und .deb bauen

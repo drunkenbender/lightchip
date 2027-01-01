@@ -28,7 +28,10 @@ ABOUT_TEXT = (
     "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, "
     "G-Code für die HAASE-Fräsen (cncGraF).<br><br>"
     "Sicherheit: Jeder G-Code wird vor dem ersten Lauf simuliert und an der "
-    "Maschine zuerst in der Luft mit reduziertem Eilgang gefahren."
+    "Maschine zuerst in der Luft mit reduziertem Eilgang gefahren.<br><br>"
+    "Copyright (C) 2026 drunkenbender. Freie Software unter der GNU General "
+    "Public License, Version 3, ohne jede Gewährleistung. Lizenztext: Datei "
+    "LICENSE im Programmordner. Quellcode: github.com/drunkenbender/openmill"
 )
 
 # Statuszeile

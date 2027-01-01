@@ -133,7 +133,6 @@ Oberfläche stehen in `src/openmill/ui/texts.py`. Installer und Pakete baut
 `.github/workflows/tests.yml` bei jedem Push und prüft sie mit einem
 Selbsttest (`OpenMill --smoke-test datei.anc`).
 
-Die Lizenzen der verwendeten Pakete stehen in [LIZENZEN.md](LIZENZEN.md).
 
 ## Sicherheit an der Maschine
 
@@ -141,3 +140,16 @@ Jedes neue Programm zuerst simulieren, dann mit erhöhtem Werkstücknullpunkt
 und reduziertem Eilgang in der Luft fahren. Lightchip ersetzt diese Prüfung
 nicht. G-Code aus Versionen vor 0.9.15 muss neu erzeugt werden, weil sehr
 kleine Bögen dort als Vollkreis ausgegeben werden konnten.
+
+## Lizenz
+
+Copyright (C) 2026 drunkenbender
+
+Lightchip ist freie Software unter der GNU General Public License, Version 3
+(nur diese Version, `GPL-3.0-only`). Jeder darf das Programm benutzen,
+untersuchen, ändern und weitergeben. Wer es weitergibt, auch verändert, muss
+das unter derselben Lizenz tun und den Quellcode mitliefern oder anbieten. Es
+gibt keine Gewährleistung. Es gilt der englische Text in [LICENSE](LICENSE).
+
+Die Lizenzen der verwendeten Pakete und Symbole stehen in
+[LIZENZEN.md](LIZENZEN.md).

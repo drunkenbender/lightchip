@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## Nächste Version
+- Lizenz festgelegt: GNU General Public License, Version 3 (nur diese Version);
+  der Lizenztext liegt im Programmordner
+
 ## 0.9.27 (31.12.2026)
 - Text und Text bearbeiten, Lochkreis, Ellipse
 - Reihe, Dehnen, Verzerren, Bruch mit Intervall, Verlängern um ein Maß
