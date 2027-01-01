@@ -72,9 +72,9 @@ ZOOM_STEP = 1.25
 """Zoomfaktor je Mausrad-Raste."""
 
 # Farben (dunkler Hintergrund wie in vielen CAD-Programmen)
-COLOR_BG = QColor("#1f2430")
-COLOR_GRID = QColor("#2b3140")
-COLOR_GRID_MAJOR = QColor("#384054")
+COLOR_BG = QColor("#2e2e2e")
+COLOR_GRID = QColor("#393939")
+COLOR_GRID_MAJOR = QColor("#484848")
 COLOR_AXIS_X = QColor("#c0504d")
 COLOR_AXIS_Y = QColor("#5a9e4b")
 COLOR_ENTITY = QColor("#e6e6e6")

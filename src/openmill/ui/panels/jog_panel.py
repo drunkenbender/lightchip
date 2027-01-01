@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from openmill.ui import texts
+from openmill.ui.theme import set_tone
 
 Pos = tuple[float, float, float]
 TICK_MS = 30
@@ -135,7 +136,7 @@ class JogPanel(QGroupBox):
         layout = QVBoxLayout(self)
         hint = QLabel(texts.JOG_HINT)
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #6b7280;")
+        set_tone(hint, "hint")
         layout.addWidget(hint)
         self.pos_label = QLabel()
         layout.addWidget(self.pos_label)
@@ -216,7 +217,7 @@ class JogPanel(QGroupBox):
         pgrid = QGridLayout(points)
         pnote = QLabel(texts.JOG_POINTS_HINT)
         pnote.setWordWrap(True)
-        pnote.setStyleSheet("color: #6b7280;")
+        set_tone(pnote, "hint")
         pgrid.addWidget(pnote, 0, 0, 1, 3)
         self.points: dict[str, list[QDoubleSpinBox]] = {}
         for row, (key, label) in enumerate(POINTS, start=1):

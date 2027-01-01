@@ -47,6 +47,7 @@ from openmill.cam.tools import (
 from openmill.ui import texts
 from openmill.ui.data_store import DataStore
 from openmill.ui.dialogs.materials_dialog import MaterialsDialog
+from openmill.ui.theme import set_tone
 from openmill.ui.tool_preview import ToolPreview
 
 
@@ -140,7 +141,7 @@ class ToolsPage(QWidget):
         col.addWidget(materials)
         path = QLabel(texts.TOOL_DATA_DIR.format(path=self.store.tools_dir))
         path.setWordWrap(True)
-        path.setStyleSheet("color: #6b7280;")
+        set_tone(path, "hint")
         path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         col.addWidget(path)
         return box
@@ -248,7 +249,7 @@ class ToolsPage(QWidget):
         grid.addWidget(self.result_label, 1, 0, 1, 2)
         self.warning_label = QLabel()
         self.warning_label.setWordWrap(True)
-        self.warning_label.setStyleSheet("color: #9a5b00;")
+        set_tone(self.warning_label, "warn")
         self.warning_label.setMinimumHeight(64)  # Platz für bis zu vier Zeilen Hinweise
         self.result_label.setMinimumHeight(36)
         grid.addWidget(self.warning_label, 2, 0, 1, 2)

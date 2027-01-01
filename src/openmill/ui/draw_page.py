@@ -260,10 +260,10 @@ class DrawPage(QWidget):
         self.input.setPlaceholderText(texts.INPUT_PLACEHOLDER_POINT)
         # deutlich sichtbar: dicker Rahmen, gelb hinterlegt, wenn eine Zahl erwartet wird
         self.input.setStyleSheet(
-            "QLineEdit#command_input { border: 2px solid #1e88e5; border-radius: 3px;"
+            "QLineEdit#command_input { border: 2px solid #ffa726; border-radius: 6px;"
             " padding: 3px; font-size: 11pt; }"
             "QLineEdit#command_input[wants=\"true\"] { background: #fff59d; color: black;"
-            " border-color: #f57c00; }"
+            " border-color: #e65100; }"
             "QLineEdit#command_input[tight=\"true\"] { font-size: 9pt; }")
         self.input.setMinimumHeight(30)
         ok = QPushButton(texts.INPUT_OK)

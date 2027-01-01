@@ -8,7 +8,7 @@ Update, Löschen und Kopieren. Veraltete Bahnen sind markiert.
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QBrush, QColor
+from PySide6.QtGui import QAction, QBrush
 from PySide6.QtWidgets import (
     QHeaderView,
     QMenu,
@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from openmill.ui import texts
+from openmill.ui import texts, theme
 from openmill.ui.icons import icon
 from openmill.ui.operations_model import (
     STATE_MISSING,
@@ -123,7 +123,7 @@ class OperationsPanel(QWidget):
                 group = QTreeWidgetItem([title, ""])
                 group.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 if tool is None:
-                    group.setForeground(0, QBrush(QColor("#b00020")))
+                    group.setForeground(0, QBrush(theme.color("error")))
                 self.tree.addTopLevelItem(group)
                 groups[op.tool] = group
             state = self.model.state(op)
@@ -139,7 +139,7 @@ class OperationsPanel(QWidget):
                                else Qt.CheckState.Unchecked)
             item.setToolTip(0, "\n".join(self.model.warnings(op)) or texts.OP_WARNINGS_NONE)
             if state != "ok" or warn:
-                item.setForeground(1, QBrush(QColor("#9a5b00")))
+                item.setForeground(1, QBrush(theme.color("warn")))
             group.addChild(item)
         self.tree.expandAll()
         self._filling = False

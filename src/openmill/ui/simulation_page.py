@@ -53,6 +53,7 @@ from openmill.ui import texts
 from openmill.ui.icons import icon
 from openmill.ui.sim_view import SimView
 from openmill.ui.solid_view import SolidSimView, gl_available
+from openmill.ui.theme import set_tone
 from openmill.ui.view3d import HeightmapView3D
 
 TICK_MS = 40
@@ -219,7 +220,7 @@ class SimulationPage(QWidget):
         cl.addWidget(self.checks)
         safety = QLabel(texts.SIM_SAFETY)
         safety.setWordWrap(True)
-        safety.setStyleSheet("color: #b07400;")
+        set_tone(safety, "warn")
 
         # Linke Leiste (Projektmanager → Simulation): alle Bedienelemente
         self.panel = QWidget()

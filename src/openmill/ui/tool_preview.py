@@ -13,6 +13,7 @@ from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPaintEvent, Q
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from openmill.cam.tools import Tool
+from openmill.ui.theme import DRAWING_CARD
 
 COLOR_SHANK = QColor("#9aa3b5")
 COLOR_FLUTE = QColor("#4f8fd6")
@@ -65,7 +66,7 @@ class ToolPreview(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:  # Qt-Methodenname
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor("#f4f6fa"))
+        p.fillRect(self.rect(), DRAWING_CARD)
         tool = self.tool
         if tool is None:
             p.end()

@@ -5,15 +5,14 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QColor
 from pytestqt.qtbot import QtBot
 
 from openmill.core.construct import rectangle
 from openmill.core.entities import Line
 from openmill.core.vec import Vec2
 from openmill.ui import texts
-from openmill.ui.icons import ICONS, icon, is_dark
+from openmill.ui.icons import ICONS, icon
 from openmill.ui.main_window import (
     BACKSTAGE_TAB,
     DRAW_TAB,
@@ -200,26 +199,12 @@ def test_simulation_transparency_slider(window: MainWindow) -> None:
     assert page.view.alpha["stock"] == 0.0
 
 
-def test_icons_turn_light_in_dark_theme(qtbot: QtBot) -> None:
-    app = QApplication.instance()
-    assert isinstance(app, QApplication)
-    old = app.palette()
-
-    def black_pixels(key: str) -> int:
+def test_icons_have_no_black_lines(qtbot: QtBot) -> None:
+    """Knöpfe sind in beiden Farbschemas dunkel, schwarze Linien wären unsichtbar."""
+    for key in ICONS:
         img = icon(key).pixmap(32, 32).toImage()
         cols = [QColor.fromRgba(img.pixel(x, y)) for x in range(32) for y in range(32)]
-        return sum(1 for c in cols if c.alpha() > 200 and c.lightness() < 30)
-
-    try:
-        assert not is_dark()
-        assert black_pixels("zoom_in") > 20  # schwarze Linien
-        pal = QPalette(old)
-        pal.setColor(QPalette.ColorRole.Window, QColor("#202124"))
-        app.setPalette(pal)
-        assert is_dark()
-        assert black_pixels("zoom_in") == 0  # Linien sind jetzt hell
-    finally:
-        app.setPalette(old)
+        assert not [c for c in cols if c.alpha() > 200 and c.lightness() < 40], key
 
 
 def test_backstage_page_and_back(window: MainWindow) -> None:

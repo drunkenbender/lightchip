@@ -25,6 +25,7 @@ from openmill.core.edit import Affine2, transform
 from openmill.core.entities import Arc, Circle, Entity, Line, Polyline, bbox, length
 from openmill.core.vec import Vec2
 from openmill.ui import texts
+from openmill.ui.theme import set_tone
 
 
 def _n(value: float) -> str:
@@ -122,10 +123,10 @@ class PropertiesPanel(QWidget):
         self.depth_spin = QDoubleSpinBox()
         self.info = QLabel()
         self.info.setObjectName("properties_info")
-        self.info.setStyleSheet("color: #6b7280")
+        set_tone(self.info, "hint")
         hint = QLabel(texts.PROP_HINT)
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #6b7280")
+        set_tone(hint, "hint")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.addWidget(self.label)

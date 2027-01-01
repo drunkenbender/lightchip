@@ -33,6 +33,7 @@ from openmill.sim.checks import format_duration, runtime
 from openmill.sim.gcode_reader import read_gcode
 from openmill.ui import texts
 from openmill.ui.operations_model import OperationsModel
+from openmill.ui.theme import set_tone
 
 
 def safe_file_name(name: str) -> str:
@@ -103,7 +104,7 @@ class GcodePage(QWidget):
         left.addWidget(hint_box, 1)
         safety = QLabel(texts.SIM_SAFETY)
         safety.setWordWrap(True)
-        safety.setStyleSheet("color: #8a5a00;")
+        set_tone(safety, "warn")
         left.addWidget(safety)
         left_widget = QWidget()
         left_widget.setLayout(left)

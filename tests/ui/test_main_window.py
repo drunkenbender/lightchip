@@ -46,36 +46,6 @@ def test_geometry_is_saved_and_restored(qtbot: QtBot, tmp_path: Path) -> None:
     assert second.size() == saved
 
 
-def test_theme_switch_repaints_styled_parts(qtbot: QtBot, tmp_path: Path) -> None:
-    """Nach Umschalten auf hell waren Menüband und Vorlagen noch dunkel."""
-    from PySide6.QtGui import QColor, QPalette
-    from PySide6.QtWidgets import QApplication
-
-    window = MainWindow(make_settings(tmp_path), data_dir=tmp_path / "daten")
-    qtbot.addWidget(window)
-    window.show()
-    window.ask_before_close = False
-
-    app = QApplication.instance()
-    assert isinstance(app, QApplication)
-    original = app.palette()
-    dark = QPalette(original)
-    for role in (QPalette.ColorRole.Window, QPalette.ColorRole.Base):
-        dark.setColor(role, QColor("#202020"))
-    tree = window.templates_panel.tree
-    try:
-        app.setPalette(dark)
-        window.refresh_theme()
-        assert tree.palette().color(QPalette.ColorRole.Base).lightness() < 60
-        app.setPalette(original)
-        window.refresh_theme()
-        assert (tree.palette().color(QPalette.ColorRole.Base).lightness()
-                == original.color(QPalette.ColorRole.Base).lightness())
-        assert window.ribbon.styleSheet()  # eigenes Aussehen bleibt erhalten
-    finally:
-        app.setPalette(original)
-
-
 def test_classic_menu_bar_hidden_but_keys_work(qtbot: QtBot, tmp_path: Path) -> None:
     """Oben keine zweite Leiste „Datei, Bearbeiten …“, alles im Menüband."""
     window = MainWindow(make_settings(tmp_path), data_dir=tmp_path / "daten")

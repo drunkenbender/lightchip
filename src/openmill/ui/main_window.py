@@ -29,7 +29,6 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QDesktopServices,
-    QGuiApplication,
     QKeySequence,
     QPageLayout,
     QPainter,
@@ -74,7 +73,7 @@ from openmill.core.units import new_id
 from openmill.core.vec import Vec2
 from openmill.io.dxf_io import DxfError, export_dxf, read_dxf
 from openmill.io.project_file import Project, ProjectFileError, load_project, save_project
-from openmill.ui import spin_drag, texts
+from openmill.ui import spin_drag, texts, theme
 from openmill.ui.backstage import KEY_LIMIT, BackstagePage, add_recent, recent_limit
 from openmill.ui.data_store import DataStore
 from openmill.ui.dialogs.depth_dialog import DepthDialog
@@ -232,6 +231,7 @@ class MainWindow(QMainWindow):
             spin_drag.install(app)  # Zahlen durch Ziehen an den Pfeilen
         # Tests übergeben eigene Einstellungen, damit nichts beim Benutzer landet.
         self._settings = settings if settings is not None else QSettings()
+        theme.apply(theme.saved(self._settings))
         self.project = Project()
         self.path: Path | None = None
         self._saved_state = self.project.document.state
@@ -373,13 +373,11 @@ class MainWindow(QMainWindow):
         )
         self.dock_properties.setVisible(not self._narrow)
 
-        # Hell/dunkel: Windows kann im laufenden Betrieb umschalten
+        # Nach dem Wechsel des Farbschemas einmal alles neu zeichnen
         self._theme_timer = QTimer(self)
         self._theme_timer.setSingleShot(True)
         self._theme_timer.setInterval(50)
         self._theme_timer.timeout.connect(self.refresh_theme)
-        QGuiApplication.styleHints().colorSchemeChanged.connect(
-            lambda _s: self._theme_timer.start())
         self._recompute_timer = QTimer(self)
         self._recompute_timer.setSingleShot(True)
         self._recompute_timer.setInterval(300)
@@ -632,11 +630,14 @@ class MainWindow(QMainWindow):
         self.gradient_action = nc("gradient", texts.ACT_GRADIENT, texts.ACT_GRADIENT_TIP,
                                   self.set_gradient)
         self.gradient_action.setCheckable(True)
+        self.theme_action = nc("theme", texts.ACT_THEME[theme.current()], texts.ACT_THEME_TIP,
+                               self.toggle_theme)
         self.splash_action = nc("splash", texts.ACT_SPLASH, texts.ACT_SPLASH_TIP,
                                 lambda on: self._settings.setValue(KEY_SPLASH, on))
         self.splash_action.setCheckable(True)
         self.splash_action.setChecked(splash_enabled(self._settings))
         page.add_group(texts.RGROUP_DISPLAY_OPTIONS, [
+            self.theme_action,
             nc("display_options", texts.ACT_OPTIONS, texts.ACT_OPTIONS_TIP,
                lambda: self.options_menu.popup(QCursor.pos())),
             nc("background", texts.NC_BACKGROUND, texts.NC_BACKGROUND_TIP,
@@ -1832,6 +1833,14 @@ class MainWindow(QMainWindow):
         if color.isValid():
             self.set_background_color(color.name())
 
+    def toggle_theme(self) -> None:
+        """Zwischen hellem und dunklem Farbschema wechseln (wird gespeichert)."""
+        name = theme.LIGHT if theme.current() == theme.DARK else theme.DARK
+        self._settings.setValue(theme.KEY_THEME, name)
+        theme.apply(name)
+        self.theme_action.setText(texts.ACT_THEME[name])
+        self.refresh_theme()
+
     def set_background_color(self, name: str) -> None:
         for canvas in (self.canvas, self.vectorize_page.canvas):
             canvas.set_bg_color(name)
@@ -2439,7 +2448,7 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
 
     def refresh_theme(self) -> None:
-        """Alles neu nach dem aktuellen hellen/dunklen Design zeichnen.
+        """Alles neu nach dem eingestellten Farbschema zeichnen.
 
         Bedienelemente mit eigenem Stylesheet (Menüband, Projektmanager-Reiter,
         Eingabefeld …) behalten sonst die Farben vom Programmstart: nach
@@ -2454,6 +2463,7 @@ class MainWindow(QMainWindow):
             if sheet:
                 w.setStyleSheet("")
                 w.setStyleSheet(sheet)
+        self.operations_panel.refresh()  # Warnfarben der Einträge
         for w in app.allWidgets():
             w.update()
 

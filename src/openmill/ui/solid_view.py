@@ -71,7 +71,7 @@ TOOL_COLORS = [
 ]
 """Farben je Werkzeugnummer."""
 WOOD = (0.87, 0.77, 0.59)
-BACKGROUND = (0.17, 0.18, 0.23)
+BACKGROUND = (0.18, 0.18, 0.18)
 
 GL_TRIANGLES = 0x0004
 GL_LINES = 0x0001

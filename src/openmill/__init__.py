@@ -11,7 +11,7 @@ Aufbau (siehe README.md):
 * ``ui``    – Oberfläche mit PySide6 (einziges Paket mit Qt-Import)
 """
 
-__version__ = "0.9.29"
+__version__ = "0.9.30"
 APP_NAME = "Lightchip"
 """Angezeigter Name (bis 0.9.24: OpenMill)."""
 DATA_NAME = "OpenMill"

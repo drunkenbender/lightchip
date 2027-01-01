@@ -34,6 +34,7 @@ from openmill.cam.templates import Template, TemplateStep, find_tool
 from openmill.ui import texts
 from openmill.ui.dialogs.operation_dialog import OperationDialog
 from openmill.ui.operations_model import OperationsModel
+from openmill.ui.theme import set_tone
 
 KINDS = ("pocket", "profile")
 
@@ -172,10 +173,10 @@ class TemplateDialog(QDialog):
 
         hint = QLabel(texts.TPLD_HINT)
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #6b7280")
+        set_tone(hint, "hint")
         self.problem = QLabel()
         self.problem.setObjectName("tpl_problem")
-        self.problem.setStyleSheet("color: #b00020;")
+        set_tone(self.problem, "error")
         self.problem.hide()
         self.save_button = QPushButton(texts.TPLD_OK)
         self.save_button.setObjectName("tpl_save")

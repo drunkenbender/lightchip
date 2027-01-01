@@ -34,7 +34,7 @@ GRID_DRAG = 70
 """… und beim Drehen (damit es flüssig bleibt)."""
 COLOR_TOP = np.array([222, 196, 150], dtype=float)
 COLOR_CUT = np.array([192, 57, 43], dtype=float)
-COLOR_BG = QColor("#2b2f3a")
+COLOR_BG = QColor("#333333")
 LIGHT = np.array([-0.4, -0.6, 0.7])
 
 

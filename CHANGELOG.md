@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 0.9.30 (01.01.2027)
+- Eigenes helles und dunkles Farbschema, unabhängig von den Farben des
+  Betriebssystems; umschalten unter „Ansicht“
+- Abgerundete Knöpfe, Reiter und Eingabefelder
+- Symbole nach Aufgabe gefärbt: Zeichnen blau, Bearbeiten orange, Flächen,
+  Fräsen und Simulation grün
+- Hinweise, Warnungen und Beschriftungen in Skizzen in beiden Schemas gut lesbar
+
 ## 0.9.29 (01.01.2027)
 - Menüband mit zwei einheitlichen Größen: große Schaltflächen mit Beschriftung,
   kleine ohne; je Gruppe umstellbar (rechte Maustaste). Der Schalter

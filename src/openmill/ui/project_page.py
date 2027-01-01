@@ -31,6 +31,7 @@ from openmill.io.project_file import Project
 from openmill.ui import texts
 from openmill.ui.data_store import DataStore
 from openmill.ui.dialogs.machine_dialog import MachineDialog
+from openmill.ui.theme import DRAWING_CARD, set_tone
 
 
 def _fmt(v: float) -> str:
@@ -53,7 +54,7 @@ class StockPreview(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:  # Qt-Methodenname
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor("#f4f6fa"))
+        p.fillRect(self.rect(), DRAWING_CARD)
         lo, hi = stock_rect(self.stock)
         w, h = hi.x - lo.x, hi.y - lo.y
         margin = 40.0
@@ -133,7 +134,7 @@ class ProjectPage(QWidget):
         self._color = DEFAULT_STOCK_COLOR
         self.stock_hint = QLabel()
         self.stock_hint.setWordWrap(True)
-        self.stock_hint.setStyleSheet("color: #6b7280;")
+        set_tone(self.stock_hint, "hint")
         form.addRow(texts.STOCK_LENGTH, self.length)
         form.addRow(texts.STOCK_WIDTH, self.width_)
         form.addRow(texts.STOCK_THICKNESS, self.thickness)
@@ -299,7 +300,8 @@ class ProjectPage(QWidget):
             )
         else:
             self.machine_label.setText(texts.MACHINE_OK)
-            self.machine_label.setStyleSheet("color: #2e7d32;")
+            self.machine_label.setStyleSheet("")
+            set_tone(self.machine_label, "ok")
 
     def edit_machine(self) -> None:
         """Maschinen-Dialog öffnen und das Ergebnis speichern."""

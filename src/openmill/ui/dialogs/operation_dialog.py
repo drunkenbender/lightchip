@@ -42,13 +42,14 @@ from openmill.cam.operations import (
 )
 from openmill.ui import texts
 from openmill.ui.operations_model import OperationsModel
+from openmill.ui.theme import DRAWING_CARD, set_tone
 from openmill.ui.tool_preview import ToolPreview
 
 COLOR_STOCK = QColor("#d9b98a")
 COLOR_STOCK_EDGE = QColor("#8a6a3f")
 COLOR_POCKET = QColor("#c0392b")
 COLOR_LINE = QColor("#37474f")
-COLOR_HI = QColor("#1e88e5")
+COLOR_HI = QColor("#0b5aa6")
 COLOR_PATH = QColor("#2e7d32")
 
 
@@ -112,6 +113,12 @@ class _Diagram(QWidget):
             rect = QRectF(x - 120, y - 9, 120, 18)
         p.drawText(rect, int(align | Qt.AlignmentFlag.AlignVCenter), text)
 
+    def _card(self, p: QPainter) -> None:
+        """Heller Grund, damit Linien und Beschriftung in jedem Farbschema lesbar sind."""
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(DRAWING_CARD)
+        p.drawRoundedRect(self.rect(), 6, 6)
+
 
 class HeightsDiagram(_Diagram):
     """Schnitt durchs Rohteil: sichere Höhe, Annäherung, Oberseite, Zustellung, Endtiefe."""
@@ -119,6 +126,7 @@ class HeightsDiagram(_Diagram):
     def paintEvent(self, event: QPaintEvent) -> None:  # Qt-Methodenname
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._card(p)
         w, h = self.width(), self.height()
         left, right = 10.0, w - 125.0
         top_y = h * 0.42
@@ -173,6 +181,7 @@ class PlanDiagram(_Diagram):
     def paintEvent(self, event: QPaintEvent) -> None:  # Qt-Methodenname
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._card(p)
         w, h = self.width(), self.height()
         box = QRectF(12, 20, w - 140, h - 40)
         p.setPen(QPen(COLOR_STOCK_EDGE, 1.2))
@@ -350,7 +359,7 @@ class OperationDialog(QDialog):
             note = QLabel(texts.OPD_SIDE_FROM_GEOMETRY)
             note.setObjectName("op_side_note")
             note.setWordWrap(True)
-            note.setStyleSheet("color: #6b7280")
+            set_tone(note, "hint")
             form.addRow("", note)
         else:
             # auch bei der Tasche keine Fräsrichtung zeigen
@@ -483,7 +492,7 @@ class OperationDialog(QDialog):
         if not self.template_mode:
             warnings += self.model.warnings(current)
         self.warnings.setText("\n".join(f"• {w}" for w in warnings) or texts.OP_WARNINGS_NONE)
-        self.warnings.setStyleSheet("color: #9a5b00;" if warnings else "color: #2e7d32;")
+        set_tone(self.warnings, "warn" if warnings else "ok")
 
     def take_selection(self) -> None:
         """Gewählte Elemente der Zeichnung werden die Konturen (wirkt mit OK/Übernehmen)."""

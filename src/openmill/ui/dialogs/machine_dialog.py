@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from openmill.cam.machine import Machine
 from openmill.ui import texts
+from openmill.ui.theme import set_tone
 
 FRAME = 48
 """Platz für Titelleiste und Fensterrand in Pixeln."""
@@ -139,7 +140,7 @@ class MachineDialog(QDialog):
         self.model.setToolTip(texts.MACHINE_MODEL_TIP)
         form.addRow(texts.MACHINE_MODEL, self.model)
         hint = QLabel(texts.MACHINE_ZERO_HINT)
-        hint.setStyleSheet("color: #6b7280;")
+        set_tone(hint, "hint")
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )

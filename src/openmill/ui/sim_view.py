@@ -28,7 +28,7 @@ from openmill.core.vec import Vec2
 from openmill.sim.heightmap import Heightmap, arc_points, depth_colors
 from openmill.ui.view_transform import ViewTransform
 
-COLOR_BG = QColor("#1f2430")
+COLOR_BG = QColor("#2e2e2e")
 COLOR_FEED = QColor(63, 167, 255, 150)
 COLOR_FEED_DONE = QColor(255, 255, 255, 70)
 COLOR_RAPID = QColor("#ff5252")

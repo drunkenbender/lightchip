@@ -191,6 +191,9 @@ erhalten. Einstrichige Gravurschriften gibt es nicht.
   weiter.
 - **Grafik-Refresh** zeichnet neu und berechnet veraltete Fräsbahnen.
 - **3D** zeigt Linien und Tiefen räumlich, **Shading** füllt die Flächen.
+- **Auf Hell umschalten / Auf Dunkel umschalten** wechselt das Farbschema.
+  Lightchip merkt sich die Wahl und richtet sich nicht nach den Farben des
+  Betriebssystems.
 - **Anzeige-Optionen** bleiben eingeschaltet, bis man sie wieder abwählt, auch
   nach einem Neustart.
 

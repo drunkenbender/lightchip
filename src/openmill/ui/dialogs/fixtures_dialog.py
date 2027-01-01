@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from openmill.cam.fixtures import KINDS, Fixture, preset
 from openmill.ui import texts
+from openmill.ui.theme import set_tone
 
 COLUMNS = ("kind", "name", "x", "y", "z", "dx", "dy", "dz")
 
@@ -57,7 +58,7 @@ class FixturesDialog(QDialog):
         add_row.addWidget(remove)
         hint = QLabel(texts.FIX_HINT)
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #6b7280")
+        set_tone(hint, "hint")
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
                                    | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)

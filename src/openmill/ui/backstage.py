@@ -245,7 +245,7 @@ class BackstagePage(QWidget):
             text = f"{p.name}    —    {p.parent}"
             if not p.exists():
                 text += "  " + texts.BS_MISSING
-            item = QListWidgetItem(icon("pin") if path in pins else icon("project"), text)
+            item = QListWidgetItem(icon("pin" if path in pins else "project", on_list=True), text)
             item.setData(Qt.ItemDataRole.UserRole, path)
             item.setToolTip(path)
             self.recent_list.addItem(item)

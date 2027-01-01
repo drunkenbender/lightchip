@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 
 Point3 = tuple[float, float, float]
 
-COLOR_BG = QColor("#2b2f3a")
+COLOR_BG = QColor("#333333")
 COLOR_TOP = QColor("#e8e8e8")
 COLOR_BOTTOM = QColor("#4fc3f7")
 COLOR_EDGE = QColor("#7f8c99")

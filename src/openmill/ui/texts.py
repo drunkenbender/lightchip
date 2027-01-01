@@ -980,6 +980,10 @@ ACT_ZOOM_IN = "Zoom rein"
 ACT_ZOOM_OUT = "Zoom raus"
 ACT_GRADIENT = "Farbverlauf"
 ACT_GRADIENT_TIP = "Hintergrund der Zeichnung mit Farbverlauf"
+ACT_THEME = {"dark": "Auf Hell\numschalten", "light": "Auf Dunkel\numschalten"}
+"""Beschriftung je eingestelltem Farbschema."""
+ACT_THEME_TIP = ("Farbschema von Lightchip zwischen Hell und Dunkel wechseln "
+                 "(unabhängig vom Windows-Design)")
 ACT_SPLASH = "Startbild"
 ACT_SPLASH_TIP = "Bild beim Programmstart zeigen, während Lightchip lädt"
 SPLASH_SUBTITLE = "CAD/CAM"

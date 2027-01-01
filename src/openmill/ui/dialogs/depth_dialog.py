@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from openmill.ui import texts
+from openmill.ui.theme import set_tone
 
 
 class DepthDialog(QDialog):
@@ -36,7 +37,7 @@ class DepthDialog(QDialog):
         layout.addWidget(self.spin)
         hint = QLabel(texts.PROP_DEPTH_TIP)
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #6b7280")
+        set_tone(hint, "hint")
         layout.addWidget(hint)
         layout.addWidget(buttons)
 

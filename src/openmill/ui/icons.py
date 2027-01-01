@@ -6,21 +6,22 @@ Operationen, Fräsen, Simulation …), ist im gleichen Stil selbst gezeichnet
 (``data/icons/openmill``). Die SVG-Dateien werden mit QtSvg in Bilder
 gerechnet, damit sie auch im gepackten Programm sicher erscheinen.
 
-Helles und dunkles Windows-Design: Die Symbole sind mit schwarzen Linien
-gezeichnet. Ist die Oberfläche dunkel, werden alle grauen und schwarzen
-Bildpunkte beim Malen hell umgerechnet (Farben bleiben). Das passiert in
-:class:`ThemedSvgEngine` bei jedem Zeichnen, also auch sofort, wenn Windows
-während des Betriebs umschaltet.
+Farben: Zeichnen ist blau, Ändern orange, Flächen, Fräsen und Simulation grün,
+alles Übrige hellgrau. Knöpfe sind in beiden Farbschemas dunkel (siehe
+:mod:`openmill.ui.theme`), deshalb passen dieselben Symbole überall.
 """
 
 from __future__ import annotations
 
-import numpy as np
+import re
+from pathlib import Path
+
 from PySide6.QtCore import QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QGuiApplication, QIcon, QIconEngine, QImage, QPainter, QPalette, QPixmap
+from PySide6.QtGui import QIcon, QIconEngine, QImage, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 from openmill.cam.datafiles import default_data_dir
+from openmill.ui import theme
 
 ICON_DIR = default_data_dir() / "icons"
 
@@ -150,6 +151,7 @@ ICONS: dict[str, str] = {
     "machine": "openmill/machine",
     "keyboard": "openmill/keyboard",
     "gradient": "openmill/gradient",
+    "theme": "openmill/theme",
     "splash": "openmill/splash",
     "sidebar": "openmill/sidebar",
     "properties": "openmill/properties",
@@ -210,67 +212,99 @@ SHORT: dict[str, str] = {
     "intersection": "Schnitt",
 }
 
-_cache: dict[str, QIcon] = {}
+_cache: dict[tuple[str, bool], QIcon] = {}
 _engines: list[QIconEngine] = []
 """Python-Objekte der Engines am Leben halten (QIcon kennt nur den C++-Teil)."""
 
 
-def is_dark() -> bool:
-    """Ist die Oberfläche gerade dunkel (Windows/Linux im dunklen Design)?"""
-    app = QGuiApplication.instance()
-    if not isinstance(app, QGuiApplication):
-        return False
-    return QGuiApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+# Farben der Symbole nach Aufgabe: (Linie, Akzent). Die SVG-Dateien sind mit
+# schwarzen Linien und einem grünen Akzent gezeichnet, beides wird ersetzt.
+DRAW = ("#8ccbff", "#ffa726")
+EDIT = ("#ffb04d", "#8ccbff")
+BUILD = ("#6fe3ac", "#3fae7d")
+NEUTRAL = ("#dedede", "#ffa726")
+
+_DRAW_KEYS = (
+    "line_", "polyline", "circle_", "arc_", "rect_", "slot", "polygon", "ellipse",
+    "bolt_circle", "text", "snap_", "measure", "fonts", "grid_setup",
+)
+_EDIT_KEYS = (
+    "move", "copy", "rotate", "mirror", "scale", "join", "reverse", "trim", "extend", "split",
+    "explode", "fillet", "chamfer", "offset", "stretch", "distort", "lengthen", "change_type",
+    "corner_radius", "edit_op",
+)
+_BUILD_KEYS = (
+    "area_", "union", "difference", "intersection", "xor", "array", "grid_array", "group",
+    "ungroup", "pocket", "profile", "compute_all", "op_", "operations", "templates", "tools",
+    "tool_side", "simulation", "gcode", "machine", "fixtures", "stock_", "vectorize", "view3d",
+    "drawing3d", "shading", "sim_",
+)
+
+# Dunkle Farben in den Zeichnungen, die auf dunklen Knöpfen verschwinden würden
+_LIFT = {
+    "#405c96": "#8ccbff", "#2f7df6": "#5fa8ff", "#1e88e5": "#5fa8ff", "#2a8a3a": "#6fe3ac",
+    "#3cb043": "#6fe3ac", "#43a047": "#6fe3ac", "#5d7fb8": "#8ccbff", "#e05a4f": "#ff7d72",
+    "#e53935": "#ff7d72", "#1f3d1f": "#2f5a44", "#280b0b": "#000", "#333\"": "#000\"",
+    "#2a8\"": "#6fe3ac\"",
+}
 
 
-def for_dark(img: QImage) -> QImage:
-    """Graue/schwarze Bildpunkte hell umrechnen, farbige leicht aufhellen."""
-    img = img.convertToFormat(QImage.Format.Format_ARGB32)
-    w, h = img.width(), img.height()
-    ptr = img.bits()
-    a = np.frombuffer(ptr, dtype=np.uint8).reshape(h, img.bytesPerLine())[:, : w * 4]
-    px = a.reshape(h, w, 4).astype(np.float32)  # B, G, R, A
-    rgb = px[..., :3]
-    hi = rgb.max(axis=2)
-    lo = rgb.min(axis=2)
-    sat = np.where(hi > 0, (hi - lo) / np.maximum(hi, 1), 0)
-    grey = sat < 0.25
-    inv = 235.0 - rgb * 0.75
-    lifted = rgb + (255.0 - rgb) * 0.15
-    out = np.where(grey[..., None], inv, lifted)
-    res = px.copy()
-    res[..., :3] = np.clip(out, 0, 255)
-    data = np.ascontiguousarray(res.astype(np.uint8))
-    out_img = QImage(data.data, w, h, 4 * w, QImage.Format.Format_ARGB32)
-    return out_img.copy()  # eigene Daten (numpy-Puffer wird freigegeben)
+def family(key: str) -> tuple[str, str]:
+    """Linien- und Akzentfarbe zum Symbol ``key``."""
+    for keys, colors in ((_DRAW_KEYS, DRAW), (_EDIT_KEYS, EDIT), (_BUILD_KEYS, BUILD)):
+        if key.startswith(keys):
+            return colors
+    return NEUTRAL
+
+
+def recolor(svg: str, line: str, accent: str) -> str:
+    """Schwarze Linien und den grünen Akzent einer SVG-Zeichnung umfärben."""
+    for old, new in _LIFT.items():
+        svg = svg.replace(old, new)
+    # Flächen ohne Farbangabe sind in SVG schwarz: Vorgabe für die ganze Zeichnung setzen
+    svg = re.sub(r"<svg (?![^>]*fill=)", f'<svg fill="{line}" ', svg, count=1)
+    svg = re.sub(r"#000(?:000)?(?![0-9a-fA-F])", line, svg)
+    svg = re.sub(r'fill="#fff(?:fff)?"', 'fill="#3c3c3c"', svg)  # Papier: dunkle Fläche
+    return svg.replace("#00ff7f", accent)
 
 
 class ThemedSvgEngine(QIconEngine):
-    """Malt eine SVG-Datei passend zum hellen oder dunklen Design."""
+    """Malt eine SVG-Datei in den Farben ihrer Aufgabe.
 
-    def __init__(self, path: str) -> None:
+    ``on_list``: Das Symbol steht auf einer Liste statt auf einem dunklen Knopf
+    und richtet sich nach der Schriftfarbe des eingestellten Schemas.
+    """
+
+    def __init__(self, path: str, colors: tuple[str, str], on_list: bool = False) -> None:
         super().__init__()
         self.path = path
-        self.renderer = QSvgRenderer(path)
+        self.colors = colors
+        self.on_list = on_list
+        svg = Path(path).read_text(encoding="utf-8")
+        self._renderers = {
+            False: QSvgRenderer(recolor(svg, *colors).encode()),
+            True: QSvgRenderer(recolor(svg, "#1c1c1c", "#a8d8c0")
+                               .replace("#3c3c3c", "#f4f4f4").encode()),
+        }
         self._pix: dict[tuple[int, int, bool, int], QPixmap] = {}
 
     def valid(self) -> bool:
-        return self.renderer.isValid()
+        return self._renderers[False].isValid()
 
     def _render(self, w: int, h: int, mode: QIcon.Mode) -> QPixmap:
-        dark = is_dark()
-        key = (w, h, dark, int(mode.value))
+        on_light = self.on_list and theme.current() == theme.LIGHT
+        key = (w, h, on_light, int(mode.value))
         cached = self._pix.get(key)
         if cached is not None:
             return cached
         img = QImage(max(w, 1), max(h, 1), QImage.Format.Format_ARGB32_Premultiplied)
         img.fill(Qt.GlobalColor.transparent)
+        if min(w, h) < 4:  # ausgeblendetes Symbol (schmale Reiter): kein Punkt
+            return QPixmap.fromImage(img)
         painter = QPainter(img)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        self.renderer.render(painter, QRectF(0, 0, w, h))
+        self._renderers[on_light].render(painter, QRectF(0, 0, w, h))
         painter.end()
-        if dark:
-            img = for_dark(img)
         if mode == QIcon.Mode.Disabled:
             grey = img.convertToFormat(QImage.Format.Format_ARGB32)
             faded = QImage(grey.size(), QImage.Format.Format_ARGB32_Premultiplied)
@@ -304,26 +338,27 @@ class ThemedSvgEngine(QIconEngine):
         return size
 
     def isNull(self) -> bool:
-        return not self.renderer.isValid()
+        return not self._renderers[False].isValid()
 
     def clone(self) -> QIconEngine:
-        engine = ThemedSvgEngine(self.path)
+        engine = ThemedSvgEngine(self.path, self.colors, self.on_list)
         _engines.append(engine)
         return engine
 
 
-def icon(key: str) -> QIcon:
-    """Symbol zum Schlüssel (leer, wenn unbekannt); passt sich hell/dunkel an."""
-    if key in _cache:
-        return _cache[key]
+def icon(key: str, on_list: bool = False) -> QIcon:
+    """Symbol zum Schlüssel (leer, wenn unbekannt); ``on_list`` für Listen und Bäume."""
+    cached = _cache.get((key, on_list))
+    if cached is not None:
+        return cached
     rel = ICONS.get(key)
     result = QIcon()
     if rel is not None:
-        engine = ThemedSvgEngine(str(ICON_DIR / f"{rel}.svg"))
+        engine = ThemedSvgEngine(str(ICON_DIR / f"{rel}.svg"), family(key), on_list)
         if engine.valid():
             _engines.append(engine)
             result = QIcon(engine)
-    _cache[key] = result
+    _cache[(key, on_list)] = result
     return result
 
 
