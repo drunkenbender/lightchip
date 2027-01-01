@@ -69,6 +69,8 @@ class SimulationPage(QWidget):
 
     message = Signal(str)
     project_requested = Signal()
+    rewound = Signal()
+    """„Zum Anfang“ gedrückt: Hauptfenster stellt die Maschine an den Parkpunkt."""
     collision_found = Signal(str)
     """Die Simulation hat wegen einer Kollision angehalten (Meldung)."""
     """„Bearbeitungen simulieren“ gedrückt: Hauptfenster liefert den G-Code."""
@@ -250,6 +252,7 @@ class SimulationPage(QWidget):
         mit ereignis "tool" (vor jedem Werkzeugwechsel: zum Wechselpunkt, fragen,
         anfahren; dann ``weiter``) bzw. "end" (zurück zum Wechselpunkt)."""
         self._waiting = False
+        self._machine_shown = False
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.clock = QElapsedTimer()
@@ -374,7 +377,13 @@ class SimulationPage(QWidget):
         has = self.sim is not None and bool(self.program.moves)
         for b in (self.reset_button, self.play_button, self.step_button, self.end_button):
             b.setEnabled(has)
+        # An den Parkpunkt geht es auch ohne Programm, sobald eine Maschine da ist
+        self.reset_button.setEnabled(has or self._machine_shown)
         self.position.setEnabled(has)
+
+    def set_machine_shown(self, on: bool) -> None:
+        self._machine_shown = on
+        self._update_controls()
 
     def _show_position(self) -> None:
         self._update_controls()
@@ -443,12 +452,19 @@ class SimulationPage(QWidget):
         self._show_position()
 
     def rewind(self) -> None:
+        """Zum Anfang: Rohteil unbearbeitet, Spindel am Parkpunkt der Maschine."""
         self.timer.stop()
+        self._waiting = False
         self._set_playing(False)
         if self.sim is not None:
             self.sim.reset()
             self.view.mark = None
         self._redraw()
+        self.rewound.emit()
+
+    def show_machine_spindle(self, pos: tuple[float, float, float]) -> None:
+        """Maschinenlage anzeigen, solange das Programm noch nicht läuft."""
+        self.spindle_label.setText(texts.SIM_SPINDLE_MACHINE.format(x=pos[0], y=pos[1], z=pos[2]))
 
     def toggle_play(self) -> None:
         if self.timer.isActive() or self._waiting:

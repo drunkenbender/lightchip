@@ -1,5 +1,25 @@
 # Versionsverlauf
 
+## 0.9.29 (01.01.2027)
+- Menüband mit zwei einheitlichen Größen: große Schaltflächen mit Beschriftung,
+  kleine ohne; je Gruppe umstellbar (rechte Maustaste). Der Schalter
+  „Beschriftung“ entfällt
+- In schmalen Fenstern klappen Gruppen des Menübands zu einem Knopf ein
+- Mehr Platz zum Zeichnen auf kleinen Bildschirmen; die Leiste „Eigenschaften“
+  lässt sich unter „Ansicht“ ein- und ausblenden
+- „Maschine bearbeiten“ scrollt, OK und Abbrechen bleiben sichtbar
+- Eingabezeile zeigt die ganze Anweisung, auch wenn sie schmal ist
+- Größere Schrift an Linealen und Gruppennamen
+- Knöpfe und Hinweise von Qt auf Deutsch
+- „Schruppen/Schlichten“ heißt jetzt „Kontur“
+- Kontur: Öffnet man beim Wählen der Konturen das Fenster „Frässeite“, geht es
+  danach mit der Kontur weiter; bisher brach der Befehl ab und es entstand kein
+  Fräspfad
+- Kontur: Geometrien mit verschiedenen Frässeiten werden jeweils auf ihrer eigenen
+  Seite gefräst, innen vor außen
+- Entsteht kein Fräspfad, nennt ein Fenster den Grund
+- Simulation: „Zum Anfang“ stellt die Spindel sofort an den Parkpunkt
+
 ## 0.9.28 (01.01.2027)
 - 3D-Simulation: senkrechte Fräsflächen durchgehend in der Farbe des Werkzeugs,
   auch an Bögen, an Durchbrüchen und nach dem Schlichten mit einem zweiten Werkzeug

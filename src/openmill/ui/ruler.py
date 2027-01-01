@@ -83,9 +83,6 @@ class Ruler(QWidget):
         p.fillRect(self.rect(), pal.color(QPalette.ColorRole.Window))
         text = pal.color(QPalette.ColorRole.WindowText)
         p.setPen(QPen(text, 1))
-        font = p.font()
-        font.setPointSizeF(max(6.5, font.pointSizeF() * 0.8))
-        p.setFont(font)
         size = RULER_PX
         major = grid_step(self.canvas.view.scale, LABEL_MIN_PX)
         for pos, value, labelled in self.ticks():

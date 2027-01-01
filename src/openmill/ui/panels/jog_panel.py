@@ -322,6 +322,11 @@ class JogPanel(QGroupBox):
     def go_park(self) -> None:
         self.move_to(clamp(self.park, self.limits))
 
+    def jump_to_park(self) -> None:
+        """Sofort an den Parkpunkt stellen, ohne zu fahren."""
+        self.stop()
+        self.set_pos(clamp(self.park, self.limits))
+
     def safe_z(self) -> float:
         """Freifahrhöhe: ganz oben im Verfahrweg."""
         return self.limits[1][2] if self.limits is not None else 124.0

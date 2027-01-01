@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -20,6 +23,9 @@ from PySide6.QtWidgets import (
 
 from openmill.cam.machine import Machine
 from openmill.ui import texts
+
+FRAME = 48
+"""Platz für Titelleiste und Fensterrand in Pixeln."""
 
 
 def _spin(lo: float, hi: float, decimals: int, suffix: str) -> QDoubleSpinBox:
@@ -139,10 +145,25 @@ class MachineDialog(QDialog):
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        # Die Felder scrollen, OK und Abbrechen bleiben immer sichtbar.
+        page = QWidget()
+        page.setLayout(form)
+        self.fields_area = QScrollArea()
+        self.fields_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.fields_area.setWidgetResizable(True)
+        self.fields_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.fields_area.setWidget(page)
+        bar = self.fields_area.verticalScrollBar().sizeHint().width()
+        self.fields_area.setMinimumWidth(page.minimumSizeHint().width() + bar)
         layout = QVBoxLayout(self)
-        layout.addLayout(form)
+        layout.addWidget(self.fields_area, 1)
         layout.addWidget(hint)
         layout.addWidget(buttons)
+        margins = layout.contentsMargins()
+        rest = (margins.top() + margins.bottom() + 2 * layout.spacing()
+                + hint.sizeHint().height() + buttons.sizeHint().height())
+        room = self.screen().availableGeometry().height() - FRAME
+        self.resize(self.sizeHint().width(), min(page.sizeHint().height() + rest, room))
 
     def machine(self) -> Machine:
         """Maschine aus den Feldern."""

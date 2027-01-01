@@ -146,7 +146,7 @@ class VectorizePage(QWidget):
         scroll = QScrollArea()
         scroll.setWidget(panel)
         scroll.setWidgetResizable(True)
-        scroll.setMinimumWidth(330)
+        scroll.setMinimumWidth(345)
         scroll.setMaximumWidth(420)
 
         right = QWidget()

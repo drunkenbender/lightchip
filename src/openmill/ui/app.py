@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QLibraryInfo, QSettings, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -24,6 +24,13 @@ from openmill.ui.splash import SplashScreen, splash_enabled
 ICON = default_data_dir() / "icons" / "openmill.png"
 
 
+def install_german(app: QApplication) -> bool:
+    """Qt-eigene Texte deutsch („Abbrechen“ statt „Cancel“); False = Datei fehlt."""
+    translator = QTranslator(app)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    return translator.load("qtbase_de", folder) and app.installTranslator(translator)
+
+
 def _app(argv: list[str]) -> QApplication:
     app = QApplication.instance()
     if not isinstance(app, QApplication):
@@ -34,6 +41,8 @@ def _app(argv: list[str]) -> QApplication:
     QApplication.setApplicationVersion(__version__)
     if ICON.exists():
         app.setWindowIcon(QIcon(str(ICON)))
+    if not app.property("german"):
+        app.setProperty("german", install_german(app))
     return app
 
 
@@ -95,13 +104,13 @@ def smoke_test(out: str) -> int:
     app = _app(["openmill"])
     from openmill.ui.main_window import EXAMPLE_PROJECT, MainWindow
 
-    splash_ok = SplashScreen().image_ok()
+    parts_ok = SplashScreen().image_ok() and bool(app.property("german"))
     with tempfile.TemporaryDirectory(prefix="openmill-selbsttest-") as tmp:
         settings = QSettings(str(Path(tmp) / "einstellungen.ini"), QSettings.Format.IniFormat)
         window = MainWindow(settings, data_dir=Path(tmp) / "daten")
         window.ask_before_close = False
         window.show()
-        ok = window.load(EXAMPLE_PROJECT) and splash_ok
+        ok = window.load(EXAMPLE_PROJECT) and parts_ok
         text = window.gcode_page.generate() if ok else ""
         ok = ok and text.startswith("N10 ") and window.gcode_page.save_to(Path(out))
         if ok:

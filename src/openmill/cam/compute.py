@@ -36,7 +36,8 @@ def signature(
 ) -> str:
     """Kurzer Fingerabdruck aller Eingaben der Berechnung."""
     entities, _ = op_entities(op, doc)
-    text = repr((sorted(op_to_dict(op).items()), entities, tool, stock, cutting))
+    sides = [doc.tool_side_of(e.id) for e in entities] if op.type == "profile" else []
+    text = repr((sorted(op_to_dict(op).items()), entities, sides, tool, stock, cutting))
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
@@ -56,7 +57,15 @@ def compute_operation(
     if op.type == "pocket":
         path = compute_pocket(op, contours, tool, stock, cutting)
     else:
-        path = compute_profile(op, contours, tool, stock, cutting)
+        # Jede Kontur nach ihrer eigenen Frässeite; ohne Festlegung gilt die Bearbeitung
+        sides: dict[str, tuple[str, str]] = {}
+        for contour in contours:
+            for source in result.sources.get(contour.id, [contour.id]):
+                chosen = doc.tool_side_of(source)
+                if chosen is not None:
+                    sides[contour.id] = chosen
+                    break
+        path = compute_profile(op, contours, tool, stock, cutting, sides)
     path.warnings[:0] = warnings
     path.signature = signature(op, doc, tool, stock, cutting)
     return path

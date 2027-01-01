@@ -41,7 +41,6 @@ class Config:
 
     recent: int = 12
     splash: bool = True
-    text_under: bool = True
     wheel_inverted: bool = False
     gradient: bool = True
     options: dict[str, bool] = field(default_factory=dict)
@@ -67,7 +66,6 @@ class SettingsDialog(QDialog):
         self.recent.setValue(config.recent)
         general.addRow(texts.CFG_RECENT, self.recent)
         self.splash = self._check(general, texts.CFG_SPLASH, config.splash)
-        self.text_under = self._check(general, texts.CFG_TEXT_UNDER, config.text_under)
         drawing = self._page(texts.CFG_DRAWING)
         self.wheel = self._check(drawing, texts.CFG_WHEEL, config.wheel_inverted)
         self.wheel.setToolTip(texts.CFG_WHEEL_TIP)
@@ -102,7 +100,7 @@ class SettingsDialog(QDialog):
 
     def value(self) -> Config:
         """Einstellungen laut Fenster."""
-        return Config(self.recent.value(), self.splash.isChecked(), self.text_under.isChecked(),
+        return Config(self.recent.value(), self.splash.isChecked(),
                       self.wheel.isChecked(), self.gradient.isChecked(),
                       {k: b.isChecked() for k, b in self.options.items()})
 

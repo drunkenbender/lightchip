@@ -15,7 +15,15 @@ from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QSettings, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QFont,
+    QFontMetrics,
+    QKeySequence,
+    QResizeEvent,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -52,6 +60,45 @@ INPUT_MAX_WIDTH = 560
 """Eingabefeld höchstens so breit (px)."""
 PROMPT_WIDTH = 150
 """Feste Breite der Befehlsanzeige links unten (Pixel)."""
+
+
+class PromptEdit(QLineEdit):
+    """Eingabefeld, das die ganze Anweisung zeigt, auch wenn es schmal ist.
+
+    Reicht die Breite nicht, entfällt zuerst das Beispiel, danach wird die
+    Schrift kleiner (9 statt 11 Punkt, nie darunter).
+    """
+
+    LARGE, SMALL = 11, 9
+    PADDING = 16
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._prompt = self._example = ""
+        self.textChanged.connect(lambda _t: self._fit())
+
+    def set_prompt(self, prompt: str, example: str = "") -> None:
+        self._prompt, self._example = prompt, example
+        self._fit()
+
+    def _fits(self, text: str, points: int) -> bool:
+        font = QFont(self.font())
+        font.setPointSize(points)
+        return QFontMetrics(font).horizontalAdvance(text) <= self.width() - self.PADDING
+
+    def _fit(self) -> None:
+        full = self._prompt + self._example
+        self.setPlaceholderText(full if self._fits(full, self.LARGE) else self._prompt)
+        # Getippte Zahlen stehen immer groß.
+        tight = not self.text() and not self._fits(self._prompt, self.LARGE)
+        if bool(self.property("tight")) != tight:
+            self.setProperty("tight", tight)
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # Qt-Methodenname
+        super().resizeEvent(event)
+        self._fit()
 
 
 class DrawPage(QWidget):
@@ -206,7 +253,7 @@ class DrawPage(QWidget):
         self.y_edit.setObjectName("y_edit")
         self.y_edit.setPlaceholderText(texts.INPUT_Y)
         self.y_edit.setMaximumWidth(70)
-        self.input = QLineEdit()
+        self.input = PromptEdit()
         self.input.setObjectName("command_input")
         self.input.setMinimumWidth(150)
         self.input.setToolTip(texts.INPUT_LINE_TIP)
@@ -216,7 +263,8 @@ class DrawPage(QWidget):
             "QLineEdit#command_input { border: 2px solid #1e88e5; border-radius: 3px;"
             " padding: 3px; font-size: 11pt; }"
             "QLineEdit#command_input[wants=\"true\"] { background: #fff59d; color: black;"
-            " border-color: #f57c00; }")
+            " border-color: #f57c00; }"
+            "QLineEdit#command_input[tight=\"true\"] { font-size: 9pt; }")
         self.input.setMinimumHeight(30)
         ok = QPushButton(texts.INPUT_OK)
         ok.setObjectName("input_ok")
@@ -232,7 +280,7 @@ class DrawPage(QWidget):
         # Eingabefeld nicht bis zum rechten Rand, die Knöpfe direkt daneben
         self.input.setMaximumWidth(INPUT_MAX_WIDTH)
         row.addWidget(self.prompt_label)
-        row.addWidget(self.input, 3)
+        row.addWidget(self.input, 100)  # breit, damit die Anweisung hineinpasst
         row.addWidget(self.scale_locked)
         row.addSpacing(6)
         row.addWidget(QLabel(texts.INPUT_X))
@@ -570,6 +618,7 @@ class DrawPage(QWidget):
             self.prompt_label.setText(f"<b>{texts.TOOL_SELECT}</b>")
             self.prompt_label.setToolTip(texts.PROMPT_SELECT)
             placeholder = texts.INPUT_PLACEHOLDER_SELECT
+            example = ""
         else:
             tool.ctx.pick_tol = self.canvas.pick_tolerance()
             prompt = self.canvas.intersection_prompt() or tool.prompt()
@@ -578,14 +627,15 @@ class DrawPage(QWidget):
             kind = tool.expects()
             example = {"number": texts.INPUT_EXAMPLE_NUMBER,
                        "point": texts.INPUT_EXAMPLE_POINT}.get(str(kind), "")
-            placeholder = f"{prompt}{example}"
+            placeholder = prompt
         # man sah nicht, wo der Eckenradius einzugeben ist.
         # Wartet der Befehl auf eine Zahl oder einen Text, leuchtet das Eingabefeld.
         kind = tool.expects() if tool is not None else None
         wants_typing = kind == "number"
         self.input.setProperty("wants", wants_typing)
-        self.input.setPlaceholderText(placeholder)
-        self.input.setToolTip(placeholder if tool is not None else texts.INPUT_LINE_TIP)
+        self.input.set_prompt(placeholder, example)
+        self.input.setToolTip(f"{placeholder}{example}" if tool is not None
+                              else texts.INPUT_LINE_TIP)
         self.input.style().unpolish(self.input)
         self.input.style().polish(self.input)
         if wants_typing and self.isVisible():

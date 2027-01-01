@@ -33,6 +33,7 @@ from PySide6.QtGui import (
     QKeySequence,
     QPageLayout,
     QPainter,
+    QResizeEvent,
 )
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrintPreviewDialog
 from PySide6.QtWidgets import (
@@ -98,11 +99,19 @@ from openmill.ui.panels.templates import TemplatesPanel
 from openmill.ui.pie_menu import PieMenu
 from openmill.ui.project_page import ProjectPage
 from openmill.ui.ribbon import ICON as RIBBON_ICON
-from openmill.ui.ribbon import Ribbon, RibbonGroup, Small, Variants
+from openmill.ui.ribbon import (
+    SMALL,
+    SMALL_ICON,
+    Ribbon,
+    RibbonButton,
+    RibbonGroup,
+    Small,
+    Variants,
+)
 from openmill.ui.shortcuts import load_keys, save_keys
 from openmill.ui.simulation_page import SimulationPage
 from openmill.ui.splash import KEY_SPLASH, splash_enabled
-from openmill.ui.tools.base import PickTool
+from openmill.ui.tools.base import GatherTool, PickTool
 from openmill.ui.tools.catalog import GROUPS, tool_by_key
 from openmill.ui.tools_page import ToolsPage
 from openmill.ui.vectorize_page import VectorizePage
@@ -115,9 +124,7 @@ _KEY_DETACHED = "ribbon/detached"
 """Ab 0.9.2 (Menüband statt Werkzeugleisten) unter neuem Namen, alte Lage passt nicht mehr."""
 _KEY_BG = "view/background"
 _KEY_LAST_DIR = "files/last_dir"
-_KEY_TOOLBAR_TEXT = "main_window/toolbar_text"
-TOOLBAR_ICON = 28
-"""Symbolgröße der Werkzeugleisten in Pixel."""
+_KEY_BUTTONS = "ribbon/buttons/"
 PROJECT_TAB = 0
 """Platzhalter: „Maschine & Rohteil“ ist seit 0.9.14 ein eigenes Fenster."""
 """Index des Reiters „1 Projekt & Rohteil“."""
@@ -140,6 +147,25 @@ _KEY_GRADIENT = "view/gradient"
 _KEY_OPTION = "display/"
 _KEY_WHEEL = "view/wheel_inverted"
 _KEY_GRID = "view/grid_spacing"
+
+
+NARROW_SCREEN = 1600
+"""Schmaler nutzbarer Bildschirm (Pixel nach Windows-Skalierung, z. B. Full HD mit 125 %)."""
+TITLE_BAR = 32
+"""Platz für die Titelleiste beim ersten Öffnen."""
+
+
+class SideTabs(QTabWidget):
+    """Projektmanager: schmal gezogen nur Namen ohne Symbole, damit alle Reiter passen."""
+
+    FULL_WIDTH = 420
+    ICON_PX = 18
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # Qt-Methodenname
+        px = self.ICON_PX if event.size().width() >= self.FULL_WIDTH else 0
+        if self.iconSize().width() != px:
+            self.setIconSize(QSize(px, px))
+        super().resizeEvent(event)
 
 
 def _scrollable(page: QWidget) -> QScrollArea:
@@ -211,7 +237,10 @@ class MainWindow(QMainWindow):
         self._saved_state = self.project.document.state
         self.ask_before_close = True
         """Bei ungespeicherten Änderungen fragen (Tests schalten das ab)."""
-        self.resize(1440, 900)
+        area = self.screen().availableGeometry()
+        self._narrow = area.width() < NARROW_SCREEN
+        """Laptop oder starke Skalierung: Leisten schmaler, damit Platz zum Zeichnen bleibt."""
+        self.resize(min(1440, area.width()), min(900, area.height() - TITLE_BAR))
 
         self.draw_page = DrawPage(self.project.document, self._settings)
         self.canvas = self.draw_page.canvas
@@ -243,6 +272,11 @@ class MainWindow(QMainWindow):
         self.simulation_page.sequence = self._sim_sequence
         self.jog_panel.arrived.connect(self._jog_arrived)
         self._after_travel: Callable[[], None] | None = None
+        self.simulation_page.rewound.connect(self._sim_to_park)
+        self._gathering: tuple[Operation, GatherTool] | None = None
+        """Neue Bearbeitung, deren Konturen gerade gewählt werden."""
+        self._after_tool_side: tuple[Operation, set[str]] | None = None
+        """Neue Bearbeitung, die nach dem Fenster „Frässeite“ weitergeht."""
         self.measure_tool = True
         """Letzte Wahl „Werkzeug messen“ im Werkzeugwechsel-Fenster."""
         self.simulation_page.collision_found.connect(self._collision_found)
@@ -298,7 +332,7 @@ class MainWindow(QMainWindow):
         self.templates_panel = TemplatesPanel(self.store)
         # Linke Seitenleiste: unten umschalten zwischen Ebenen,
         # Vorlagen und Bearbeitungen.
-        self.side_tabs = QTabWidget()
+        self.side_tabs = SideTabs()
         self.side_tabs.setObjectName("side_tabs")
         self.side_tabs.setTabPosition(QTabWidget.TabPosition.South)
         self.side_tabs.setDocumentMode(True)
@@ -329,13 +363,15 @@ class MainWindow(QMainWindow):
         self.dock_side = self._add_dock(
             texts.DOCK_SIDE, Qt.DockWidgetArea.LeftDockWidgetArea, self.side_tabs
         )
-        # Startbreite 430 (alle Reiternamen lesbar), schmaler ziehen geht bis 300
+        # Startbreite 430 (Reiter mit Symbol und Name), schmaler ziehen geht bis 300
         self.dock_side.setMinimumWidth(300)
-        self.resizeDocks([self.dock_side], [430], Qt.Orientation.Horizontal)
+        self.resizeDocks([self.dock_side], [360 if self._narrow else 430],
+                         Qt.Orientation.Horizontal)
         self.dock_operations = self.dock_layers = self.dock_side
         self.dock_properties = self._add_dock(
             texts.DOCK_PROPERTIES, Qt.DockWidgetArea.RightDockWidgetArea, self.properties_panel
         )
+        self.dock_properties.setVisible(not self._narrow)
 
         # Hell/dunkel: Windows kann im laufenden Betrieb umschalten
         self._theme_timer = QTimer(self)
@@ -421,10 +457,6 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self.zoom_action)
         view_menu.addSeparator()
         self.toolbars_menu = view_menu.addMenu(texts.MENU_TOOLBARS)
-        self.text_under_action = QAction(texts.ACTION_TOOLBAR_TEXT, self)
-        self.text_under_action.setCheckable(True)
-        self.text_under_action.toggled.connect(self._set_toolbar_text)
-        view_menu.addAction(self.text_under_action)
         self.reset_toolbars_action = self._action(texts.ACTION_TOOLBARS_RESET,
                                                   self.reset_toolbars, None, "settings")
         view_menu.addAction(self.reset_toolbars_action)
@@ -486,7 +518,7 @@ class MainWindow(QMainWindow):
         page.add_group(texts.RGROUP_FILE, [
             nc("insert_project", texts.ACT_INSERT_PROJECT, texts.ACT_INSERT_PROJECT_TIP,
                self.insert_project),
-            Small([self.import_action, self.export_action]),
+            self.import_action, self.export_action,
         ], "grp_file")
         page.add_group(texts.RGROUP_NC, [
             nc("show_nc", texts.ACT_SHOW_NC, texts.ACT_SHOW_NC_TIP, self.show_gcode, "gcode"),
@@ -521,9 +553,9 @@ class MainWindow(QMainWindow):
         page = r.add_page("geometry", texts.RIBBON_GEOMETRY)
         # die wichtigen Fangarten als eigene Knöpfe; Hilfsnullpunkt weg
         page.add_group(texts.RGROUP_SNAPS, [
-            snap["auto"], snap["ortho"], snap["grid"], snap["end"], snap["middle"],
-            snap["center"], snap["intersection"], snap["tangent"], snap["perpendicular"],
-            nc("grid_setup", texts.ACT_GRID, texts.ACT_GRID_TIP, self.edit_grid),
+            *(snap[k] for k in ("end", "middle", "center", "intersection", "tangent")),
+            Small([snap["auto"], snap["ortho"], snap["grid"], snap["perpendicular"],
+                   nc("grid_setup", texts.ACT_GRID, texts.ACT_GRID_TIP, self.edit_grid)]),
         ], "grp_snaps")
         page.add_group(texts.RGROUP_LINES, g[texts.GROUP_LINE], "grp_lines")
         page.add_group(texts.RGROUP_ARCS, [Variants(texts.VAR_ARCS, g[texts.GROUP_ARC])],
@@ -566,12 +598,12 @@ class MainWindow(QMainWindow):
                                    "trim_both", "reverse")]),
         ], "grp_break")
         page.add_group(texts.RGROUP_AREA, [
-            Small([*(ta[k] for k in ("area_cut", "area_delete", "area_trim", "union",
-                                     "difference", "intersection", "xor")), dp.keep_originals,
-                   dp.corner_radius]),
+            *(ta[k] for k in ("union", "difference", "intersection")),
+            Small([*(ta[k] for k in ("xor", "area_cut", "area_delete", "area_trim")),
+                   dp.keep_originals, dp.corner_radius]),
         ], "grp_area")
         page.add_group(texts.RGROUP_EXTRA,
-                       [Small([ta["change_type"], ta["group"], ta["ungroup"]])], "grp_extra")
+                       [ta["change_type"], Small([ta["group"], ta["ungroup"]])], "grp_extra")
 
         # Ansicht
         page = r.add_page("view", texts.RIBBON_VIEW)
@@ -604,26 +636,27 @@ class MainWindow(QMainWindow):
                                 lambda on: self._settings.setValue(KEY_SPLASH, on))
         self.splash_action.setCheckable(True)
         self.splash_action.setChecked(splash_enabled(self._settings))
-        self.text_under_action.setIcon(icon("templates"))
-        self.text_under_action.setText(texts.ACT_TEXT_UNDER)
-        self.text_under_action.setToolTip(texts.ACT_TEXT_UNDER_TIP)
         page.add_group(texts.RGROUP_DISPLAY_OPTIONS, [
             nc("display_options", texts.ACT_OPTIONS, texts.ACT_OPTIONS_TIP,
                lambda: self.options_menu.popup(QCursor.pos())),
             nc("background", texts.NC_BACKGROUND, texts.NC_BACKGROUND_TIP,
                self.choose_background),
-            self.gradient_action, self.text_under_action, self.splash_action,
+            self.gradient_action, self.splash_action,
         ], "grp_display")
         pm = self.dock_side.toggleViewAction()
         pm.setIcon(icon("sidebar"))
         pm.setText(texts.ACT_PROJECT_MANAGER)
         pm.setToolTip(texts.ACT_PROJECT_MANAGER_TIP)
+        props = self.dock_properties.toggleViewAction()
+        props.setIcon(icon("properties"))
+        props.setText(texts.ACT_PROPERTIES)
+        props.setToolTip(texts.ACT_PROPERTIES_TIP)
         snap_toggle = dp.snap_bar.toggleViewAction()
         snap_toggle.setIcon(icon("snap_end"))
         snap_toggle.setText(texts.ACT_SNAP_BAR)
         snap_toggle.setToolTip(texts.ACT_SNAP_BAR_TIP)
         page.add_group(texts.RGROUP_PROJECT_MANAGER,
-                       [pm, snap_toggle, self.reset_toolbars_action], "grp_pm")
+                       [pm, props, snap_toggle, self.reset_toolbars_action], "grp_pm")
 
         # NC-Pfade
         page = r.add_page("nc", texts.RIBBON_NC)
@@ -702,7 +735,11 @@ class MainWindow(QMainWindow):
         self._hide_menu_bar()
 
         snap_bar = dp.snap_bar
-        snap_bar.setIconSize(QSize(TOOLBAR_ICON, TOOLBAR_ICON))
+        snap_bar.setIconSize(QSize(SMALL_ICON, SMALL_ICON))
+        for action in snap_bar.actions_by_name.values():
+            button = snap_bar.widgetForAction(action)
+            if button is not None:
+                button.setFixedSize(SMALL, SMALL)
         self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, snap_bar)
         self.toolbars = [snap_bar]
         self.toolbars_menu.addAction(snap_bar.toggleViewAction())
@@ -710,16 +747,16 @@ class MainWindow(QMainWindow):
         self._default_state = self.saveState()
         self.detached: dict[str, QToolBar] = {}
         for group in self.ribbon.all_groups():
+            group.set_mode(str(self._settings.value(_KEY_BUTTONS + group.objectName(), "") or ""))
             group.detach_requested.connect(self.detach_group)
+            group.mode_requested.connect(self.set_group_mode)
+        self.ribbon.equalize()
         saved = self._settings.value(_KEY_DETACHED, [])
         names = [saved] if isinstance(saved, str) else (
             [str(n) for n in saved] if isinstance(saved, (list, tuple)) else [])
         for group in self.ribbon.all_groups():
             if group.objectName() in names:
                 self.detach_group(group, remember=False)
-        text_under = self._settings.value(_KEY_TOOLBAR_TEXT, True)
-        self.text_under_action.setChecked(str(text_under).lower() in ("true", "1"))
-        self._set_toolbar_text(self.text_under_action.isChecked())
         gradient = self._settings.value(_KEY_GRADIENT, True)
         self.gradient_action.setChecked(str(gradient).lower() in ("true", "1"))
         self.set_gradient(self.gradient_action.isChecked())
@@ -781,11 +818,10 @@ class MainWindow(QMainWindow):
         if self.tabs.currentIndex() != DRAW_TAB:
             self.tabs.setCurrentIndex(DRAW_TAB)
 
-    def _set_toolbar_text(self, on: bool) -> None:
-        """Beschriftung unter den großen Symbolen oder nur Symbole."""
-        if hasattr(self, "ribbon"):
-            self.ribbon.set_text_under(on)
-        self._settings.setValue(_KEY_TOOLBAR_TEXT, on)
+    def set_group_mode(self, group: RibbonGroup, mode: str) -> None:
+        """Gruppe auf große oder kleine Schaltflächen stellen und das merken."""
+        group.set_mode(mode)
+        self._settings.setValue(_KEY_BUTTONS + group.objectName(), mode)
 
     def detach_group(self, group: RibbonGroup, remember: bool = True) -> QToolBar:
         """Gruppe des Menübands als eigene, frei verschiebbare Werkzeugleiste."""
@@ -802,23 +838,23 @@ class MainWindow(QMainWindow):
             menu = b.menu()
             action = b.defaultAction()
             if menu is not None:
-                tb = QToolButton()
+                tb = RibbonButton(None, b.large, group.large_width)
                 tb.setMenu(menu)
                 tb.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
                 tb.setDefaultAction(action)
-                tb.setIconSize(QSize(RIBBON_ICON, RIBBON_ICON))
-                tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+                tb.set_large(b.large, group.large_width)
                 for a in menu.actions():
                     a.triggered.connect(lambda _=False, act=a, btn=tb: btn.setDefaultAction(act))
                 bar.addWidget(tb)
             elif action is not None:
-                bar.addAction(action)
+                bar.addWidget(RibbonButton(action, b.large, group.large_width))
         bar.addSeparator()
         back = bar.addAction(texts.TB_BACK)
         back.setToolTip(texts.TB_BACK_TIP)
         back.triggered.connect(lambda: self.attach_group(name))
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
         group.hide()
+        self._refit_ribbon()
         self.detached[name] = bar
         self.toolbars_menu.addAction(bar.toggleViewAction())
         if remember:
@@ -836,7 +872,12 @@ class MainWindow(QMainWindow):
         group = next((g for g in self.ribbon.all_groups() if g.objectName() == name), None)
         if group is not None:
             group.show()
+            self._refit_ribbon()
         self._settings.setValue(_KEY_DETACHED, list(self.detached))
+
+    def _refit_ribbon(self) -> None:
+        for page in self.ribbon.pages.values():
+            page.refit()
 
     def reset_toolbars(self) -> None:
         """Seitenleisten und Fangleiste wieder an ihren Anfangsplatz und einblenden."""
@@ -906,7 +947,7 @@ class MainWindow(QMainWindow):
     def config(self) -> Config:
         """Jetzige Einstellungen."""
         return Config(recent_limit(self._settings), self.splash_action.isChecked(),
-                      self.text_under_action.isChecked(), self.canvas.wheel_inverted,
+                      self.canvas.wheel_inverted,
                       self.gradient_action.isChecked(),
                       {k: a.isChecked() for k, a in self.option_actions.items()})
 
@@ -915,7 +956,6 @@ class MainWindow(QMainWindow):
         self._settings.setValue(KEY_LIMIT, config.recent)
         self._settings.setValue(KEY_SPLASH, config.splash)
         self.splash_action.setChecked(config.splash)
-        self.text_under_action.setChecked(config.text_under)
         self._settings.setValue(_KEY_WHEEL, config.wheel_inverted)
         for canvas in (self.canvas, self.vectorize_page.canvas):
             canvas.wheel_inverted = config.wheel_inverted
@@ -1144,6 +1184,7 @@ class MainWindow(QMainWindow):
         self.machine_visible_action.setChecked(self.machine_model is not None)
         self._show_machine_in_sim()
         self.jog_panel.setEnabled(self.machine_model is not None)
+        self.simulation_page.set_machine_shown(self.machine_model is not None)
         if self.machine_model is not None:
             self._setup_jog(self.project_page.machine(), name)
         if self.machine_model is not None:
@@ -1262,6 +1303,15 @@ class MainWindow(QMainWindow):
         if self.jog_panel.motion is not None and self.jog_panel.motion.done:
             self.jog_panel.stop()
             self._jog_arrived()
+
+    def _sim_to_park(self) -> None:
+        """Simulation „Zum Anfang“: laufende Fahrt abbrechen, Spindel an den Parkpunkt."""
+        self._after_travel = None
+        self.jog_panel.stop()
+        if self.machine_model is None:
+            return
+        self.jog_panel.jump_to_park()
+        self.simulation_page.show_machine_spindle(self.jog_panel.position)
 
     def _jog_arrived(self) -> None:
         then, self._after_travel = self._after_travel, None
@@ -1412,6 +1462,9 @@ class MainWindow(QMainWindow):
                 lambda: self.apply_tool_side_dialog(self.selected_geometry()))
             dialog.finished.connect(lambda _r: self._tool_side_closed())
             self.tool_side_dialog = dialog
+        if self._gathering is not None and self.canvas.tool is self._gathering[1]:
+            # mitten in einer neuen Bearbeitung: danach dort weitermachen
+            self._after_tool_side = (self._gathering[0], set(self.canvas.selected))
         self.draw_page.start_custom(PickTool(
             self.draw_page.context(), texts.ACT_TOOL_SIDE, texts.P_TOOL_SIDE,
             self.tool_side_picked, dialog.close))
@@ -1420,8 +1473,20 @@ class MainWindow(QMainWindow):
         return dialog
 
     def _tool_side_closed(self) -> None:
-        if isinstance(self.canvas.tool, PickTool):
-            self.draw_page.select_mode()
+        pending, self._after_tool_side = self._after_tool_side, None
+        if not isinstance(self.canvas.tool, PickTool):
+            return  # inzwischen läuft ein anderer Befehl
+        self.draw_page.select_mode()
+        if pending is not None:
+            # erst wenn Rechtsklick bzw. Esc fertig verarbeitet ist
+            QTimer.singleShot(0, lambda: self._resume_draft(*pending))
+
+    def _resume_draft(self, draft: Operation, ids: set[str]) -> None:
+        """Neue Bearbeitung nach „Frässeite“ fortsetzen, die Konturen sind schon gewählt."""
+        if self.canvas.tool is None:
+            self._pick_for_draft(draft)
+            self.canvas.set_selection(ids)
+            self.canvas.tool_state_changed.emit()
 
     def tool_side_picked(self, entity_id: str) -> None:
         """Klick auf eine Geometrie bei offenem Frässeite-Fenster."""
@@ -1435,6 +1500,8 @@ class MainWindow(QMainWindow):
                 side, direction = current
             direction = flipped(direction)
         self._set_tool_side([entity_id], side, direction)
+        if self._after_tool_side is not None:
+            self._after_tool_side[1].update(doc.with_groups([entity_id]))
 
     def apply_tool_side_dialog(self, ids: list[str]) -> None:
         """Einstellungen des Fensters auf mehrere Geometrien (offen/geschlossen getrennt)."""
@@ -1501,6 +1568,9 @@ class MainWindow(QMainWindow):
             self._report_op(op)
 
         self.draw_page.gather(name, done)
+        tool = self.canvas.tool
+        if isinstance(tool, GatherTool):
+            self._gathering = (draft, tool)
 
     def open_operation_dialog(self, op_id: str) -> OperationDialog | None:
         """Einstellfenster einer Bearbeitung öffnen (nicht blockierend)."""
@@ -1516,9 +1586,21 @@ class MainWindow(QMainWindow):
 
     def _report_op(self, op: Operation) -> None:
         path = self.ops_model.paths.get(op.id)
-        if path is not None:
+        if path is None or not path.motions():
+            self._show_no_path(op)
+        else:
             self.statusBar().showMessage(
                 texts.OP_COMPUTED.format(name=op.name, moves=len(path.motions())), 6000)
+
+    def _show_no_path(self, op: Operation) -> None:
+        """Ohne Fräspfad deutlich sagen, woran es liegt (nicht blockierend)."""
+        reasons = self.ops_model.warnings(op) or [texts.OP_NO_PATH_UNKNOWN]
+        box = QMessageBox(QMessageBox.Icon.Warning, texts.OP_NO_PATH_TITLE,
+                          texts.OP_NO_PATH.format(name=op.name, reasons="\n".join(reasons)),
+                          QMessageBox.StandardButton.Ok, self)
+        box.setObjectName("no_path_box")
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.open()
 
     def apply_template(self, template: Template) -> list[Operation]:
         """Fräs-Vorlage auf die gewählten Konturen anwenden."""

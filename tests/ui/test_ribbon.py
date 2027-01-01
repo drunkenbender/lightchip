@@ -24,7 +24,7 @@ from openmill.ui.main_window import (
     VECTORIZE_TAB,
     MainWindow,
 )
-from openmill.ui.ribbon import BUTTON_MIN_W, ICON, BigButton
+from openmill.ui.ribbon import ARROW, SMALL, RibbonButton, wrap
 from openmill.ui.snap_bar import ORDER
 from openmill.ui.tools.catalog import TOOLS
 
@@ -65,11 +65,15 @@ def test_ribbon_tabs(window: MainWindow) -> None:
     assert all(g.label.text() for g in r.all_groups())  # jede Gruppe hat eine Überschrift
     assert window.toolBarArea(window.draw_page.snap_bar) == Qt.ToolBarArea.BottomToolBarArea
     assert window.tabs.tabBar().isHidden()
-    for b in r.big_buttons():
-        assert b.iconSize().width() == ICON
-        assert b.sizeHint().width() >= BUTTON_MIN_W
-        widest = max(b.fontMetrics().horizontalAdvance(t) for t in b.text().split("\n"))
-        assert b.width() >= widest  # nichts abgekürzt
+    sizes = {(b.large, b.width() - (ARROW if b.menu() is not None and not b.large else 0),
+              b.height(), b.iconSize().width()) for g in r.all_groups() for b in g.buttons}
+    assert len(sizes) == 2  # genau zwei Arten, jede überall gleich groß
+    for g in r.all_groups():
+        for b in g.buttons:
+            assert (b.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly) != b.large
+            lines = b.label().split("\n")
+            assert not b.large or (len(lines) <= 2 and all(
+                b.fontMetrics().horizontalAdvance(t) <= b.label_width() for t in lines)), b.text()
 
 
 def test_ribbon_switches_page(window: MainWindow) -> None:
@@ -128,13 +132,16 @@ def test_union_button_with_selection_works_at_once(window: MainWindow) -> None:
     assert window.draw_page.select_action.isChecked()
 
 
-def test_text_under_icons_can_be_switched_off(window: MainWindow) -> None:
-    window.text_under_action.setChecked(False)
-    assert all(b.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
-               for b in window.ribbon.big_buttons())
-    window.text_under_action.setChecked(True)
-    assert all(b.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextUnderIcon
-               for b in window.ribbon.big_buttons())
+def test_group_can_use_only_large_or_small_buttons(window: MainWindow) -> None:
+    group = next(g for g in window.ribbon.all_groups() if g.objectName() == "grp_break")
+    large = next(b.size() for b in group.buttons if b.large)
+    window.set_group_mode(group, "small")
+    assert all((b.width(), b.height()) == (SMALL, SMALL) for b in group.buttons)
+    window.set_group_mode(group, "large")
+    assert all(b.size() == large for b in group.buttons)
+    assert window._settings.value("ribbon/buttons/grp_break") == "large"
+    window.set_group_mode(group, "")
+    assert {b.large for b in group.buttons} == {True, False}
 
 
 def test_reset_toolbars_shows_hidden_bar(window: MainWindow) -> None:
@@ -262,10 +269,19 @@ def test_snap_group_has_all_main_snaps(window: MainWindow) -> None:
     """Endpunkt, Mitte, Zentrum, Tangente, Schnittpunkt als Knöpfe;
     Hilfsnullpunkt und Sperre weg."""
     group = next(g for g in window.ribbon.all_groups() if g.objectName() == "grp_snaps")
-    actions = [b.defaultAction() for b in group.findChildren(BigButton)]
+    actions = [b.defaultAction() for b in group.findChildren(RibbonButton)]
     snaps = window.draw_page.snap_bar.actions_by_name
     for name in ("auto", "ortho", "grid", "end", "middle", "center", "tangent",
                  "intersection"):
         assert snaps[name] in actions
     assert window.draw_page.snap_bar.rel_zero_action not in actions
     assert window.draw_page.snap_bar.rel_lock_action not in actions
+
+
+def test_labels_wrap_to_two_lines(window: MainWindow) -> None:
+    metrics = window.ribbon.fontMetrics()
+    assert wrap("Rohteil-\nfarbe", 9999, metrics) == "Rohteilfarbe"
+    assert wrap("Rohteil-\nfarbe", 10, metrics) == "Rohteil-\nfarbe"
+    assert wrap("Maschine && Rohteil", 9999, metrics) == "Maschine & Rohteil"
+    assert wrap("&Projektmanager", 10, metrics) == "Projekt-\nmanager"
+    assert wrap("Taschen- und Inselfräsen", 10, metrics) == "Taschen- und\nInselfräsen"

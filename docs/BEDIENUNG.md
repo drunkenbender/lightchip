@@ -8,6 +8,11 @@ Stand: Version 0.9.27
 
 Oben liegt das Menüband. Jede Gruppe lässt sich an ihrer Überschrift als
 eigene Werkzeugleiste herausziehen und mit „↩ Menüband“ zurücklegen.
+Es gibt große Schaltflächen mit Beschriftung und kleine ohne; alle großen und
+alle kleinen sind jeweils gleich groß. Der Name einer kleinen erscheint, wenn
+die Maus darauf steht. Mit der rechten Maustaste lässt sich eine Gruppe ganz
+auf groß oder klein stellen. Ist das Fenster schmal, klappen Gruppen zu einem
+Knopf mit Pfeil ein, der sich per Klick öffnet.
 
 | Reiter | Inhalt |
 |---|---|
@@ -15,8 +20,8 @@ eigene Werkzeugleiste herausziehen und mit „↩ Menüband“ zurücklegen.
 | Projekt | Projekt einfügen, DXF, NC-Code anzeigen/laden/speichern, Bild einfügen, Maschine & Rohteil, Zeichnungsvorlagen, Konfigurieren, Schriftarten, Tastenbelegung, Beispielprojekt |
 | Geometrie | Objektfänge, Linien, Bögen, Kreise, Rechtecke, Langloch, Vieleck, Lochkreis, Ellipse, Text, Tiefe |
 | Bearbeiten | Rückgängig, Löschen, Messen, Verschieben/Kopieren, Bruch/Verbinden, Bereiche, Vereinigen/Abziehen/Schnittmenge, Element-Typ, Gruppieren |
-| Ansicht | Zoom, Grafik-Refresh, 3D-Drahtmodell, Shading, Anzeige-Optionen, Hintergrund, Beschriftung, Startbild, Projektmanager |
-| NC-Pfade | Werkzeug definieren, Frässeite, Vorlagen, Schruppen/Schlichten, Taschen- und Inselfräsen, Berechnen, Ausgabe |
+| Ansicht | Zoom, Grafik-Refresh, 3D-Drahtmodell, Shading, Anzeige-Optionen, Hintergrund, Startbild, Projektmanager, Eigenschaften |
+| NC-Pfade | Werkzeug definieren, Frässeite, Vorlagen, Kontur, Taschen- und Inselfräsen, Berechnen, Ausgabe |
 | Simulation | Simulation öffnen, Rohteil/Spannmittel/Maschine sichtbar, Spannmittel und Maschine einrichten |
 
 Links sitzt der **Projektmanager** mit den Seiten Ebenen, Vorlagen,
@@ -211,7 +216,7 @@ erhalten. Einstrichige Gravurschriften gibt es nicht.
   Maschine, Spannmitteln und Bearbeitungen als Zeichnungsvorlage ab. **Vorlage
   öffnen** beginnt daraus ein neues Projekt; die Vorlage bleibt unverändert.
 - **Konfigurieren** fasst die Einstellungen des Programms zusammen: Länge der
-  Dateiliste, Startbild, Beschriftung, Richtung des Mausrads, Hintergrund,
+  Dateiliste, Startbild, Richtung des Mausrads, Hintergrund,
   Raster und Anzeige-Optionen.
 - **Schriftarten** legt fest, mit welcher Schrift neue Texte beginnen.
 
@@ -252,14 +257,15 @@ gefunden. Ein Doppelklick öffnet eine Vorlage zum Ändern.
 
 **Von Hand:**
 
-1. „Taschen- und Inselfräsen“ oder „Schruppen/Schlichten“ wählen.
+1. „Taschen- und Inselfräsen“ oder „Kontur“ wählen.
 2. Werkzeug, Ebenen, Zustellung und Bearbeitungsdaten einstellen.
 3. Konturen wählen, rechte Maustaste legt die Bearbeitung an. Innere Konturen
    einer Tasche bleiben als Inseln stehen.
 
 **Frässeite** legt fest, auf welcher Seite und in welche Richtung eine Kontur
 gefräst wird. Voreingestellt sind geschlossene Konturen innen und im
-Uhrzeigersinn. Taschen tauchen voreingestellt senkrecht ein.
+Uhrzeigersinn. Das Fenster lässt sich auch öffnen, während man die Konturen
+einer neuen Bearbeitung wählt; danach geht es dort weiter. Taschen tauchen voreingestellt senkrecht ein.
 
 Bahnen erscheinen blau, Eilgänge rot gestrichelt. Nach Änderungen an der
 Geometrie werden sie von selbst neu berechnet. Reihenfolge und Auswahl für den
@@ -273,7 +279,8 @@ Werkzeugs; ohne OpenGL 3.3 erscheint eine einfachere Darstellung.
 
 Mit **Maschine sichtbar** fahren alle Achsen mit. Die Simulation beginnt am
 Werkzeugwechselpunkt, fragt nach dem eingelegten Werkzeug und kehrt bei jedem
-Wechsel und am Ende dorthin zurück. Stößt der Fräser oder die Z-Achse an den
+Wechsel und am Ende dorthin zurück. Der Knopf **Zum Anfang** stellt das
+unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt. Stößt der Fräser oder die Z-Achse an den
 Tisch oder der Fräser an ein sichtbares Spannmittel, hält sie an und färbt die
 beteiligten Teile rot. Unter „Maschine fahren“ lassen sich die Achsen von Hand
 bewegen.

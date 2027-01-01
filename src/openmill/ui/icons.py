@@ -152,6 +152,7 @@ ICONS: dict[str, str] = {
     "gradient": "openmill/gradient",
     "splash": "openmill/splash",
     "sidebar": "openmill/sidebar",
+    "properties": "openmill/properties",
     "edit_op": "openmill/edit_op",
     "print": "openmill/print",
     "print_preview": "openmill/print_preview",

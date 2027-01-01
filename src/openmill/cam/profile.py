@@ -17,6 +17,7 @@ Ablauf je Kontur:
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from openmill.cam.common import (
     check_depth,
@@ -139,12 +140,24 @@ def compute_profile(
     tool: Tool,
     stock: Stock,
     cutting: CuttingData | None = None,
+    sides: dict[str, tuple[str, str]] | None = None,
 ) -> Toolpath:
-    """Fräsbahn für eine Konturbearbeitung."""
+    """Fräsbahn für eine Konturbearbeitung.
+
+    ``sides``: eigene (Seite, Richtung) je Kontur-ID, sonst gilt die der Bearbeitung.
+    """
     c = cutting_or_default(tool, cutting)
     stepdown, warnings = check_depth(op, tool, stock)
-    paths, more = profile_paths(op, contours, tool)
-    warnings += more
+    jobs: list[tuple[Operation, list[Segment], bool]] = []
+    for contour in contours:
+        side, direction = (sides or {}).get(contour.id, (op.side, op.direction))
+        own = replace(op, side=side, direction=direction)
+        paths, more = profile_paths(own, [contour], tool)
+        warnings += [w for w in more if w not in warnings]
+        jobs += [(own, segs, closed) for segs, closed in paths]
+    if len({own.side for own, _, _ in jobs}) > 1:
+        # innen vor außen, damit das Teil bis zuletzt festhängt
+        jobs.sort(key=lambda job: job[0].side == "outside")
     top = stock.top_z
     levels = depth_levels(top, op.depth, stepdown)
     clear_z = top + op.clearance
@@ -152,7 +165,7 @@ def compute_profile(
 
     b = PathBuilder()
     start_path(b, op, tool, c)
-    for segs, closed in paths:
+    for own, segs, closed in jobs:
         if total_length(segs) < EPS:
             continue
         lead_in = lead_out = None
@@ -161,9 +174,9 @@ def compute_profile(
             p, t = segs[0].start, start_tangent(segs[0])
             normal = t.perp_left()
             inside = contains(ring, p + normal * 0.05)
-            want_inside = op.side == "inside"
+            want_inside = own.side == "inside"
             free = normal if inside == want_inside else -normal
-            lead_in, lead_out = _lead_segments(op, segs, free)
+            lead_in, lead_out = _lead_segments(own, segs, free)
             if lead_in is not None and want_inside and not (
                 contains(ring, lead_in.start) and lead_out is not None
                 and contains(ring, lead_out.end)
