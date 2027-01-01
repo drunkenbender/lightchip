@@ -102,9 +102,15 @@ def smoke_test(out: str) -> int:
     """
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = _app(["openmill"])
+    from openmill.ui.help_window import HelpWindow, manual_path
     from openmill.ui.main_window import EXAMPLE_PROJECT, MainWindow
 
-    parts_ok = SplashScreen().image_ok() and bool(app.property("german"))
+    manual = manual_path()
+    guide = HelpWindow(manual) if manual is not None else None
+    parts_ok = (SplashScreen().image_ok() and bool(app.property("german"))
+                and manual is not None and guide is not None
+                and guide.chapters.count() > 0
+                and (manual.parent / "bilder" / "fenster.png").is_file())
     with tempfile.TemporaryDirectory(prefix="openmill-selbsttest-") as tmp:
         settings = QSettings(str(Path(tmp) / "einstellungen.ini"), QSettings.Format.IniFormat)
         window = MainWindow(settings, data_dir=Path(tmp) / "daten")

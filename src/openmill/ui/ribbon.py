@@ -575,8 +575,9 @@ class Ribbon(QTabWidget):
         widget = self.widget(index)
         return next((k for k, p in self.pages.items() if p is widget), "")
 
-    def set_quick_actions(self, actions: Iterable[QAction | None]) -> QWidget:
-        """Immer sichtbare kleine Knöpfe links neben den Reitern."""
+    def set_quick_actions(self, actions: Iterable[QAction | None],
+                          corner: Qt.Corner = Qt.Corner.TopLeftCorner) -> QWidget:
+        """Immer sichtbare kleine Knöpfe links bzw. rechts neben den Reitern."""
         box = QWidget()
         row = QHBoxLayout(box)
         row.setContentsMargins(4, 0, 8, 0)
@@ -586,7 +587,7 @@ class Ribbon(QTabWidget):
                 row.addSpacing(6)
                 continue
             row.addWidget(RibbonButton(action, large=False))
-        self.setCornerWidget(box, Qt.Corner.TopLeftCorner)
+        self.setCornerWidget(box, corner)
         return box
 
     def all_groups(self) -> list[RibbonGroup]:

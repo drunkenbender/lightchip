@@ -12,8 +12,14 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QStandardPaths, Signal
 
 from openmill import DATA_NAME
-from openmill.cam.datafiles import GEOMETRY_DIR, DataFileError, ensure_user_data, write_json
-from openmill.cam.machine import DEFAULT_MACHINE, Machine, load_machines, save_machine
+from openmill.cam.datafiles import (
+    GEOMETRY_DIR,
+    DataFileError,
+    default_data_dir,
+    ensure_user_data,
+    write_json,
+)
+from openmill.cam.machine import DEFAULT_MACHINE, OLD_IDS, Machine, load_machines, save_machine
 from openmill.cam.templates import (
     Template,
     load_templates,
@@ -195,6 +201,19 @@ class DataStore(QObject):
         save_machine(self.machines_dir, machine)
         self.machines[machine.id] = machine
         self.machines_changed.emit()
+
+    def machine_exists(self, name: str) -> bool:
+        """Ist der Dateiname für Maschinen schon vergeben (Groß/Klein egal wie in Windows)?"""
+        used = {*self.machines, *OLD_IDS, *(p.stem for p in self.machines_dir.glob("*.json"))}
+        return name.casefold() in {u.casefold() for u in used}
+
+    def model_state(self, name: str) -> str:
+        """3D-Modell dieses Namens: "" = frei, "shipped" = mitgeliefert, "own" = eigenes."""
+        shipped = default_data_dir() / GEOMETRY_DIR / "maschinen"
+        for root, state in ((shipped, "shipped"), (self.models_dir, "own")):
+            if root.is_dir() and name.casefold() in {p.name.casefold() for p in root.iterdir()}:
+                return state
+        return ""
 
     # --- Fräs-Vorlagen ---------------------------------------------------------
     def set_templates(self, templates: list[Template]) -> None:

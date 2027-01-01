@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -97,6 +98,8 @@ class ProjectPage(QWidget):
 
     stock_changed = Signal()
     machine_changed = Signal()
+    model_built = Signal(bool)
+    """3D-Modell neu gebaut; True = es gehört jetzt zur Maschine des Projekts."""
     name_changed = Signal()
     message = Signal(str)
 
@@ -305,9 +308,26 @@ class ProjectPage(QWidget):
 
     def edit_machine(self) -> None:
         """Maschinen-Dialog öffnen und das Ergebnis speichern."""
-        dialog = MachineDialog(self.machine(), self, list_models(self.store.models_dir))
-        if dialog.exec():
-            self.save_machine(dialog.machine())
+        dialog = MachineDialog(self.machine(), self, list_models(self.store.models_dir),
+                               self.store)
+        self.finish_edit(dialog, bool(dialog.exec()))
+
+    def finish_edit(self, dialog: MachineDialog, accepted: bool) -> None:
+        """Ergebnis des Maschinen-Dialogs übernehmen."""
+        machine = dialog.machine()
+        if accepted:
+            previous = self.project.machine
+            if dialog.saved_as:
+                self.project.machine = machine.id
+            try:
+                self.save_machine(machine)
+            except OSError as exc:
+                self.project.machine = previous
+                QMessageBox.warning(self, texts.TITLE_ERROR,
+                                    texts.MACHINE_NOT_SAVED.format(error=exc))
+                return
+        if dialog.built:
+            self.model_built.emit(accepted and machine.model == dialog.built)
 
     def save_machine(self, machine: Machine) -> None:
         """Maschine speichern (Benutzerordner) und anzeigen."""

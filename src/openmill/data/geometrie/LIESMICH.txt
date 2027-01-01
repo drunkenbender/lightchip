@@ -13,6 +13,9 @@ maschinen\<name>\   eine Maschine je Ordner
 fraeser\            Fräser als STL (vorgesehen, noch nicht benutzt)
 spannmittel\        Spannmittel als STL (vorgesehen, noch nicht benutzt)
 
+Am einfachsten geht es im Programm: Simulation > Maschine > „Maschine bauen“
+legt den Ordner mit aufbau.json an. Von Hand geht es so:
+
 So wird gezeichnet
 ------------------
 Maschine fertig zusammengebaut zeichnen und jede Baugruppe einzeln als
@@ -26,7 +29,9 @@ drehung_z            Drehung um Z in Grad (0, 90, 180, 270), damit der
                      Tisch nach +X/+Y zeigt
 teile                Liste: "datei", "achse" ("" = fest, "x", "y", "z"),
                      "farbe" (#rrggbb). Die X-Achse trägt Y und Z mit,
-                     die Y-Achse trägt Z mit.
+                     die Y-Achse trägt Z mit. "rolle" (frei): frame, x, y,
+                     z, spindle oder sensor = Feld in „Maschine bauen“;
+                     an sensor hält die Simulation den Fräser an.
 werkzeugspitze       Unterkante der Spannzange in der gezeichneten
                      Stellung (mm, nach faktor und drehung_z). Die
                      Fräserspitze liegt um die Ausspannlänge des

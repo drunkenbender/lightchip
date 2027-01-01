@@ -22,7 +22,13 @@ from typing import Any
 
 import numpy as np
 
-from openmill.cam.datafiles import DataFileError, check_version
+from openmill.cam.datafiles import (
+    FORMAT_VERSION,
+    DataFileError,
+    check_version,
+    safe_file_name,
+    write_json,
+)
 
 AXES = ("", "x", "y", "z")
 TOOL_PART = "Fräser"
@@ -30,6 +36,30 @@ TABLE = "Tisch"
 COLLISION_TOL = 0.05
 """So weit (mm) darf etwas die Tischoberfläche berühren, ohne dass es kracht."""
 MODEL_FILE = "aufbau.json"
+SENSOR = "Werkzeugsensor"
+
+
+@dataclass(frozen=True)
+class Role:
+    """Aufgabe einer Baugruppe: Achse, Farbe und Dateiname im Maschinenordner."""
+
+    key: str
+    axis: str
+    color: str
+    stem: str
+
+
+ROLES = (
+    Role("frame", "", "#5b6573", "gestell"),
+    Role("x", "x", "#9aa5b4", "x-achse"),
+    Role("y", "y", "#d08c3c", "y-achse"),
+    Role("z", "z", "#c9ced6", "z-achse"),
+    Role("spindle", "z", "#2f3a46", "spindel"),
+    Role("sensor", "", "#4caf7a", "werkzeugsensor"),
+)
+"""Felder des Fensters „Maschine bauen“, in dieser Reihenfolge."""
+SPINDLE_FILES = ("eurohals.stl", "spannzangenmutter.stl")
+"""Gehören in Modellen ohne „rolle“ (bis 0.9.30) zur Spindel."""
 
 
 @dataclass(frozen=True)
@@ -40,6 +70,7 @@ class Part:
     axis: str
     color: tuple[float, float, float]
     mesh: np.ndarray = field(repr=False, compare=False)
+    role: str = ""
 
     @property
     def zmin(self) -> float:
@@ -67,7 +98,8 @@ class MachineModel:
         """Welche Teile wo anstoßen: Liste (Teil, Gegenstück).
 
         Prüft Fräser und alle Baugruppen der Z-Achse gegen die Tischoberfläche,
-        den Fräser außerdem gegen Spannmittel (Quader in Werkstückkoordinaten).
+        den Fräser außerdem gegen den Werkzeugsensor und gegen Spannmittel
+        (Quader in Werkstückkoordinaten).
         Das Rohteil zählt nicht – dort soll der Fräser ja schneiden.
         """
         hits: list[tuple[str, str]] = []
@@ -78,6 +110,12 @@ class MachineModel:
         for p in self.parts:
             if p.axis == "z" and p.zmin + mz < self.table_z - COLLISION_TOL:
                 hits.append((p.name, TABLE))
+            if p.role == "sensor" and stickout > 0 and len(p.mesh):
+                lo, hi = p.mesh[:, :3].min(axis=0), p.mesh[:, :3].max(axis=0)
+                x, y = self.tip[0] + pos[0], self.tip[1] + pos[1]
+                if (lo[0] - radius < x < hi[0] + radius and lo[1] - radius < y < hi[1] + radius
+                        and tip_model < hi[2] - COLLISION_TOL and tip_model + stickout > lo[2]):
+                    hits.append((TOOL_PART, SENSOR))
         if stickout > 0 and fixtures:
             tx, ty, tz = self.machine_to_work(pos, zero)
             for name, ((ax, ay, az), (bx, by, bz)) in fixtures:
@@ -215,7 +253,8 @@ def load_model(folder: Path) -> MachineModel:
         if not path.is_file():
             raise DataFileError(f"{folder.name}: Datei {name} fehlt.")
         mesh = transform_mesh(read_stl(path), factor, rot)
-        parts.append(Part(name, axis, _color(str(item.get("farbe", ""))), mesh))
+        parts.append(Part(name, axis, _color(str(item.get("farbe", ""))), mesh,
+                          str(item.get("rolle", ""))))
     zero = d.get("werkstueck_nullpunkt", [0, 0])
     return MachineModel(
         name=str(d.get("name", folder.name)),
@@ -232,3 +271,136 @@ def list_models(root: Path) -> list[str]:
     if not root.is_dir():
         return []
     return sorted(p.name for p in root.iterdir() if (p / MODEL_FILE).is_file())
+
+
+@dataclass(frozen=True)
+class PartFile:
+    """Eine STL-Datei für den Bau einer Maschine (``role`` aus :data:`ROLES`)."""
+
+    role: str
+    path: Path
+    color: str = ""
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Angaben für den Bau einer Maschine aus einzelnen STL-Dateien.
+
+    Alle Dateien sind am Maschinennullpunkt ausgerichtet: gezeichnet bei
+    X 0, Y 0, Z 0, Spindelmitte über dem Nullpunkt.
+    """
+
+    files: tuple[PartFile, ...] = ()
+    factor: float = 1.0
+    rot_z: float = 0.0
+    table_z: float = 0.0
+
+
+@dataclass(frozen=True)
+class PlanCheck:
+    """Was beim Zusammensetzen herauskommt (mm, Modellkoordinaten)."""
+
+    size: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    tip_z: float = 0.0
+    sensor: tuple[float, float] | None = None
+    """Mitte des Werkzeugsensors = Maschinenkoordinaten X/Y."""
+    spindle_centered: bool = True
+    table_ahead: bool = True
+    """Gestell liegt von der Spindel aus in +X/+Y."""
+
+
+def check_plan(plan: Plan, meshes: dict[Path, np.ndarray]) -> PlanCheck:
+    """Maße und Lage der Baugruppen; ``meshes`` = Inhalt der STL-Dateien."""
+    boxes: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for f in plan.files:
+        pts = transform_mesh(meshes[f.path], plan.factor, plan.rot_z)[:, :3]
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        if f.role in boxes:
+            lo = np.minimum(lo, boxes[f.role][0])
+            hi = np.maximum(hi, boxes[f.role][1])
+        boxes[f.role] = (lo, hi)
+    if not boxes:
+        return PlanCheck()
+    size = (np.max([b[1] for b in boxes.values()], axis=0)
+            - np.min([b[0] for b in boxes.values()], axis=0))
+    holder = boxes.get("spindle") or boxes.get("z")
+    sensor = None
+    if "sensor" in boxes:
+        mid = (boxes["sensor"][0] + boxes["sensor"][1]) / 2
+        sensor = (round(float(mid[0]), 3), round(float(mid[1]), 3))
+    centered = ahead = True
+    if "spindle" in boxes:
+        lo, hi = boxes["spindle"]
+        centered = bool((lo[:2] <= 0).all() and (hi[:2] >= 0).all())
+    if "frame" in boxes:
+        ahead = bool((boxes["frame"][0][:2] + boxes["frame"][1][:2] > 0).all())
+    return PlanCheck((float(size[0]), float(size[1]), float(size[2])),
+                     round(float(holder[0][2]), 3) if holder else 0.0,
+                     sensor, centered, ahead)
+
+
+def read_plan(folder: Path) -> Plan:
+    """Vorhandenes Modell als Bauplan, um einzelne Teile auszutauschen."""
+    model = load_model(folder)  # prüft Datei, Achsen und STL-Dateien
+    d = json.loads((folder / MODEL_FILE).read_text(encoding="utf-8"))
+    spindles = {*SPINDLE_FILES, *(str(s) for s in d.get("spindeln", []))}
+    keys = {r.key for r in ROLES}
+    files: list[PartFile] = []
+    for part, item in zip(model.parts, d.get("teile", []), strict=True):
+        role = part.role
+        if role not in keys:  # ältere Modelle ohne „rolle“
+            role = "spindle" if part.name in spindles else part.axis or "frame"
+        files.append(PartFile(role, folder / part.name, str(item.get("farbe", ""))))
+    return Plan(tuple(files), float(d.get("faktor", 1.0)), float(d.get("drehung_z", 0.0)),
+                model.table_z)
+
+
+def build_model(root: Path, name: str, plan: Plan) -> Path:
+    """Maschinenordner ``root/name`` aus einzelnen STL-Dateien anlegen.
+
+    Die Dateien werden kopiert, die Originale bleiben, wo sie sind. Ein
+    vorhandener Ordner gleichen Namens bekommt den neuen Aufbau.
+    """
+    folder_name = safe_file_name(name)
+    if not folder_name:
+        raise DataFileError("Bitte einen Namen eingeben.")
+    if not plan.files:
+        raise DataFileError("Bitte mindestens eine STL-Datei laden.")
+    meshes: dict[Path, np.ndarray] = {}
+    content: list[tuple[str, bytes]] = []
+    items: list[dict[str, str]] = []
+    # Erst alles lesen: Quellen dürfen im selben Ordner liegen
+    for role in ROLES:
+        for k, f in enumerate(f for f in plan.files if f.role == role.key):
+            meshes[f.path] = read_solid(f.path)
+            target = f"{role.stem}-{k + 1}.stl" if k else f"{role.stem}.stl"
+            content.append((target, f.path.read_bytes()))
+            items.append({"datei": target, "achse": role.axis, "farbe": f.color or role.color,
+                          "rolle": role.key})
+    check = check_plan(plan, meshes)
+    folder = root / folder_name
+    folder.mkdir(parents=True, exist_ok=True)
+    for target, data in content:
+        tmp = folder / (target + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(folder / target)
+    write_json(folder / MODEL_FILE, {
+        "format_version": FORMAT_VERSION,
+        "name": folder_name,
+        "faktor": plan.factor,
+        "drehung_z": plan.rot_z,
+        "teile": items,
+        "werkzeugspitze": [0, 0, check.tip_z],
+        "werkstueck_nullpunkt": [0, 0],
+        "spindeln": [i["datei"] for i in items if i["rolle"] == "spindle"],
+        "tisch_z": plan.table_z,
+    })
+    return folder
+
+
+def read_solid(path: Path) -> np.ndarray:
+    """STL lesen und ablehnen, wenn kein brauchbarer Körper darin steht."""
+    mesh = read_stl(path)
+    if not len(mesh) or not np.isfinite(mesh).all():
+        raise DataFileError(f"{path.name}: enthält keinen brauchbaren 3D-Körper.")
+    return mesh

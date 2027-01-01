@@ -202,6 +202,11 @@ class BackstagePage(QWidget):
         self.help_label.setWordWrap(True)
         self.help_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         hcol.addWidget(self.help_label)
+        self.manual_button = QPushButton(icon("help"), texts.BS_MANUAL)
+        self.manual_button.setObjectName("bs_manual")
+        if "manual" in commands:
+            self.manual_button.clicked.connect(lambda: commands["manual"]())
+        hcol.addWidget(self.manual_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.example_button = QPushButton(icon("project"), texts.BS_EXAMPLE)
         self.example_button.setObjectName("bs_example")
         if "example" in commands:

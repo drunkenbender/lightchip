@@ -66,7 +66,7 @@ Bearbeitung des Werkstücks, das Einrichten übernimmt cncGraF.
 
 ## Stand
 
-Aktuelle Version: **0.9.30**. Der Weg vom Foto bis zum G-Code ist durchgängig
+Aktuelle Version: **0.9.31**. Der Weg vom Foto bis zum G-Code ist durchgängig
 nutzbar. Gefräst wurde mit einem Programm aus Lightchip noch nicht; die
 [Abnahme an der Maschine](docs/ABNAHME.md) steht aus.
 

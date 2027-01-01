@@ -1,6 +1,6 @@
 # Bedienung von Lightchip
 
-Stand: Version 0.9.27
+Stand: Version 0.9.31
 
 ## Fenster
 
@@ -29,7 +29,11 @@ Bearbeitungen und Simulation, rechts stehen die **Eigenschaften** des gewählten
 Elements zum Eintippen. Unten liegen Eingabezeile, Fangleiste und Statuszeile.
 Die Eingabezeile sagt, was der Befehl als Nächstes braucht. Punkte lassen sich
 anklicken, in die Zeile tippen oder in die Felder **X** und **Y** eintragen und
-mit **OK** bestätigen. **Beenden (Esc)** schließt den Befehl.
+mit **OK** bestätigen. **Beenden (Esc)** schließt den Befehl. Läuft kein Befehl,
+bleibt die Zeile leer.
+
+Das Fragezeichen rechts neben den Reitern oder **F1** öffnet diese Anleitung im
+Programm. Links stehen die Kapitel; das Fenster kann beim Arbeiten offen bleiben.
 
 Strg + rechte Maustaste öffnet ein Kreismenü mit allen Reitern und Befehlen.
 
@@ -65,6 +69,7 @@ umkehren.
 | Strg+W | Zoom Fenster | Strg+Y | Wiederholen |
 | Strg+G | Testwerkzeug ein/aus | Entf, Strg+Entf | Auswahl löschen |
 | Strg+Umschalt+A | Alles auswählen | Esc | Befehl beenden |
+| F1 | Hilfe | | |
 
 ![Menü der rechten Maustaste bei ausgewähltem Text](bilder/rechtsklick.png)
 
@@ -194,6 +199,9 @@ erhalten. Einstrichige Gravurschriften gibt es nicht.
 - **Auf Hell umschalten / Auf Dunkel umschalten** wechselt das Farbschema.
   Lightchip merkt sich die Wahl und richtet sich nicht nach den Farben des
   Betriebssystems.
+
+  ![Programmfenster im hellen Farbschema](bilder/fenster-hell.png)
+
 - **Anzeige-Optionen** bleiben eingeschaltet, bis man sie wieder abwählt, auch
   nach einem Neustart.
 
@@ -251,6 +259,35 @@ Bild selbst.
   liegen im Benutzerordner: Windows `%APPDATA%\OpenMill`, Linux
   `~/.local/share/OpenMill`. Ein Update überschreibt eigene Änderungen nicht.
 
+### Eigene Maschine anlegen
+
+![Fenster Maschine](bilder/fenster-maschine.png)
+
+**Simulation → Maschine** zeigt alle Werte der Maschine. **OK** ändert die
+Maschine, die gerade eingestellt ist. **Speichern unter …** legt daraus eine neue
+Maschine mit eigenem Dateinamen an und lässt die bisherige unverändert. Alle
+gespeicherten Maschinen stehen unter **Projekt → Maschine & Rohteil** zur Auswahl.
+
+### Maschine bauen
+
+![Fenster Maschine bauen](bilder/maschine-bauen.png)
+
+**Maschine bauen …** neben „3D-Modell“ setzt das Modell für die Simulation aus
+einzelnen STL-Dateien zusammen:
+
+1. Die Maschine fertig zusammengebaut zeichnen: in der Stellung X 0, Y 0, Z 0
+   (Z 0 = unten), die Spindelmitte über dem Maschinennullpunkt, der Tisch nach
+   +X und +Y.
+2. Jede Baugruppe einzeln als STL speichern, ohne sie zu verschieben.
+3. Maschinengestell, X-, Y-, Z-Achse, Spindel und Werkzeugsensor laden. Ein Feld
+   nimmt auch mehrere Dateien auf. Fehlt ein Teil, bleibt das Feld leer.
+4. **Einheit der Dateien** wählen. Die angezeigte Größe muss zur Maschine passen.
+   Zeigt der Tisch in die falsche Richtung, hilft **Drehung um Z**.
+
+Die Unterkante der Spindel gilt als Werkzeugaufnahme. Hat die Maschine schon ein
+3D-Modell, stehen dessen Teile in den Feldern und lassen sich einzeln tauschen.
+Die Dateien werden kopiert, die Originale bleiben liegen.
+
 ## Fräsbahnen
 
 **Mit Vorlage:** Konturen wählen und links unter Vorlagen die passende
@@ -283,17 +320,18 @@ Werkzeugs; ohne OpenGL 3.3 erscheint eine einfachere Darstellung.
 Mit **Maschine sichtbar** fahren alle Achsen mit. Die Simulation beginnt am
 Werkzeugwechselpunkt, fragt nach dem eingelegten Werkzeug und kehrt bei jedem
 Wechsel und am Ende dorthin zurück. Der Knopf **Zum Anfang** stellt das
-unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt. Stößt der Fräser oder die Z-Achse an den
-Tisch oder der Fräser an ein sichtbares Spannmittel, hält sie an und färbt die
-beteiligten Teile rot. Unter „Maschine fahren“ lassen sich die Achsen von Hand
+unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt. Stößt
+der Fräser oder die Z-Achse an den Tisch oder der Fräser an den Werkzeugsensor
+oder ein sichtbares Spannmittel, hält sie an und färbt die beteiligten Teile rot. Unter „Maschine fahren“ lassen sich die Achsen von Hand
 bewegen.
 
 Geprüft werden Verfahrweg, Schneidenlänge, senkrechtes Eintauchen, Eilgang
 durch Material sowie Drehzahl und Vorschub gegen die Werte der Maschine. Ein
 Klick auf eine Meldung springt an die Stelle.
 
-Eigene 3D-Modelle von Maschinen liegen als STL im Benutzerordner unter
-`geometrie/maschinen`; der Aufbau steht dort in `LIESMICH.txt`.
+Eigene 3D-Modelle von Maschinen entstehen mit **Maschine bauen** (siehe oben).
+Sie liegen im Benutzerordner unter `geometrie/maschinen`; der Aufbau der Dateien
+steht dort in `LIESMICH.txt`.
 
 ## G-Code
 

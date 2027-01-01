@@ -87,6 +87,7 @@ from openmill.ui.dialogs.tool_change_dialog import ToolChangeDialog
 from openmill.ui.dialogs.tool_side_dialog import ToolSideDialog, flipped
 from openmill.ui.draw_page import DrawPage
 from openmill.ui.gcode_page import GcodePage
+from openmill.ui.help_window import HelpWindow, manual_path
 from openmill.ui.icons import icon
 from openmill.ui.operations_model import OperationsModel
 from openmill.ui.panels.jog_panel import JogPanel
@@ -318,7 +319,7 @@ class MainWindow(QMainWindow):
             "new": self.new_project, "open": self.open_project, "save": self.save,
             "save_as": self.save_as, "print": self.print_drawing,
             "preview": self.print_preview, "options": self.configure,
-            "quit": self.close, "example": self.open_example,
+            "quit": self.close, "example": self.open_example, "manual": self.show_help,
         }, self.project_info)
         self.tabs.addTab(_scrollable(self.backstage), texts.PAGE_BACKSTAGE)
         self.tabs.setCurrentIndex(DRAW_TAB)  # Zeichnen ist der Hauptarbeitsplatz
@@ -465,6 +466,12 @@ class MainWindow(QMainWindow):
         help_menu = self.menuBar().addMenu(texts.MENU_HELP)
         self.example_action = self._action(texts.ACTION_EXAMPLE, self.open_example, None,
                                            "project")
+        self.help_action = self._action(texts.ACT_HELP, self.show_help, QKeySequence("F1"),
+                                        "help")
+        self.help_action.setObjectName("help_action")
+        self.help_action.setToolTip(texts.ACT_HELP_TIP)
+        self.help_window: HelpWindow | None = None
+        help_menu.addAction(self.help_action)
         help_menu.addAction(self.example_action)
         help_menu.addAction(self._action(texts.ACTION_ABOUT, self._show_about, None))
 
@@ -509,6 +516,7 @@ class MainWindow(QMainWindow):
         r = self.ribbon = Ribbon()
         r.set_quick_actions([self.new_action, self.open_action, self.save_action, None,
                              self.undo_action, self.redo_action])
+        r.set_quick_actions([self.help_action], Qt.Corner.TopRightCorner)
         r.add_page("file", texts.RIBBON_FILE)
 
         # Projekt
@@ -1998,6 +2006,7 @@ class MainWindow(QMainWindow):
             page.message.connect(lambda text: self.statusBar().showMessage(text, 6000))
         self.project_page.stock_changed.connect(self._stock_changed)
         self.project_page.machine_changed.connect(self._machine_changed)
+        self.project_page.model_built.connect(self._model_built)
         self.project_page.name_changed.connect(self._mark_modified)
         self.store.machines_changed.connect(self._show_machine_warning)
         self.ops_model.modified.connect(self._mark_modified)
@@ -2037,6 +2046,18 @@ class MainWindow(QMainWindow):
         self.layers_panel.current_changed.connect(self.draw_page.set_layer)
         self.layers_panel.stock_visible_changed.connect(self.set_stock_visible)
         self.project.document.changed.connect(self._doc_changed)
+
+    def show_help(self) -> None:
+        """Anleitung öffnen; ein schon offenes Fenster nach vorne holen."""
+        if self.help_window is None:
+            path = manual_path()
+            if path is None:
+                QMessageBox.warning(self, texts.TITLE_ERROR, texts.HELP_MISSING)
+                return
+            self.help_window = HelpWindow(path, self)
+        self.help_window.show()
+        self.help_window.raise_()
+        self.help_window.activateWindow()
 
     def _show_about(self) -> None:
         QMessageBox.about(
@@ -2160,6 +2181,11 @@ class MainWindow(QMainWindow):
         self.operations_panel.refresh()
         self._program_changed()
         self._mark_modified()
+
+    def _model_built(self, used: bool) -> None:
+        """3D-Modell gebaut: gleich zeigen, ein schon sichtbares neu laden."""
+        if used or self.machine_visible_action.isChecked():
+            self.set_machine_visible(True)
 
     def _machine_changed(self) -> None:
         if self.machine_visible_action.isChecked():

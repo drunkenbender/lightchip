@@ -34,7 +34,7 @@ def window(qtbot: QtBot, tmp_path: Path) -> Iterator[MainWindow]:
 def test_input_bar_fixed_and_prompt_in_field(window: MainWindow) -> None:
     dp = window.draw_page
     assert dp.prompt_label.width() == PROMPT_WIDTH
-    assert "Auswählen" in dp.prompt_label.text()
+    assert dp.prompt_label.text() == ""  # ohne Befehl leer
     window.project.document.add(rectangle(Vec2(0, 0), Vec2(10, 10), "L1"))
     window.canvas.set_selection({window.project.document.entities[0].id})
     dp.start_tool("scale")

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,19 @@ class DataFileError(ValueError):
 def default_data_dir() -> Path:
     """Ordner mit den mitgelieferten Vorgaben."""
     return Path(__file__).resolve().parent.parent / "data"
+
+
+RESERVED_NAMES = {"con", "prn", "aux", "nul", *(f"{p}{i}" for p in ("com", "lpt")
+                                               for i in range(1, 10))}
+"""Namen, die Windows für Dateien und Ordner nicht erlaubt."""
+
+
+def safe_file_name(text: str) -> str:
+    """Eingetippter Name als Datei- bzw. Ordnername: ohne Zeichen, die Windows oder
+    Linux nicht erlauben; leer, wenn nichts Brauchbares übrig bleibt."""
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", text)
+    name = " ".join(name.split())[:80].strip(" .")
+    return "" if name.split(".")[0].strip().lower() in RESERVED_NAMES else name
 
 
 GEOMETRY_DIR = "geometrie"

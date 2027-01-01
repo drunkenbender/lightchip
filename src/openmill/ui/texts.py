@@ -98,10 +98,6 @@ INPUT_LINE_TIP = (
     "Rechnen erlaubt (420/3). Leere Eingabe + Enter beendet den Konturzug."
 )
 INPUT_OK = "OK"
-PROMPT_SELECT = (
-    "Auswählen: Klick, Umschalt+Klick ergänzt, Fenster ziehen "
-    "(links→rechts: ganz innen, rechts→links: berührt), Entf löscht"
-)
 TOOL_SELECT = "Auswählen"
 
 # Zeichenbefehle: Gruppen (Knöpfe) und Varianten (Aufklappmenü)
@@ -275,8 +271,6 @@ REL_ZERO_LOCK_TIP = (
 )
 MSG_REL_ZERO = "Relativer Nullpunkt: {x} | {y}"
 INPUT_CAPTION = "<b>Eingabe:</b>"
-INPUT_PLACEHOLDER_POINT = "Punkt: 30,40  oder  @10,0  oder  @50<90 – dann Enter"
-INPUT_PLACEHOLDER_SELECT = "Elemente anklicken oder Rahmen ziehen"
 INPUT_EXAMPLE_POINT = "  (klicken oder z. B. 30,40)"
 INPUT_EXAMPLE_NUMBER = "  (Zahl, dann Enter)"
 INPUT_PLACEHOLDER_NUMBER = "Zahl hier eintippen (z. B. 5) – dann Enter"
@@ -866,6 +860,53 @@ MSG_COLLISION = ("Kollision! {parts} – Maschine bei X {x:.1f} Y {y:.1f} Z {z:.
                  "Angehalten, betroffene Teile sind rot.")
 JOG_NEED_MODEL = "Erst im Reiter Simulation „Maschine sichtbar“ einschalten."
 MACHINE_MODEL_NONE = "(keins)"
+MACHINE_SAVE_AS = "Speichern unter …"
+MACHINE_SAVE_AS_TIP = ("Als neue Maschine unter eigenem Dateinamen speichern.\n"
+                       "Die bisherige Maschine bleibt unverändert.")
+MACHINE_SAVE_AS_TITLE = "Maschine speichern unter"
+MACHINE_SAVE_AS_LABEL = "Dateiname der neuen Maschine:"
+MACHINE_NAME_BAD = "Dieser Name geht als Dateiname nicht. Bitte einen anderen eingeben."
+MACHINE_NAME_TAKEN = "„{name}“ gibt es schon. Bitte einen anderen Namen eingeben."
+MACHINE_NOT_SAVED = "Maschine konnte nicht gespeichert werden: {error}"
+MACHINE_BUILD = "Maschine bauen …"
+MACHINE_BUILD_TIP = "3D-Modell aus einzelnen STL-Dateien zusammensetzen"
+BUILD_TITLE = "Maschine bauen"
+BUILD_HINT = ("Alle Dateien müssen am Maschinennullpunkt ausgerichtet sein: gezeichnet in der "
+              "Stellung X 0, Y 0, Z 0 (Z 0 = unten), die Spindelmitte über dem Nullpunkt.")
+BUILD_NAME = "Name des 3D-Modells"
+BUILD_ROLES = {"frame": "Maschinengestell", "x": "X-Achse", "y": "Y-Achse", "z": "Z-Achse",
+               "spindle": "Spindel", "sensor": "Werkzeugsensor"}
+BUILD_ROLE_TIPS = {
+    "frame": "Alles, was fest steht: Tisch, Gestell, Führungen",
+    "x": "Bewegt sich in X und trägt die Y- und Z-Achse",
+    "y": "Bewegt sich in Y und trägt die Z-Achse",
+    "z": "Bewegt sich in Z und trägt die Spindel",
+    "spindle": "Spindel mit Spannzange und Mutter; die Unterkante ist die Werkzeugaufnahme",
+    "sensor": "Werkzeuglängensensor, fest am Gestell",
+}
+BUILD_EMPTY = "keine Datei"
+BUILD_LOAD = "Laden …"
+BUILD_LOAD_TIP = "Eine oder mehrere STL-Dateien wählen (Strg gedrückt halten)"
+BUILD_REMOVE = "Entfernen"
+BUILD_CLEAR = "Alle leeren"
+BUILD_FILTER = "3D-Dateien (*.stl *.STL)"
+BUILD_UNIT = "Einheit der Dateien"
+BUILD_UNITS = (("Millimeter", 1.0), ("Zentimeter", 10.0), ("Meter", 1000.0), ("Zoll", 25.4))
+BUILD_UNIT_OTHER = "Faktor {factor:g}"
+BUILD_ROTATION = "Drehung um Z"
+BUILD_ROTATION_TIP = "So drehen, dass der Tisch vom Nullpunkt aus nach +X und +Y liegt"
+BUILD_TABLE_Z = "Höhe Tischoberfläche"
+BUILD_TABLE_Z_TIP = "Z der Tischoberfläche in den gezeichneten Dateien"
+BUILD_SIZE = "Größe: {x:.0f} × {y:.0f} × {z:.0f} mm"
+BUILD_TIP_Z = "Werkzeugaufnahme: Z {z:.1f} mm"
+BUILD_SENSOR_AT = "Werkzeugsensor: X {x:.1f}  Y {y:.1f} mm"
+BUILD_WARN_SMALL = "⚠ Die Maschine ist sehr klein. Stimmt die Einheit?"
+BUILD_WARN_BIG = "⚠ Die Maschine ist sehr groß. Stimmt die Einheit?"
+BUILD_WARN_SPINDLE = "⚠ Die Spindel steht nicht über dem Maschinennullpunkt (X 0, Y 0)."
+BUILD_WARN_TABLE = "⚠ Der Tisch liegt nicht in +X/+Y. Bitte die Drehung ändern."
+BUILD_SHIPPED = ("„{name}“ ist mitgeliefert und bleibt unverändert. "
+                 "Bitte einen anderen Namen eingeben.")
+BUILD_REPLACE = "Das 3D-Modell „{name}“ gibt es schon. Ersetzen?"
 MACHINE_MODEL_TIP = ("Ordner unter geometrie/maschinen im Datenordner mit den "
                      "STL-Baugruppen der Maschine")
 ACT_GEOMETRY_FOLDER = "Ordner\nGeometrien"
@@ -1061,6 +1102,11 @@ BS_HELP_TEXT = (
     "Mausrad zoomt am Mauszeiger, mittlere Maustaste verschiebt, Esc bricht ab, "
     "rechte Maustaste nimmt den letzten Punkt zurück."
 )
+BS_MANUAL = "Anleitung öffnen (F1)"
+HELP_TITLE = "Hilfe: Bedienung von Lightchip"
+ACT_HELP = "Hilfe"
+ACT_HELP_TIP = "Hilfe: Anleitung öffnen (F1)"
+HELP_MISSING = "Die Anleitung fehlt in dieser Installation."
 BS_EXAMPLE = "Beispielprojekt öffnen"
 BS_BACK = "Zurück zur Zeichnung"
 

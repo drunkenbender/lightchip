@@ -64,6 +64,8 @@ jobs:
           pyinstaller --noconfirm --windowed --name OpenMill
           --icon packaging/windows/openmill.ico
           --collect-submodules openmill --collect-data openmill
+          --add-data docs/BEDIENUNG.md:openmill/data/anleitung
+          --add-data docs/bilder:openmill/data/anleitung/bilder
           packaging/windows/start_openmill.py
       - name: Lizenztext beilegen
         shell: pwsh
@@ -125,6 +127,8 @@ jobs:
         run: >
           pyinstaller --noconfirm --windowed --name OpenMill
           --collect-submodules openmill --collect-data openmill
+          --add-data docs/BEDIENUNG.md:openmill/data/anleitung
+          --add-data docs/bilder:openmill/data/anleitung/bilder
           --add-binary /usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0:.
           packaging/windows/start_openmill.py
       - name: Lizenztext beilegen

@@ -144,6 +144,8 @@ QComboBox QAbstractItemView {
   background: @menu; color: @ctl_text; border: 1px solid @field_edge;
   selection-background-color: @sel; selection-color: @accent; }
 
+QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; }
+
 QCheckBox::indicator, QGroupBox::indicator, QAbstractItemView::indicator {
   width: 13px; height: 13px; background: @field; border: 1px solid @box_edge;
   border-radius: 4px; }
@@ -185,10 +187,13 @@ QTabBar::tab:hover { background: @ctl_hover; }
 QTabBar::tab:selected { background: @ctl_down; color: @accent; border-color: @accent; }
 
 QMenu { background: @menu; color: @ctl_text; border: 1px solid @field_edge; padding: 3px; }
-QMenu::item { padding: 4px 22px 4px 8px; border-radius: 4px; }
+QMenu::item { padding: 4px 22px 4px 10px; border-radius: 4px; }
 QMenu::item:selected { background: @ctl_hover; }
 QMenu::item:disabled { color: @ctl_off; }
 QMenu::separator { height: 1px; background: @ctl_hover; margin: 3px 6px; }
+QMenu::indicator {
+  width: 13px; height: 13px; margin-left: 5px; background: @field;
+  border: 1px solid @field_edge; border-radius: 4px; }
 QMenu::indicator:checked { image: url(@icons/ui_check.svg); }
 
 QSplitter::handle { background: @line; }

@@ -1,5 +1,21 @@
 # Versionsverlauf
 
+## 0.9.31 (01.01.2027)
+- „Maschine bauen“ im Fenster „Maschine“: Gestell, X-, Y-, Z-Achse, Spindel und
+  Werkzeugsensor als STL-Dateien laden; alle sind am Maschinennullpunkt
+  ausgerichtet und sitzen sofort richtig
+- „Speichern unter …“ im Fenster „Maschine“: eingerichtete Maschine unter eigenem
+  Dateinamen speichern, vorhandene Maschinen bleiben unverändert
+- Simulation: Ein Werkzeugsensor im 3D-Modell zählt bei Kollisionen mit, das
+  Messen hält auf ihm an
+- Hilfe-Knopf rechts neben den Reitern (F1) öffnet die Anleitung im Programm,
+  auch ohne Internet
+- Eingabezeile bleibt leer, solange kein Befehl läuft
+- Anzeige-Optionen zeigen auch bei ausgeschalteten Einträgen ein Kästchen
+- Linux: OK und Abbrechen ohne fremde Symbole
+- Bilder der Bedienungsanleitung im neuen Aussehen; `packaging/bilder.py` nimmt
+  sie neu auf
+
 ## 0.9.30 (01.01.2027)
 - Eigenes helles und dunkles Farbschema, unabhängig von den Farben des
   Betriebssystems; umschalten unter „Ansicht“

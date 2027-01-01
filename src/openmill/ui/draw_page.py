@@ -257,7 +257,6 @@ class DrawPage(QWidget):
         self.input.setObjectName("command_input")
         self.input.setMinimumWidth(150)
         self.input.setToolTip(texts.INPUT_LINE_TIP)
-        self.input.setPlaceholderText(texts.INPUT_PLACEHOLDER_POINT)
         # deutlich sichtbar: dicker Rahmen, gelb hinterlegt, wenn eine Zahl erwartet wird
         self.input.setStyleSheet(
             "QLineEdit#command_input { border: 2px solid #ffa726; border-radius: 6px;"
@@ -615,10 +614,10 @@ class DrawPage(QWidget):
         self.scale_locked.setVisible(
             tool is not None and spec is not None and spec.key == "scale")
         if tool is None:
-            self.prompt_label.setText(f"<b>{texts.TOOL_SELECT}</b>")
-            self.prompt_label.setToolTip(texts.PROMPT_SELECT)
-            placeholder = texts.INPUT_PLACEHOLDER_SELECT
-            example = ""
+            # Ohne laufenden Befehl bleibt die Eingabezeile leer.
+            self.prompt_label.clear()
+            self.prompt_label.setToolTip("")
+            placeholder = example = ""
         else:
             tool.ctx.pick_tol = self.canvas.pick_tolerance()
             prompt = self.canvas.intersection_prompt() or tool.prompt()
