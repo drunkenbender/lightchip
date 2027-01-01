@@ -7,6 +7,7 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from pytestqt.qtbot import QtBot
 
+from lightchip.cam.fixtures import Fixture
 from lightchip.core.construct import rectangle
 from lightchip.core.vec import Vec2
 from lightchip.sim.checks import CheckWarning
@@ -157,3 +158,79 @@ def test_3d_view_shows_pocket(window: MainWindow) -> None:
     assert hm is not None and float(hm.z.min()) < hm.top - 1  # Tasche ist tiefer
     page.view3d.repaint()
     assert page.view3d.quads_drawn > 100
+
+
+CRASH = "T1 D10\nG00 X10 Y50 Z2\nG00 X100 Y50\nG00 Z5\n"
+
+
+def crash_window(window: MainWindow, show: bool) -> None:
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1065"))
+    window.set_fixtures([Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)])
+    window.set_machine_visible(show)
+
+
+def play(window: MainWindow) -> None:
+    page = window.simulation_page
+    page.sequence = None  # ohne Fahrt zum Werkzeugwechsel
+    page.toggle_play()
+    for _ in range(5000):
+        if not page.timer.isActive():
+            break
+        page._tick()
+
+
+def test_hidden_machine_and_fixtures_still_report_collisions(window: MainWindow) -> None:
+    crash_window(window, show=False)
+    window.set_fixtures_visible(False)
+    page = window.simulation_page
+    page.load_gcode(CRASH)
+    assert [w.index for w in page.crashes] == [2]
+    play(window)  # nichts zu sehen: läuft durch, die Meldung steht in der Liste
+    assert page.sim is not None and page.sim.done
+
+
+def test_playback_runs_to_the_crash_and_goes_on(window: MainWindow) -> None:
+    crash_window(window, show=True)
+    page = window.simulation_page
+    page.load_gcode(CRASH)
+    found: list[str] = []
+    page.collision_found.connect(found.append)
+    play(window)
+    sim = page.sim
+    assert sim is not None and sim.pos is not None and not sim.done
+    radius = page.tools_by_number()[1].radius
+    assert sim.pos[0] == pytest.approx(49 - radius, abs=0.2)  # vor dem Spanneisen
+    assert len(found) == 1 and "Spanneisen" in found[0]
+    assert "Spanneisen" in window.collision_message()
+    play(window)
+    assert sim.done and len(found) == 1
+    page.to_end()
+    page.checks.itemClicked.emit(page.checks.item(0))  # Klick zeigt die Stelle
+    assert sim.pos[0] == pytest.approx(49 - radius, abs=0.2)
+
+
+def test_check_list_follows_fixtures_and_zero(window: MainWindow) -> None:
+    crash_window(window, show=False)
+    page = window.simulation_page
+    page.load_gcode(CRASH, "datei.anc")
+    assert page.crashes
+    window.set_fixtures([])
+    assert not page.crashes and not any("Spanneisen" in w.text for w in page.warnings)
+    window.set_fixtures([Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)])
+    assert page.crashes
+
+
+def test_missing_moves_make_the_check_incomplete(window: MainWindow) -> None:
+    page = window.simulation_page
+    page.load_gcode("T1 D10\nG00 X10 Y50 Z2\nG02 X20 Y50 R5 F100\n")
+    assert any(w.kind == "machine_incomplete" and "1 Bewegung" in w.text for w in page.warnings)
+
+
+def test_tool_before_first_change_is_the_library_tool(window: MainWindow) -> None:
+    page = window.simulation_page
+    first = next(iter(window.store.tools.values()))
+    page.load_gcode(CRASH)
+    assert window._sim_stickout() == first.stickout
+    page.rewind()
+    assert page.current_tool() is first

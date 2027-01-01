@@ -2,14 +2,14 @@
 # Linux-Pakete für Lightchip (M9.2): AppImage und .deb für Linux Mint 22.3.
 #
 # Voraussetzung: PyInstaller-Ordner dist/Lightchip (wie im CI gebaut).
-# Aufruf aus dem Projektordner:  packaging/linux/build_linux.sh 0.9.32
+# Aufruf aus dem Projektordner:  packaging/linux/build_linux.sh 0.9.33
 # Ergebnis: dist/Lightchip-x86_64.AppImage und dist/lightchip_<version>_amd64.deb
 #
 # appimagetool wird bei Bedarf von GitHub geladen (einmalig, ~10 MB). Für einen
 # Bau ganz ohne Internet die Datei vorher nach packaging/linux/appimagetool legen.
 set -euo pipefail
 
-VERSION="${1:-0.9.32}"
+VERSION="${1:-0.9.33}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 DIST="$ROOT/dist"

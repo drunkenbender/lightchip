@@ -1,6 +1,6 @@
 # Bedienung von Lightchip
 
-Stand: Version 0.9.32
+Stand: Version 0.9.33
 
 ## Fenster
 
@@ -325,14 +325,25 @@ Werkzeugs; ohne OpenGL 3.3 erscheint eine einfachere Darstellung.
 Mit **Maschine sichtbar** fahren alle Achsen mit. Die Simulation beginnt am
 Werkzeugwechselpunkt, fragt nach dem eingelegten Werkzeug und kehrt bei jedem
 Wechsel und am Ende dorthin zurück. Der Knopf **Zum Anfang** stellt das
-unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt. Stößt
-der Fräser oder die Z-Achse an den Tisch oder der Fräser an den Werkzeugsensor
-oder ein sichtbares Spannmittel, hält sie an und färbt die beteiligten Teile rot. Unter „Maschine fahren“ lassen sich die Achsen von Hand
+unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt.
+
+Stößt der Fräser oder die Z-Achse an den Tisch oder der Fräser an den
+Werkzeugsensor oder ein Spannmittel, hält die Simulation genau dort an, bei jedem
+Tempo, und färbt die beteiligten Teile rot. **Start** fährt weiter. Alle Kollisionen
+des Programms stehen schon vorher in der Prüfliste, auch bei ausgeblendeter
+Maschine oder ausgeblendeten Spannmitteln; dann läuft das Abspielen aber durch.
+Nicht geprüft werden die Spindel gegen Spannmittel, die Fahrt zum Werkzeugwechsel
+und die Achsgrenzen. Unter „Maschine fahren“ lassen sich die Achsen von Hand
 bewegen.
 
 Geprüft werden Verfahrweg, Schneidenlänge, senkrechtes Eintauchen, Eilgang
 durch Material sowie Drehzahl und Vorschub gegen die Werte der Maschine. Ein
 Klick auf eine Meldung springt an die Stelle.
+
+Bei G-Code aus anderen Programmen meldet die Liste jeden Satz, der nicht simuliert
+werden kann, zum Beispiel Bögen mit R, Bohrzyklen oder Fahrten mit G53. Der Ort
+danach gilt als unbekannt, bis neue Koordinaten kommen; dazwischen wird kein
+Material abgetragen und nichts auf Kollision geprüft.
 
 Eigene 3D-Modelle von Maschinen entstehen mit **Maschine bauen** (siehe oben).
 Sie liegen im Benutzerordner unter `geometrie/maschinen`; der Aufbau der Dateien

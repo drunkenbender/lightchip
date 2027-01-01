@@ -66,7 +66,7 @@ Bearbeitung des Werkstücks, das Einrichten übernimmt cncGraF.
 
 ## Stand
 
-Aktuelle Version: **0.9.32**. Der Weg vom Foto bis zum G-Code ist durchgängig
+Aktuelle Version: **0.9.33**. Der Weg vom Foto bis zum G-Code ist durchgängig
 nutzbar. Gefräst wurde mit einem Programm aus Lightchip noch nicht; die
 [Abnahme an der Maschine](docs/ABNAHME.md) steht aus.
 
@@ -83,13 +83,17 @@ Der Verlauf aller Versionen steht in [CHANGELOG.md](CHANGELOG.md).
 
 | System | Herunterladen | Vorgehen |
 |---|---|---|
-| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken, „Weiter“. Keine Administratorrechte nötig. |
+| Windows 11 | [Lightchip-Windows.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Windows.zip) | ZIP öffnen, Setup-Datei doppelklicken. Standard: für alle Benutzer unter `C:\Program Files\Lightchip` (Administratorrechte/UAC); alternativ nur für mich. |
 | Linux Mint 22.3 | [Lightchip-Linux.zip](https://github.com/drunkenbender/lightchip/releases/latest/download/Lightchip-Linux.zip) | ZIP entpacken, `.deb`-Datei doppelklicken, „Paket installieren“ |
 
 Die Links führen immer zur aktuellen Version. Alle Versionen stehen unter
 [Releases](https://github.com/drunkenbender/lightchip/releases). Die
 „Testversion“ dort ist ein Zwischenstand aus der Entwicklung; sie enthält auch
 Pakete ohne Installation (`Lightchip-Windows.zip`, AppImage).
+
+Liegt Lightchip bis 0.9.32 im Benutzerordner, ersetzt das neue Setup diese
+Installation. Projekte, Werkzeuge und Einstellungen bleiben erhalten. Zum Starten
+des Programms sind keine Administratorrechte nötig.
 
 Wer noch eine Version mit dem früheren Namen OpenMill hat (bis 0.9.31),
 installiert einfach darüber: Die alte Installation wird entfernt, Einstellungen,

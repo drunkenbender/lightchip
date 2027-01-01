@@ -104,19 +104,46 @@ jobs:
           $version = python -c "import lightchip; print(lightchip.__version__)"
           & $iscc "/DAppVersion=$version" packaging/windows/lightchip.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup fehlgeschlagen" }
+      - name: Vorige Art der Installation (0.9.32, nur für mich) als Ausgangslage
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.9.32 -R $env:GITHUB_REPOSITORY -p Lightchip-Windows.zip -D alt
+          Expand-Archive alt/Lightchip-Windows.zip alt
+          $p = Start-Process (Get-Item alt/*.exe).FullName -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon" -Wait -PassThru
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe")) { throw "0.9.32 nicht installiert" }
+          New-Item -ItemType Directory "$env:LOCALAPPDATA\Lightchip\tools" -Force
+          Set-Content "$env:LOCALAPPDATA\Lightchip\tools\T77.json" "{}"
       - name: Installer leise installieren und installiertes Programm testen
         shell: pwsh
         run: |
-          $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/ALLUSERS","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$PWD\setup.log" -Wait -PassThru
+          Select-String -Path setup.log -Pattern "Entferne|nicht möglich" | ForEach-Object Line
           if ($p.ExitCode -ne 0) { throw "Installation fehlgeschlagen" }
-          $exe = "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe"
-          if (-not (Test-Path $exe)) { throw "Lightchip.exe nicht installiert" }
+          $exe = "$env:ProgramFiles\Lightchip\Lightchip.exe"
+          if (-not (Test-Path $exe)) { throw "Lightchip.exe nicht in Program Files" }
           foreach ($endung in ".lightchip", ".omp") {
-            $assoc = (Get-ItemProperty "HKCU:\Software\Classes\$endung").'(default)'
+            # HKEY_CLASSES_ROOT = was beim Doppelklick wirklich gilt
+            $assoc = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$endung").'(default)'
             if ($assoc -ne "Lightchip.Projekt") { throw "Dateizuordnung $endung fehlt" }
           }
+          $befehl = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\Lightchip.Projekt\shell\open\command").'(default)'
+          if (-not $befehl.StartsWith("`"$exe`"")) { throw "Projekte öffnen $befehl" }
           $p = Start-Process $exe -ArgumentList "--smoke-test","$PWD/installiert.anc" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path installiert.anc)) { throw "Selbsttest nach Installation fehlgeschlagen" }
+      - name: Wechsel von 0.9.32 prüfen (nur noch eine Installation, Daten bleiben)
+        shell: pwsh
+        run: |
+          $key = "Software\Microsoft\Windows\CurrentVersion\Uninstall\{C0E3B7A4-52D9-4F6E-8A1B-7D94E26F3C58}_is1"
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe") { throw "alte Installation noch da" }
+          if (Test-Path "HKCU:\$key") { throw "alter Eintrag noch da" }
+          if (-not (Test-Path "HKLM:\$key")) { throw "neuer Eintrag fehlt" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Lightchip\tools\T77.json")) { throw "Werkzeuge weg" }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath("CommonDesktopDirectory")) "Lightchip.lnk"))) { throw "Desktop-Symbol fehlt" }
+          # Nur für mich geht nicht zusätzlich
+          $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -eq 0 -or (Test-Path "HKCU:\$key")) { throw "zweite Installation möglich" }
       - name: ZIP packen
         run: Compress-Archive -Path dist/Lightchip -DestinationPath Lightchip-Windows.zip
       - uses: actions/upload-artifact@v4

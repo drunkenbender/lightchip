@@ -50,7 +50,7 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QWidget
 
 from lightchip.cam.machine_model import TOOL_PART, MachineModel
-from lightchip.cam.toolpath import ArcXY, Linear, Move, Rapid, ToolChange
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Move, Rapid, ToolChange
 from lightchip.cam.tools import Tool
 from lightchip.sim.heightmap import Heightmap, arc_points
 
@@ -221,6 +221,8 @@ def path_lines(moves: list[Move], cell: float = 0.5) -> np.ndarray:
         if isinstance(m, ToolChange):
             color = tool_color(m.tool)
             continue
+        if isinstance(m, Jump):
+            pos = (m.x, m.y, m.z)
         if not isinstance(m, (Rapid, Linear, ArcXY)):
             continue
         end = (m.x, m.y, m.z)
@@ -429,6 +431,8 @@ class SolidSimView(QOpenGLWidget):
         self.tool_pos: tuple[float, float, float] | None = None
         self.wood = WOOD
         """Farbe des Rohteils (Werkstückfarbe aus dem Projekt)."""
+        self.check_boxes: list[tuple[tuple[float, float, float],
+                                       tuple[float, float, float]]] = []
         self.fixture_boxes: list[tuple[tuple[float, float, float],
                                        tuple[float, float, float]]] = []
         self._need_fixtures = True
@@ -467,9 +471,11 @@ class SolidSimView(QOpenGLWidget):
         self.update()
 
     def set_fixtures(self, boxes: list[tuple[tuple[float, float, float],
-                                             tuple[float, float, float]]]) -> None:
-        """Spannmittel als graue Quader zeigen."""
-        self.fixture_boxes = list(boxes)
+                                             tuple[float, float, float]]],
+                     visible: bool = True) -> None:
+        """Spannmittel als graue Quader; ausgeblendet zählen sie bei Kollisionen weiter."""
+        self.check_boxes = list(boxes)
+        self.fixture_boxes = list(boxes) if visible else []
         self._need_fixtures = True
         self.update()
 
@@ -533,7 +539,7 @@ class SolidSimView(QOpenGLWidget):
         if m is None or pos is None:
             return []
         radius = self.tool.radius if self.tool is not None else 0.0
-        fixtures = [(f"Spannmittel {i + 1}", box) for i, box in enumerate(self.fixture_boxes)]
+        fixtures = [(f"Spannmittel {i + 1}", box) for i, box in enumerate(self.check_boxes)]
         return m.collisions(pos, self.work_zero, self.stickout(), radius, fixtures)
 
     def stickout(self) -> float:

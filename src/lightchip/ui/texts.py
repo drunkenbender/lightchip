@@ -857,6 +857,16 @@ JOG_ZERO_Z_TIP = ("Z liegt immer auf der Oberseite des Werkstücks; das Werkstü
 JOG_REF = "Referenz"
 JOG_REF_TIP = ("Wie die Referenzfahrt an der Maschine: X 0, Y 0, Z ganz oben (124). "
                "Bei Z 0 ragt ein eingespannter Fräser in den Tisch.")
+SIM_READ_LINE = "Zeile {line}: {text}"
+SIM_READ_INCOMPLETE = (
+    "Programm nicht vollständig gelesen: {count} Bewegung(en) fehlen. Materialabtrag und "
+    "Kollisionsprüfung sind unvollständig."
+)
+SIM_MODEL_FALLBACK = (
+    "{name} hat kein eigenes 3D-Modell: Maschinenkollisionen mit dem Modell {model} geprüft."
+)
+SIM_MODEL_ERROR = "Maschinenmodell nicht prüfbar: {error}"
+MSG_SIM_COLLISION = "{text} Angehalten, weiter mit „Start“."
 MSG_COLLISION = ("Kollision! {parts} – Maschine bei X {x:.1f} Y {y:.1f} Z {z:.1f}. "
                  "Angehalten, betroffene Teile sind rot.")
 JOG_NEED_MODEL = "Erst im Reiter Simulation „Maschine sichtbar“ einschalten."

@@ -23,7 +23,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from lightchip.cam.toolpath import ArcXY, Linear, Move, Rapid
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Move, Rapid
 from lightchip.core.vec import Vec2
 from lightchip.sim.heightmap import Heightmap, arc_points, depth_colors
 from lightchip.ui.view_transform import ViewTransform
@@ -70,6 +70,8 @@ class SimView(QWidget):
         self._polys = []
         pos: tuple[float, float, float] | None = None
         for idx, m in enumerate(moves):
+            if isinstance(m, Jump):
+                pos = (m.x, m.y, m.z)
             if not isinstance(m, (Rapid, Linear, ArcXY)):
                 continue
             end = (m.x, m.y, m.z)

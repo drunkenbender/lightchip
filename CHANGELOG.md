@@ -1,5 +1,20 @@
 # Versionsverlauf
 
+## 0.9.33 (02.01.2027)
+- Simulation: Kollisionen mit Tisch, Spannmitteln und Werkzeugsensor werden auf dem
+  ganzen Fahrweg gerechnet und stehen vor dem Start in der Prüfliste. Das Abspielen
+  hält bei jedem Tempo genau an der Stelle an, „Start“ fährt weiter
+- Ausgeblendete Spannmittel zählen bei Kollisionen mit
+- Prüfliste rechnet nach geänderten Spannmitteln, neuem Nullpunkt oder anderer
+  Maschine sofort neu und fasst gleiche Meldungen zusammen
+- Verfahrweg: Bögen zählen mit ihrer ganzen Ausdehnung
+- G-Code öffnen: Vollkreise ohne X/Y werden gelesen. Nicht verstandene Bewegungen
+  (Bögen mit R, Bohrzyklen, G53, Zoll) werden einzeln gemeldet, danach wird nicht
+  vom falschen Ort weitergerechnet
+- Windows: Installation standardmäßig für alle Benutzer unter `C:\Program Files`,
+  auf Wunsch weiter nur für den eigenen Benutzer. Eine vorhandene Installation im
+  Benutzerordner wird ersetzt; Einstellungen, Werkzeuge und Projekte bleiben
+
 ## 0.9.32 (01.01.2027)
 - Ein Name für alles: Programmdatei, Installer, Ordner, Pakete und Quellcode
   heißen jetzt Lightchip, der frühere Name OpenMill entfällt
