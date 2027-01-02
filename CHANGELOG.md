@@ -1,5 +1,36 @@
 # Versionsverlauf
 
+## 0.9.33 (02.01.2027)
+- Simulation: Kollisionen mit Tisch, Spannmitteln und Werkzeugsensor werden auf dem
+  ganzen Fahrweg gerechnet und stehen vor dem Start in der Prüfliste. Das Abspielen
+  hält bei jedem Tempo genau an der Stelle an, „Start“ fährt weiter; abschaltbar mit
+  „Bei Kollision anhalten“
+- Fräser gegen Tisch und Spannmittel wird auch für Maschinen ohne 3D-Modell geprüft;
+  Treffer, die nur ein Ersatzmodell findet, sind so gekennzeichnet
+- Ausgeblendete Spannmittel zählen bei Kollisionen mit
+- Prüfliste rechnet nach geänderten Spannmitteln, neuem Nullpunkt oder anderer
+  Maschine sofort neu und fasst gleiche Meldungen zusammen
+- Schieber in der Simulation: Ganz zurückgezogen steht die Maschine am Startpunkt statt
+  mit der Spindel auf dem Tisch. Läuft gerade eine Fahrt zum Werkzeugwechsel, hält sie an
+- Das neue Werkzeug ist direkt nach dem Wechsel zu sehen, auch beim Messen und Anfahren;
+  der Einzelschritt hält dort an
+- Verfahrweg: Bögen zählen mit ihrer ganzen Ausdehnung
+- G-Code öffnen: Vollkreise ohne X/Y werden gelesen. Nicht verstandene Bewegungen
+  (Bögen mit R, Bohrzyklen, G53, Zoll) werden einzeln gemeldet, danach wird nicht
+  vom falschen Ort weitergerechnet
+- „Maschine bauen“: Ordner `Maschinenbauteile` für eigene STL-Dateien, die
+  Dateiauswahl beginnt dort. Wird das Fenster „Maschine“ danach abgebrochen, fragt
+  Lightchip, ob das neue Modell gelten soll. Teile in einer anderen Einheit werden
+  erkannt
+- „Maschine sichtbar“ und die zuletzt gewählte Maschine bleiben nach einem Neustart
+- Windows: Maschinen, 3D-Modelle und Bauteile gehören jetzt zum PC
+  (`C:\ProgramData\Lightchip`). Vorhandene werden beim ersten Start übernommen, die
+  alten Dateien bleiben als Sicherung stehen
+- Hilfe: Das markierte Kapitel stimmt auch nach einem großen Sprung im Text
+- Windows: Installation standardmäßig für alle Benutzer unter `C:\Program Files`,
+  auf Wunsch weiter nur für den eigenen Benutzer. Eine vorhandene Installation im
+  Benutzerordner wird ersetzt; Einstellungen, Werkzeuge und Projekte bleiben
+
 ## 0.9.32 (01.01.2027)
 - Ein Name für alles: Programmdatei, Installer, Ordner, Pakete und Quellcode
   heißen jetzt Lightchip, der frühere Name OpenMill entfällt

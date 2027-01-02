@@ -80,6 +80,8 @@ from lightchip.io.project_file import (
     load_project,
     save_project,
 )
+from lightchip.sim.checks import CheckWarning
+from lightchip.sim.machine_checks import INCOMPLETE, check_machine_program, part_label
 from lightchip.ui import spin_drag, texts, theme
 from lightchip.ui.backstage import KEY_LIMIT, BackstagePage, add_recent, recent_limit
 from lightchip.ui.data_store import DataStore
@@ -153,6 +155,8 @@ PAGE_RIBBON = {PROJECT_TAB: "project", VECTORIZE_TAB: "project", TOOLS_TAB: "nc"
 _KEY_GRADIENT = "view/gradient"
 _KEY_OPTION = "display/"
 _KEY_WHEEL = "view/wheel_inverted"
+_KEY_STOP = "simulation/stop_at_collision"
+_KEY_MACHINE = "simulation/machine_visible"
 _KEY_GRID = "view/grid_spacing"
 
 
@@ -223,12 +227,6 @@ def _fmt(value: float) -> str:
     return f"{value:.3f}".replace(".", ",")
 
 
-def _part_label(name: str) -> str:
-    """Dateiname einer Baugruppe lesbar machen (spannzangenmutter.stl → Spannzangenmutter)."""
-    stem = name.rsplit(".", 1)[0]
-    return stem[:1].upper() + stem[1:]
-
-
 class MainWindow(QMainWindow):
     """Hauptfenster von Lightchip."""
 
@@ -255,7 +253,8 @@ class MainWindow(QMainWindow):
         self.vectorize_page = VectorizePage(self.project.document)
         self.store = DataStore(data_dir)
         self.machine_model: MachineModel | None = None
-        """Werkzeuge, Materialien, Maschinen aus dem Benutzerordner (M6)."""
+        """3D-Modell, solange die Maschine in der Simulation sichtbar ist."""
+        self.project.machine = self.store.start_machine()
         self.project_page = ProjectPage(self.store)
         self.project_page.set_project(self.project)
         self.tools_page = ToolsPage(
@@ -275,12 +274,16 @@ class MainWindow(QMainWindow):
         self.jog_panel.setToolTip(texts.JOG_NEED_MODEL)
         self.jog_panel.moved.connect(self._jog_moved)
         self.jog_panel.point_changed.connect(self._point_changed)
-        self.simulation_page.collision_check = self.collision_message
+        self.simulation_page.machine_check = self._check_machine_program
+        stop = self.simulation_page.stop_box
+        stop.setChecked(str(self._settings.value(_KEY_STOP, True)).lower() in ("true", "1"))
+        stop.toggled.connect(lambda on: self._settings.setValue(_KEY_STOP, on))
         self.simulation_page.machine_pos = self._sim_machine_pos
         self.simulation_page.sequence = self._sim_sequence
         self.jog_panel.arrived.connect(self._jog_arrived)
         self._after_travel: Callable[[], None] | None = None
         self.simulation_page.rewound.connect(self._sim_to_park)
+        self.simulation_page.interrupted.connect(self._stop_travel)
         self._gathering: tuple[Operation, GatherTool] | None = None
         """Neue Bearbeitung, deren Konturen gerade gewählt werden."""
         self._after_tool_side: tuple[Operation, set[str]] | None = None
@@ -395,6 +398,7 @@ class MainWindow(QMainWindow):
         self._build_status_bar()
         self._connect()
         self._restore_settings()
+        self._restore_machine()
         bg = self._settings.value(_KEY_BG)
         if bg:
             self.set_background_color(str(bg))
@@ -1168,12 +1172,18 @@ class MainWindow(QMainWindow):
 
     def set_fixtures(self, fixtures: list[Fixture]) -> None:
         self.project.fixtures = list(fixtures)
+        self.simulation_page.pause()
         self._show_stock()
+        self.simulation_page.refresh_machine_checks()
         self._mark_modified()
         self.statusBar().showMessage(texts.MSG_FIXTURES_SET.format(count=len(fixtures)), 6000)
 
-    def set_machine_visible(self, on: bool) -> None:
-        """Maschine in der 3D-Simulation zeigen (Modell aus dem Ordner Geometrien)."""
+    def set_machine_visible(self, on: bool, go_to: bool = True) -> None:
+        """Maschine in der 3D-Simulation zeigen (Modell aus dem Ordner Geometrien).
+
+        ``go_to=False`` bleibt auf der aktuellen Seite (Programmstart, Projekt öffnen).
+        """
+        self._settings.setValue(_KEY_MACHINE, on)
         self.machine_model = None
         if on:
             machine = self.project_page.machine()
@@ -1183,9 +1193,10 @@ class MainWindow(QMainWindow):
                 # Knopf ging bei der AL1290 nicht an – dann das
                 # vorhandene Modell zeigen und sagen, welches es ist
                 name = available[0]
-                self.statusBar().showMessage(
-                    texts.MSG_MACHINE_MODEL_FALLBACK.format(name=machine.name, model=name),
-                    10000)
+                if go_to:
+                    self.statusBar().showMessage(
+                        texts.MSG_MACHINE_MODEL_FALLBACK.format(name=machine.name, model=name),
+                        10000)
             if not name:
                 self.statusBar().showMessage(
                     texts.MSG_NO_MACHINE_MODEL.format(name=machine.name), 10000)
@@ -1203,7 +1214,7 @@ class MainWindow(QMainWindow):
         self.simulation_page.set_machine_shown(self.machine_model is not None)
         if self.machine_model is not None:
             self._setup_jog(self.project_page.machine(), name)
-        if self.machine_model is not None:
+        if self.machine_model is not None and go_to:
             self.show_sim_view()
             if self.simulation_page.solid is not None:
                 self.simulation_page.views.setCurrentWidget(self.simulation_page.solid)
@@ -1240,21 +1251,19 @@ class MainWindow(QMainWindow):
         return (0.0, 0.0, self.project.stock.size[2])
 
     def _sim_stickout(self) -> float:
-        """Ausspannlänge für die Anzeige: Werkzeug der Simulation, sonst das erste
-        Werkzeug der Bibliothek."""
-        solid = self.simulation_page.solid
-        if solid is not None and solid.tool is not None:
-            return solid.tool.stickout
-        tools = list(self.store.tools.values())
-        return tools[0].stickout if tools else 0.0
+        """Ausspannlänge des Werkzeugs, das die Simulation gerade zeigt."""
+        tool = self.simulation_page.current_tool()
+        return tool.stickout if tool is not None else 0.0
 
     def _point_changed(self, key: str, pos: tuple[float, float, float]) -> None:
         """Maschinenpunkt aus dem Fahrfeld übernehmen (nur Simulation, nie G-Code)."""
         if key == "zero":
+            self.simulation_page.pause()
             self.project.sim_work_zero = pos  # Z wird aus Werkstück und Tisch berechnet
             self._mark_modified()
             self._show_machine_in_sim()
             self.jog_panel.set_point("zero", self.sim_work_zero())
+            self.simulation_page.refresh_machine_checks()
             return
         machine = self.project_page.machine()
         if key == "park":
@@ -1272,6 +1281,25 @@ class MainWindow(QMainWindow):
             self.jog_panel.stop()
             self._collision_found(message)
 
+    def _check_machine_program(self) -> list[CheckWarning]:
+        """Programm gegen die gewählte Maschine prüfen, auch wenn sie ausgeblendet ist.
+
+        Hat sie kein eigenes Modell, gilt das gezeigte Ersatzmodell, entsprechend
+        gekennzeichnet.
+        """
+        machine = self.project_page.machine()
+        model = self.machine_model
+        if machine.model and (model is None or model.folder.name != machine.model):
+            try:
+                model = load_model(self.store.models_dir / machine.model)
+            except (OSError, DataFileError) as exc:
+                return [CheckWarning(INCOMPLETE, texts.SIM_MODEL_ERROR.format(error=exc))]
+        return check_machine_program(
+            self.simulation_page.program.moves, model,
+            self.simulation_page.tools_by_number(), self._zero_xy(),
+            self.project.stock.size[2], self.project.fixtures, substitute=not machine.model,
+        )
+
     def collision_message(self, pos: tuple[float, float, float] | None = None) -> str:
         """Meldung, wenn Fräser, Spannzangenmutter oder Spindel anstoßen (sonst "").
 
@@ -1283,9 +1311,7 @@ class MainWindow(QMainWindow):
             return ""
         zero = self.sim_work_zero()
         sim = self.simulation_page.sim
-        tool = getattr(sim, "tool", None) if sim is not None else None
-        if tool is None and self.store.tools:
-            tool = next(iter(self.store.tools.values()))
+        tool = self.simulation_page.current_tool()
         if pos is None:
             work = getattr(sim, "pos", None) if sim is not None else None
             if work is None:
@@ -1293,12 +1319,11 @@ class MainWindow(QMainWindow):
             pos = model.work_to_machine(work, zero)
         stickout = tool.stickout if tool is not None else 0.0
         radius = tool.radius if tool is not None else 0.0
-        fixtures = ([(f.name, f.box()) for f in self.project.fixtures]
-                    if self.canvas.show_fixtures else [])
+        fixtures = [(f.name, f.box()) for f in self.project.fixtures]
         hits = model.collisions(pos, zero, stickout, radius, fixtures)
         if not hits:
             return ""
-        parts = ", ".join(f"{_part_label(a)} ↔ {b}" for a, b in hits)
+        parts = ", ".join(f"{part_label(a)} ↔ {b}" for a, b in hits)
         return texts.MSG_COLLISION.format(parts=parts, x=pos[0], y=pos[1], z=pos[2])
 
     # --- Ablauf an der Maschine (nur Simulation) ------------------------
@@ -1320,10 +1345,14 @@ class MainWindow(QMainWindow):
             self.jog_panel.stop()
             self._jog_arrived()
 
-    def _sim_to_park(self) -> None:
-        """Simulation „Zum Anfang“: laufende Fahrt abbrechen, Spindel an den Parkpunkt."""
+    def _stop_travel(self) -> None:
+        """Laufende Fahrt zum Wechselpunkt oder zurück abbrechen."""
         self._after_travel = None
         self.jog_panel.stop()
+
+    def _sim_to_park(self) -> None:
+        """Simulation „Zum Anfang“: laufende Fahrt abbrechen, Spindel an den Parkpunkt."""
+        self._stop_travel()
         if self.machine_model is None:
             return
         self.jog_panel.jump_to_park()
@@ -1390,6 +1419,7 @@ class MainWindow(QMainWindow):
                 self.simulation_page.toggle_play()  # anhalten
                 self.statusBar().showMessage(texts.SIM_TOOL_STOPPED, 6000)
                 return
+            self.simulation_page.insert_tool()
             if measure and machine.tool_sensor != (0.0, 0.0):
                 self._travel(self._probe_point(machine), approach, z_last=True)
             else:
@@ -1418,7 +1448,7 @@ class MainWindow(QMainWindow):
         if solid is None:
             return
         on = self.canvas.show_fixtures
-        solid.set_fixtures([f.box() for f in self.project.fixtures] if on else [])
+        solid.set_fixtures([f.box() for f in self.project.fixtures], on)
         solid.set_machine(self.machine_model, self._zero_xy(), self.project.stock.size[2])
         c = self.canvas.stock_color
         solid.set_wood((c.redF(), c.greenF(), c.blueF()))
@@ -2124,7 +2154,10 @@ class MainWindow(QMainWindow):
     def _program_changed(self) -> None:
         """Bearbeitungen, Rohteil oder Maschine geändert: G-Code und Simulation veraltet."""
         self.gcode_page.mark_stale()
+        self.simulation_page.pause()
         self.simulation_page.mark_stale()
+        if not self.simulation_page.stale:  # geöffnete Datei: wird nicht neu erzeugt
+            self.simulation_page.refresh_machine_checks()
 
     def _tab_changed(self, index: int) -> None:
         if index == GCODE_TAB:
@@ -2188,6 +2221,11 @@ class MainWindow(QMainWindow):
         self.operations_panel.refresh()
         self._program_changed()
         self._mark_modified()
+
+    def _restore_machine(self) -> None:
+        """Maschine des Projekts zeigen, wenn „Maschine sichtbar“ eingeschaltet war."""
+        if str(self._settings.value(_KEY_MACHINE, False)).lower() in ("true", "1"):
+            self.set_machine_visible(True, go_to=False)
 
     def _model_built(self, used: bool) -> None:
         """3D-Modell gebaut: gleich zeigen, ein schon sichtbares neu laden."""
@@ -2289,6 +2327,7 @@ class MainWindow(QMainWindow):
         self.vectorize_page.set_background(bg)
         self.canvas.background = self.vectorize_page.drawable_background()
         self.project_page.set_project(project)
+        self._restore_machine()
         self.tools_page.set_material(project.stock.material)
         self.ops_model.set_project(project)
         self._recompute_timer.start()  # Bahnen des geladenen Projekts gleich anzeigen
@@ -2329,7 +2368,7 @@ class MainWindow(QMainWindow):
     def new_project(self) -> None:
         """Neues, leeres Projekt."""
         if self._ask_save():
-            self._set_project(Project(), None)
+            self._set_project(Project(machine=self.store.start_machine()), None)
 
     def open_project(self) -> None:
         """Projektdatei wählen und öffnen."""

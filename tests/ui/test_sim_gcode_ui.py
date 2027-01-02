@@ -1,17 +1,22 @@
 """M8: Reiter „6 Simulation“ und „7 G-Code ausgeben“."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSettings, Qt
 from pytestqt.qtbot import QtBot
 
+from lightchip.cam.fixtures import Fixture
+from lightchip.cam.machine_model import Point
+from lightchip.cam.toolpath import ToolChange
 from lightchip.core.construct import rectangle
 from lightchip.core.vec import Vec2
 from lightchip.sim.checks import CheckWarning
 from lightchip.ui import texts
 from lightchip.ui.main_window import GCODE_TAB, SIM_TAB, MainWindow, page_widget
+from lightchip.ui.simulation_page import SimulationPage
+from lightchip.ui.solid_view import SolidSimView
 
 
 @pytest.fixture
@@ -157,3 +162,205 @@ def test_3d_view_shows_pocket(window: MainWindow) -> None:
     assert hm is not None and float(hm.z.min()) < hm.top - 1  # Tasche ist tiefer
     page.view3d.repaint()
     assert page.view3d.quads_drawn > 100
+
+
+CRASH = "T1 D10\nG00 X10 Y50 Z2\nG00 X100 Y50\nG00 Z5\n"
+
+
+def crash_window(window: MainWindow, show: bool) -> None:
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1065"))
+    window.set_fixtures([Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)])
+    window.set_machine_visible(show)
+
+
+def play(window: MainWindow) -> None:
+    page = window.simulation_page
+    page.sequence = None  # ohne Fahrt zum Werkzeugwechsel
+    page.toggle_play()
+    for _ in range(5000):
+        if not page.timer.isActive():
+            break
+        page._tick()
+
+
+def test_hidden_machine_and_fixtures_still_report_collisions(window: MainWindow) -> None:
+    crash_window(window, show=False)
+    window.set_fixtures_visible(False)
+    page = window.simulation_page
+    page.load_gcode(CRASH)
+    assert [w.index for w in page.crashes] == [2]
+    play(window)
+    assert page.sim is not None and page.sim.halted == 2  # wie mit sichtbarer Maschine
+
+
+def test_stopping_is_an_own_option_and_remembered(window: MainWindow) -> None:
+    crash_window(window, show=True)
+    page = window.simulation_page
+    assert page.stop_box.isChecked()
+    page.load_gcode(CRASH)
+    found = [w.text for w in page.warnings]
+    page.stop_box.setChecked(False)
+    play(window)
+    assert page.sim is not None and page.sim.done
+    assert [w.text for w in page.warnings] == found
+    assert str(window._settings.value("simulation/stop_at_collision")).lower() == "false"
+
+
+def test_machine_without_model_still_checks_clamps(window: MainWindow) -> None:
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1290"))
+    window.set_fixtures([Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)])
+    page = window.simulation_page
+    page.load_gcode(CRASH)
+    assert [(w.index, w.source) for w in page.crashes] == [(2, "setup")]
+    assert any(w.kind == "machine_incomplete" for w in page.warnings)
+
+
+def test_playback_runs_to_the_crash_and_goes_on(window: MainWindow) -> None:
+    crash_window(window, show=True)
+    page = window.simulation_page
+    page.load_gcode(CRASH)
+    found: list[str] = []
+    page.collision_found.connect(found.append)
+    play(window)
+    sim = page.sim
+    assert sim is not None and sim.pos is not None and not sim.done
+    radius = page.tools_by_number()[1].radius
+    assert sim.pos[0] == pytest.approx(49 - radius, abs=0.2)  # vor dem Spanneisen
+    assert len(found) == 1 and "Spanneisen" in found[0]
+    assert "Spanneisen" in window.collision_message()
+    play(window)
+    assert sim.done and len(found) == 1
+    page.to_end()
+    page.checks.itemClicked.emit(page.checks.item(0))  # Klick zeigt die Stelle
+    assert sim.pos[0] == pytest.approx(49 - radius, abs=0.2)
+
+
+def test_check_list_follows_fixtures_and_zero(window: MainWindow) -> None:
+    crash_window(window, show=False)
+    page = window.simulation_page
+    page.load_gcode(CRASH, "datei.anc")
+    assert page.crashes
+    window.set_fixtures([])
+    assert not page.crashes and not any("Spanneisen" in w.text for w in page.warnings)
+    window.set_fixtures([Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)])
+    assert page.crashes
+
+
+def test_missing_moves_make_the_check_incomplete(window: MainWindow) -> None:
+    page = window.simulation_page
+    page.load_gcode("T1 D10\nG00 X10 Y50 Z2\nG02 X20 Y50 R5 F100\n")
+    assert any(w.kind == "machine_incomplete" and "1 Bewegung" in w.text for w in page.warnings)
+
+
+def test_tool_before_first_change_is_the_library_tool(window: MainWindow) -> None:
+    page = window.simulation_page
+    first = next(iter(window.store.tools.values()))
+    page.load_gcode(CRASH)
+    assert window._sim_stickout() == first.stickout
+    page.rewind()
+    assert page.current_tool() is first
+
+
+TWO_TOOLS = ("T1 D10\nG00 X10 Y10 Z5\nG01 Z-2 F500\nG01 X40\nG00 Z10\n"
+             "T2 D6\nG00 Z10\nG00 X60 Y60\nG01 Z-2 F500\nG01 X90\nG00 Z10\nM30\n")
+
+
+def machine_page(window: MainWindow, qtbot: QtBot) -> tuple[SimulationPage, SolidSimView]:
+    """Seite mit 3D-Ansicht (ungezeichnet, geht auch ohne OpenGL) und sichtbarer Maschine."""
+    page = window.simulation_page
+    solid = page.solid
+    if solid is None:
+        solid = page.solid = SolidSimView()
+        qtbot.addWidget(solid)
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1065"))
+    window.set_machine_visible(True)
+    page.load_gcode(TWO_TOOLS)
+    window.jog_panel.rapid = window.jog_panel.rapid_z = 600000.0  # schnell fahren
+    page.speed.setValue(100)
+    return page, solid
+
+
+def test_slider_back_never_drops_the_machine_to_zero(window: MainWindow, qtbot: QtBot) -> None:
+    page, solid = machine_page(window, qtbot)
+    park = window.jog_panel.park
+    page.to_end()
+    sim = page.sim
+    assert sim is not None
+    change = [k for k, m in enumerate(sim.moves) if isinstance(m, ToolChange)]
+    for index in range(len(sim.moves), -1, -1):
+        page.position.setValue(index)
+        assert sim.index == index
+        if sim.pos is None:  # vor der ersten Bewegung
+            assert solid.current_machine_pos() == pytest.approx(park)
+            assert window.jog_panel.position == pytest.approx(park)
+        else:
+            assert solid.drawn_tool_pos() == pytest.approx(sim.pos)
+            assert solid.machine_pos is None
+        number = sum(k < index for k in change)
+        assert solid.tool is not None and solid.tool.number == max(number, 1)
+    assert sim.pos is None
+    # Maschine steht am Parkpunkt, eine Stelle im Programm holt sie zurück
+    page.position.setValue(len(sim.moves))
+    solid.set_machine_pos(park)
+    page.position.setValue(len(sim.moves) - 1)
+    assert solid.machine_pos is None
+
+
+def test_new_tool_is_shown_right_after_the_change(
+        window: MainWindow, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    page, solid = machine_page(window, qtbot)
+    asked: list[tuple[int, int]] = []
+    shown: list[tuple[int, bool]] = []
+
+    def ask(number: int, _name: str) -> tuple[bool, bool]:
+        assert solid.tool is not None
+        asked.append((number, solid.tool.number))
+        return True, True
+
+    travel = window._travel
+
+    def spy(goal: Point, then: Callable[[], None], z_last: bool = False) -> None:
+        assert solid.tool is not None
+        shown.append((solid.tool.number, solid.current_machine_pos()
+                      == pytest.approx(window.jog_panel.position)))
+        travel(goal, then, z_last)
+
+    monkeypatch.setattr(window, "ask_tool_change", ask)
+    monkeypatch.setattr(window, "_travel", spy)
+    page.toggle_play()
+    qtbot.waitUntil(lambda: page.sim is not None and page.sim.done and not page._waiting
+                    and not page.timer.isActive() and window.jog_panel.motion is None,
+                    timeout=60000)
+    assert asked == [(1, 1), (2, 1)]  # beim Fragen steckt noch das alte Werkzeug
+    # je Wechsel: zum Wechselpunkt, messen, anfahren; am Ende zurück
+    assert [n for n, _ in shown] == [1, 1, 1, 1, 2, 2, 2]
+    assert all(same for _, same in shown[1:])
+
+
+def test_slider_during_tool_change_stops_the_travel(
+        window: MainWindow, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    page, solid = machine_page(window, qtbot)
+    monkeypatch.setattr(window, "ask_tool_change", lambda *_: pytest.fail("nicht fragen"))
+    window.jog_panel.rapid = window.jog_panel.rapid_z = 60.0  # langsam: Fahrt dauert
+    page.position.setValue(5)
+    page.toggle_play()
+    page._tick()
+    assert page._waiting and window.jog_panel.motion is not None
+    page.position.setValue(3)
+    assert not page._waiting and window.jog_panel.motion is None
+    assert window._after_travel is None and not page.timer.isActive()
+    assert page.sim is not None and solid.drawn_tool_pos() == pytest.approx(page.sim.pos)
+
+
+def test_single_step_stops_at_the_new_tool(window: MainWindow, qtbot: QtBot) -> None:
+    page, solid = machine_page(window, qtbot)
+    page.position.setValue(5)
+    before = page.sim.pos if page.sim is not None else None
+    page.single_step()
+    assert page.sim is not None and page.sim.pos == before and page.sim.index == 6
+    assert solid.tool is not None and solid.tool.number == 2
+    page.single_step()
+    assert page.sim.index == 7

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from lightchip.cam.stock import Stock, stock_rect
-from lightchip.cam.toolpath import ArcXY, Linear, Move, Rapid, ToolChange
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Move, Rapid, ToolChange
 from lightchip.cam.tools import Tool
 
 FALLBACK_TOOL = Tool(id="?", number=0, name="unbekannt", diameter=6.0)
@@ -122,6 +122,14 @@ class Simulator:
     """Beim Abspielen vor jedem Werkzeugwechsel anhalten (erst zum
     Werkzeugwechselpunkt fahren und fragen, ob das Werkzeug eingelegt ist)."""
 
+    stops: dict[int, float] = field(init=False, default_factory=dict)
+    """Beim Abspielen hier anhalten: Index der Bewegung → Anteil 0 … 1 (Kollisionen)."""
+    halted: int | None = field(init=False, default=None)
+    """Bewegung, in der das Abspielen an einer Stelle aus :attr:`stops` steht."""
+    _held: list[tuple[float, float, float]] = field(init=False, default_factory=list)
+    """Punkte der Bewegung hinter dieser Stelle."""
+    _passed: int = field(init=False, default=-1)
+
     def __post_init__(self) -> None:
         self.reset()
 
@@ -134,6 +142,9 @@ class Simulator:
         self.plunges = []
         self.unknown_tools = set()
         self.rest = []
+        self._held = []
+        self.halted = None
+        self._passed = -1
 
     @property
     def done(self) -> bool:
@@ -159,33 +170,58 @@ class Simulator:
             self.index += 1
 
     def next_point(self) -> tuple[float, float, float] | None:
-        """Ziel der nächsten Fahrbewegung (Anfahrpunkt nach einem Werkzeugwechsel)."""
+        """Ziel der nächsten Fahrbewegung (Anfahrpunkt nach einem Werkzeugwechsel).
+
+        None auch dann, wenn dieser Ort im Programm nicht sicher bekannt ist.
+        """
         for m in self.moves[self.index:]:
-            if isinstance(m, (Rapid, Linear, ArcXY)):
+            if isinstance(m, Jump) and not m.known:
+                return None
+            if isinstance(m, (Rapid, Linear, ArcXY, Jump)):
                 return (m.x, m.y, m.z)
         return None
 
     def step(self, count: int = 1) -> int:
         """Bis zu ``count`` Einträge abarbeiten; liefert die Zahl der Bewegungen."""
         motions = 0
+        if count > 0:
+            self.resume()
         if self.rest and count > 0:  # angefangene Bewegung zu Ende fahren
             self._walk(math.inf)
             motions += 1
             count -= 1
         while count > 0 and not self.done:
-            m = self.moves[self.index]
-            if isinstance(m, ToolChange):
-                tool = self.tools.get(m.tool)
-                if tool is None:
-                    self.unknown_tools.add(m.tool)
-                    tool = FALLBACK_TOOL
-                self.tool = tool
-            elif isinstance(m, (Rapid, Linear, ArcXY)):
-                self._move(m)
+            if self._take_entry():
                 motions += 1
                 count -= 1
-            self.index += 1
         return motions
+
+    def _take_entry(self) -> bool:
+        """Genau einen Eintrag abarbeiten; True = es war eine Bewegung."""
+        m = self.moves[self.index]
+        moved = False
+        if isinstance(m, ToolChange):
+            tool = self.tools.get(m.tool)
+            if tool is None:
+                self.unknown_tools.add(m.tool)
+                tool = FALLBACK_TOOL
+            self.tool = tool
+        elif isinstance(m, Jump):
+            self.pos = (m.x, m.y, m.z)
+            moved = True
+        elif isinstance(m, (Rapid, Linear, ArcXY)):
+            self._move(m)
+            moved = True
+        self.index += 1
+        return moved
+
+    def resume(self) -> None:
+        """Nach dem Anhalten an einer Stelle aus :attr:`stops` weiterfahren."""
+        if self.halted is not None:
+            self._passed = self.halted
+            self.halted = None
+        self.rest += self._held
+        self._held = []
 
     def advance(self, budget: float, rapid_factor: float = 0.2) -> None:
         """Etwa ``budget`` mm Weg fahren, auch mitten in eine Bewegung hinein.
@@ -194,21 +230,35 @@ class Simulator:
         So fährt das Werkzeug beim langsamen Abspielen gleichmäßig statt in
         Sprüngen von Bewegung zu Bewegung.
         """
-        while budget > 1e-9 and not self.done:
+        while budget > 1e-9 and not self.done and self.halted is None:
             if self.pending_tool_change is not None:
                 return
             if not self.rest:
                 m = self.moves[self.index]
+                stop = self.stops.get(self.index) if self.index > self._passed else None
                 if not isinstance(m, (Rapid, Linear, ArcXY)) or self.pos is None:
-                    self.step(1)
+                    at = self.index
+                    self._take_entry()
+                    if stop is not None:
+                        self.halted = at
                     continue
-                if self._is_plunge(m) or (isinstance(m, Rapid) and rapid_factor <= 0):
-                    self.step(1)
+                if stop is None and (self._is_plunge(m)
+                                     or (isinstance(m, Rapid) and rapid_factor <= 0)):
+                    self._take_entry()
                     continue
                 start = self.pos
                 end = (m.x, m.y, m.z)
                 pts = arc_points(start, m, self.cell) if isinstance(m, ArcXY) else [start, end]
-                self.rest = pts[1:]
+                if stop is None:
+                    self.rest = pts[1:]
+                else:
+                    k = min(int(stop * (len(pts) - 1)), len(pts) - 2)
+                    t = stop * (len(pts) - 1) - k
+                    a, b = pts[k], pts[k + 1]
+                    here = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
+                            a[2] + (b[2] - a[2]) * t)
+                    self.rest = [*pts[1:k + 1], here]
+                    self._held = pts[k + 1:]
             factor = rapid_factor if isinstance(self.moves[self.index], Rapid) else 1.0
             used = self._walk(budget / max(factor, 1e-6))
             budget -= max(used * factor, 1e-3)
@@ -240,7 +290,10 @@ class Simulator:
                 used = length  # Rest des Takts verbraucht (keine Rundungsschleife)
                 break
         if not self.rest:
-            self.index += 1
+            if self._held:
+                self.halted = self.index
+            else:
+                self.index += 1
         return used
 
     def _is_plunge(self, m: Rapid | Linear | ArcXY) -> bool:
@@ -254,7 +307,19 @@ class Simulator:
         if index < self.index:
             self.reset()
         while self.index < min(index, len(self.moves)):
-            self.step(1)
+            if self.rest or self.halted is not None:
+                self.step(1)
+            else:
+                self._take_entry()
+
+    def run_to_stop(self, index: int, fraction: float) -> None:
+        """Bis zu einer Stelle mitten in Bewegung ``index`` rechnen und dort stehen."""
+        self.reset()
+        self.run_to(index)
+        stops, hold = self.stops, self.hold_tool_changes
+        self.stops, self.hold_tool_changes = {index: fraction}, False
+        self.advance(math.inf)
+        self.stops, self.hold_tool_changes = stops, hold
 
     def _move(self, m: Rapid | Linear | ArcXY) -> None:
         end = (m.x, m.y, m.z)

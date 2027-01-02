@@ -32,6 +32,7 @@ teile                Liste: "datei", "achse" ("" = fest, "x", "y", "z"),
                      die Y-Achse trägt Z mit. "rolle" (frei): frame, x, y,
                      z, spindle oder sensor = Feld in „Maschine bauen“;
                      an sensor hält die Simulation den Fräser an.
+                     "faktor" (frei): eigener Maßstab für diese Datei.
 werkzeugspitze       Unterkante der Spannzange in der gezeichneten
                      Stellung (mm, nach faktor und drehung_z). Die
                      Fräserspitze liegt um die Ausspannlänge des

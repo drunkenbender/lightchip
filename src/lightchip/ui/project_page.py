@@ -291,6 +291,7 @@ class ProjectPage(QWidget):
         machine_id = str(self.machine_combo.currentData())
         if machine_id != self.project.machine:
             self.project.machine = machine_id
+            self.store.remember_machine(machine_id)
             self.machine_changed.emit()
         self._show_machine()
 
@@ -315,6 +316,9 @@ class ProjectPage(QWidget):
     def finish_edit(self, dialog: MachineDialog, accepted: bool) -> None:
         """Ergebnis des Maschinen-Dialogs übernehmen."""
         machine = dialog.machine()
+        if not accepted and dialog.built and self.ask_use_model(dialog.built):
+            # Nur das Modell übernehmen, alles andere im Fenster gilt als abgebrochen
+            machine, accepted = dialog.machine_with_model(), True
         if accepted:
             previous = self.project.machine
             if dialog.saved_as:
@@ -326,8 +330,15 @@ class ProjectPage(QWidget):
                 QMessageBox.warning(self, texts.TITLE_ERROR,
                                     texts.MACHINE_NOT_SAVED.format(error=exc))
                 return
+            self.store.remember_machine(self.project.machine)
         if dialog.built:
             self.model_built.emit(accepted and machine.model == dialog.built)
+
+    def ask_use_model(self, model: str) -> bool:
+        """Gebautes Modell trotz „Abbrechen“ benutzen? (Tests ersetzen das)"""
+        text = texts.BUILD_USE.format(model=model, name=self.machine().name)
+        return (QMessageBox.question(self, texts.BUILD_TITLE, text)
+                == QMessageBox.StandardButton.Yes)
 
     def save_machine(self, machine: Machine) -> None:
         """Maschine speichern (Benutzerordner) und anzeigen."""

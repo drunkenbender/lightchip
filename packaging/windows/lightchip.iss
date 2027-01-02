@@ -1,15 +1,17 @@
 ; Inno-Setup-Skript für den Windows-Installer von Lightchip (M9.1).
 ;
 ; Bauen (nach PyInstaller, siehe .github/workflows/tests.yml):
-;   iscc /DAppVersion=0.9.32 /DSourceDir=..\..\dist\Lightchip packaging\windows\lightchip.iss
+;   iscc /DAppVersion=0.9.33 /DSourceDir=..\..\dist\Lightchip packaging\windows\lightchip.iss
 ;
-; Der Installer braucht keine Administratorrechte: Standard ist „nur für mich“
-; (Ordner %LOCALAPPDATA%\Programs\Lightchip). Mit Adminrechten kann man im
-; Dialog „für alle Benutzer“ wählen (C:\Program Files\Lightchip).
-; Leise Installation: Lightchip-Setup.exe /VERYSILENT /CURRENTUSER
+; Standard: für alle Benutzer in C:\Program Files\Lightchip (UAC erforderlich).
+; Alternative: „nur für mich“, %LOCALAPPDATA%\Programs\Lightchip.
+; Leise Installation: Lightchip-Setup.exe /VERYSILENT /ALLUSERS oder /CURRENTUSER.
+; Bis 0.9.32 war „nur für mich“ der Standard. Eine solche Installation wird beim
+; Installieren für alle Benutzer entfernt, sonst gäbe es zwei, und Projekte
+; öffneten weiter die alte. Benutzerdaten bleiben immer stehen.
 
 #ifndef AppVersion
-  #define AppVersion "0.9.32"
+  #define AppVersion "0.9.33"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\dist\Lightchip"
@@ -25,8 +27,10 @@ DefaultDirName={autopf}\Lightchip
 DefaultGroupName=Lightchip
 DisableProgramGroupPage=yes
 UsePreviousGroup=no
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog commandline
+; Sonst bliebe eine vorhandene Installation „nur für mich“ ohne Nachfrage dabei.
+UsePreviousPrivileges=no
 ChangesAssociations=yes
 OutputDir=..\..\dist
 OutputBaseFilename=Lightchip-Setup
@@ -63,14 +67,21 @@ Root: HKA; Subkey: "Software\Classes\Lightchip.Projekt\DefaultIcon"; ValueType: 
 Root: HKA; Subkey: "Software\Classes\Lightchip.Projekt\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Lightchip.exe"" ""%1"""
 
 [Run]
+; Alte Installation „nur für mich“ entfernt das Programm selbst, als angemeldeter Benutzer
+; ohne erhöhte Rechte. Das Setup startet nie etwas, dessen Pfad aus einem Benutzerkonto kommt.
+Filename: "{app}\Lightchip.exe"; Parameters: "--alte-version-entfernen"; StatusMsg: "Ältere Version wird entfernt …"; Flags: runasoriginaluser; Check: IsAdminInstallMode
 Filename: "{app}\Lightchip.exe"; Description: "{cm:LaunchProgram,Lightchip}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-{ Bis 0.9.31 hieß das Programm OpenMill und lag in einem eigenen Ordner. Die alte
-  Installation wird vor dem Kopieren mit ihrem eigenen Deinstallierer entfernt.
-  Einstellungen und Werkzeuge liegen im Benutzerordner und bleiben dabei stehen. }
+{ OpenMill (so hieß das Programm bis 0.9.31) mit seinem eigenen Deinstallierer
+  entfernen. Einstellungen und Werkzeuge liegen im Benutzerordner und bleiben.
+  Im Modus „für alle Benutzer“ zählt hier nur HKLM: Was im Benutzerkonto steht,
+  darf nicht mit erhöhten Rechten laufen (siehe [Run] und old_install.py). }
 const
-  OldKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}_is1';
+  Uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\';
+  OldId = '{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}_is1';
+  OwnId = '{C0E3B7A4-52D9-4F6E-8A1B-7D94E26F3C58}_is1';
+  ShellFolders = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders';
 
 var
   OldDesktopIcon: Boolean;
@@ -85,7 +96,7 @@ var
   Command: String;
   Code, I: Integer;
 begin
-  if not RegQueryStringValue(Root, OldKey, 'UninstallString', Command) then
+  if not RegQueryStringValue(Root, Uninstall + OldId, 'UninstallString', Command) then
     Exit;
   Command := RemoveQuotes(Command);
   if not FileExists(Command) then
@@ -100,9 +111,31 @@ begin
   { Der Deinstallierer arbeitet aus einer Kopie weiter: auf sein Ende warten }
   for I := 1 to 120 do
   begin
-    if not RegKeyExists(Root, OldKey) and not FileExists(Command) then
+    if not RegKeyExists(Root, Uninstall + OldId) and not FileExists(Command) then
       Break;
     Sleep(250);
+  end;
+end;
+
+{ Hatte der Benutzer ein Symbol auf dem Desktop? Nur nachsehen, nichts starten. }
+function UserHadIcon: Boolean;
+var
+  Desktop: String;
+begin
+  Result := (RegKeyExists(HKCU, Uninstall + OldId) or RegKeyExists(HKCU, Uninstall + OwnId))
+    and RegQueryStringValue(HKCU, ShellFolders, 'Desktop', Desktop)
+    and FileExists(AddBackslash(Desktop) + 'Lightchip.lnk');
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if not IsAdminInstallMode and RegKeyExists(HKLM64, Uninstall + OwnId) then
+  begin
+    SuppressibleMsgBox('Lightchip ist auf diesem PC schon für alle Benutzer installiert. '
+      + 'Bitte das Setup neu starten und „Für alle Benutzer installieren“ wählen.',
+      mbError, MB_OK, IDOK);
+    Result := False;
   end;
 end;
 
@@ -110,10 +143,10 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
   begin
-    OldDesktopIcon :=
-      (RegKeyExists(HKCU, OldKey) and FileExists(ExpandConstant('{userdesktop}\Lightchip.lnk'))) or
-      (RegKeyExists(HKLM, OldKey) and FileExists(ExpandConstant('{commondesktop}\Lightchip.lnk')));
-    RemoveOld(HKCU);
+    OldDesktopIcon := UserHadIcon or (RegKeyExists(HKLM, Uninstall + OldId)
+      and FileExists(ExpandConstant('{commondesktop}\Lightchip.lnk')));
+    if not IsAdminInstallMode then
+      RemoveOld(HKCU);
     RemoveOld(HKLM);
   end;
 end;

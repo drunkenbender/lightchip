@@ -7,9 +7,12 @@ Ausrichten richtig.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -55,8 +58,8 @@ class BuildMachineDialog(QDialog):
         self.store = store
         self.built = ""
         self.result_check = PlanCheck()
-        self._folder = ""
-        """Zuletzt benutzter Ordner der Dateiauswahl."""
+        self._folder = str(store.parts_dir) if store.parts_dir.is_dir() else ""
+        """Zuletzt benutzter Ordner der Dateiauswahl, am Anfang „Maschinenbauteile“."""
         self._meshes: dict[Path, np.ndarray] = {}
         self.files: dict[str, list[PartFile]] = {r.key: [] for r in ROLES}
 
@@ -119,6 +122,11 @@ class BuildMachineDialog(QDialog):
         clear = self.buttons.addButton(texts.BUILD_CLEAR,
                                        QDialogButtonBox.ButtonRole.ResetRole)
         clear.clicked.connect(self.clear)
+        folder = self.buttons.addButton(texts.BUILD_FOLDER,
+                                        QDialogButtonBox.ButtonRole.ResetRole)
+        folder.setObjectName("build_folder")
+        folder.setToolTip(texts.BUILD_FOLDER_TIP)
+        folder.clicked.connect(self.open_folder)
         self.buttons.accepted.connect(self.build)
         self.buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -164,6 +172,11 @@ class BuildMachineDialog(QDialog):
         self.table_z.setValue(plan.table_z)
 
     # --- Dateien ----------------------------------------------------------------
+    def open_folder(self) -> None:
+        """Ordner „Maschinenbauteile“ im Dateimanager öffnen."""
+        self.store.parts_dir.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.store.parts_dir)))
+
     def choose(self, role: str) -> None:
         """STL-Dateien für eine Baugruppe wählen."""
         names, _ = QFileDialog.getOpenFileNames(
@@ -181,8 +194,42 @@ class BuildMachineDialog(QDialog):
         except (OSError, DataFileError) as exc:
             QMessageBox.warning(self, texts.TITLE_ERROR, str(exc))
             return
-        self.files[role] = [PartFile(role, p) for p in paths]
+        factor = self._other_unit(role, paths)
+        self.files[role] = [PartFile(role, p, factor=factor) for p in paths]
         self._refresh()
+
+    def _size(self, files: list[PartFile], factor: float) -> float:
+        """Größte Ausdehnung der Dateien zusammen (mm)."""
+        plan = Plan(tuple(files), factor)
+        return max(check_plan(plan, self._meshes).size)
+
+    def _other_unit(self, role: str, paths: list[Path]) -> float | None:
+        """Eigener Maßstab, wenn die Dateien offenbar eine andere Einheit haben.
+
+        Beim Tausch eines Teils passt die eingestellte Einheit nur zu den bisherigen
+        Dateien. Ist das neue Teil mehr als viermal so groß oder klein wie das alte
+        und passt eine andere Einheit besser, wird gefragt.
+        """
+        current = float(self.unit.currentData())
+        old = self._size(self.files[role], current)
+        new = [PartFile(role, p) for p in paths]
+        size = self._size(new, current)
+        if old <= 0 or size <= 0 or 0.25 <= size / old <= 4:
+            return None
+        title, factor = min(texts.BUILD_UNITS,
+                            key=lambda u: abs(math.log(size / current * u[1] / old)))
+        if factor == current:
+            return None
+        better = size / current * factor
+        question = texts.BUILD_UNIT_ASK.format(
+            name=", ".join(p.name for p in paths), current=self.unit.currentText(), size=size,
+            old=old, better=title, new=better)
+        return factor if self.ask_unit(question) else None
+
+    def ask_unit(self, question: str) -> bool:
+        """Andere Einheit für diese Dateien nehmen? (Tests ersetzen das)"""
+        return (QMessageBox.question(self, texts.BUILD_TITLE, question)
+                == QMessageBox.StandardButton.Yes)
 
     def clear(self) -> None:
         """Von vorn anfangen: keine Dateien, Vorgabewerte."""
@@ -200,7 +247,7 @@ class BuildMachineDialog(QDialog):
 
     def _refresh(self) -> None:
         for key, files in self.files.items():
-            names = ", ".join(f.path.name for f in files)
+            names = ", ".join(f.path.name + self._unit_note(f) for f in files)
             self.shown[key].setText(names)
             self.shown[key].setToolTip("\n".join(str(f.path) for f in files))
             self.remove[key].setEnabled(bool(files))
@@ -224,11 +271,23 @@ class BuildMachineDialog(QDialog):
             warnings.append(texts.BUILD_WARN_SMALL)
         if max(check.size) > BIG:
             warnings.append(texts.BUILD_WARN_BIG)
+        if self.files["frame"]:
+            frame = self._size(self.files["frame"], plan.factor)
+            warnings += [texts.BUILD_WARN_PART.format(part=texts.BUILD_ROLES[key])
+                         for key, files in self.files.items()
+                         if files and self._size(files, plan.factor) > 1.5 * frame]
         if not check.spindle_centered:
             warnings.append(texts.BUILD_WARN_SPINDLE)
         if not check.table_ahead:
             warnings.append(texts.BUILD_WARN_TABLE)
         self.warning.setText("\n".join(warnings))
+
+    def _unit_note(self, file: PartFile) -> str:
+        """Zusatz hinter dem Dateinamen, wenn die Datei eine eigene Einheit hat."""
+        if file.factor is None:
+            return ""
+        names = {factor: title for title, factor in texts.BUILD_UNITS}
+        return f" ({names.get(file.factor, texts.BUILD_UNIT_OTHER.format(factor=file.factor))})"
 
     # --- Bauen --------------------------------------------------------------------
     def ask_replace(self, name: str) -> bool:

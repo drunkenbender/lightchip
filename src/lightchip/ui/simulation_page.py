@@ -19,6 +19,7 @@ from pathlib import Path
 from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -37,18 +38,21 @@ from PySide6.QtWidgets import (
 
 from lightchip.cam.machine import Machine
 from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Rapid, ToolChange
 from lightchip.cam.tools import Tool
 from lightchip.core.vec import Vec2
 from lightchip.sim.checks import (
     DEFAULT_RAPID,
     TOOL_CHANGE_SECONDS,
     CheckWarning,
+    capped,
     check,
     format_duration,
     runtime,
 )
 from lightchip.sim.gcode_reader import Program, parse
-from lightchip.sim.heightmap import Simulator
+from lightchip.sim.heightmap import FALLBACK_TOOL, Simulator
+from lightchip.sim.machine_checks import COLLISION, INCOMPLETE
 from lightchip.ui import texts
 from lightchip.ui.icons import icon
 from lightchip.ui.sim_view import SimView
@@ -71,7 +75,9 @@ class SimulationPage(QWidget):
     message = Signal(str)
     project_requested = Signal()
     rewound = Signal()
-    """„Zum Anfang“ gedrückt: Hauptfenster stellt die Maschine an den Parkpunkt."""
+    """Anfang des Programms: Hauptfenster stellt die Maschine an den Parkpunkt."""
+    interrupted = Signal()
+    """Angehalten, während die Maschine zum Wechselpunkt oder zurück fährt."""
     collision_found = Signal(str)
     """Die Simulation hat wegen einer Kollision angehalten (Meldung)."""
     """„Bearbeitungen simulieren“ gedrückt: Hauptfenster liefert den G-Code."""
@@ -184,6 +190,11 @@ class SimulationPage(QWidget):
         self.tolerance.setCurrentIndex(TOLERANCES.index(0.25))
         self.tolerance.setToolTip(texts.SIM_TOLERANCE_TIP)
         self.tolerance.currentIndexChanged.connect(lambda _i: self._reload())
+        self.stop_box = QCheckBox(texts.SIM_STOP)
+        self.stop_box.setObjectName("sim_stop")
+        self.stop_box.setToolTip(texts.SIM_STOP_TIP)
+        self.stop_box.setChecked(True)
+        self.stop_box.toggled.connect(lambda _on: self._set_stops())
         self.alpha: dict[str, QSlider] = {}
         alpha_box = QGroupBox(texts.SIM_TRANSPARENCY)
         form = QFormLayout(alpha_box)
@@ -234,6 +245,7 @@ class SimulationPage(QWidget):
         speed_form = QFormLayout()
         speed_form.addRow(texts.SIM_SPEED, self.speed)
         speed_form.addRow(texts.SIM_TOLERANCE, self.tolerance)
+        speed_form.addRow(self.stop_box)
         side.addLayout(speed_form)
         side.addWidget(alpha_box)
         side.addWidget(self.runtime_label)
@@ -243,8 +255,11 @@ class SimulationPage(QWidget):
         side.addWidget(safety)
 
         self._last: tuple[str, str | None] | None = None
-        self.collision_check: Callable[[], str] | None = None
-        """Liefert eine Meldung, wenn gerade etwas anstößt (setzt das Hauptfenster)."""
+        self.machine_check: Callable[[], list[CheckWarning]] | None = None
+        """Prüft das Programm gegen Maschine und Spannmittel (setzt das Hauptfenster)."""
+        self.crashes: list[CheckWarning] = []
+        """Alle Kollisionen des Programms; dort hält das Abspielen an."""
+        self._program_warnings: list[CheckWarning] = []
         self.machine_pos: Callable[[tuple[float, float, float]],
                                    tuple[float, float, float] | None] | None = None
         """Werkzeuglage (Werkstück) → Maschinenlage, None ohne Maschine (Hauptfenster)."""
@@ -281,7 +296,14 @@ class SimulationPage(QWidget):
         machine = self.machine_source()
         self.sim = Simulator(self.program.moves, stock, tools, self.cell())
         self.sim.step(len(self.program.moves) + 1)
-        self.warnings = check(self.program.moves, machine, tools, stock, self.sim)
+        found = check(self.program.moves, machine, tools, stock, self.sim)
+        read = [CheckWarning("read", texts.SIM_READ_LINE.format(line=w.line, text=w.text))
+                for w in self.program.warnings]
+        if self.program.skipped:
+            read.insert(0, CheckWarning(INCOMPLETE, texts.SIM_READ_INCOMPLETE.format(
+                count=self.program.skipped)))
+        self._program_warnings = [*capped(read), *found]
+        self.refresh_machine_checks()
         self._show_runtime(machine)
         notes: list[str] = []
         if self.sim.unknown_tools:
@@ -297,7 +319,6 @@ class SimulationPage(QWidget):
             notes.append(texts.SIM_EMPTY)
         self.notes.setText("\n".join(notes))
         self.notes.setVisible(bool(notes))
-        self._fill_checks()
         self.view.set_moves(self.program.moves)
         self.view.mark = None
         self.view._fitted = False
@@ -384,9 +405,10 @@ class SimulationPage(QWidget):
 
     def set_machine_shown(self, on: bool) -> None:
         self._machine_shown = on
+        self.refresh_machine_checks()
         self._update_controls()
 
-    def _show_position(self) -> None:
+    def _show_position(self, spindle: bool = True) -> None:
         self._update_controls()
         if self.sim is None:
             return
@@ -400,8 +422,10 @@ class SimulationPage(QWidget):
             self.line_label.setText(texts.SIM_LINE.format(line=n, text=text.strip()))
         else:
             self.line_label.setText("")
-        self.view.set_position(idx, self.sim.pos, self.sim.tool.diameter / 2)
-        self._show_spindle()
+        tool = self.current_tool()
+        self.view.set_position(idx, self.sim.pos, tool.diameter / 2 if tool is not None else 0.0)
+        if spindle:
+            self._show_spindle()
         if not self._seeking:
             self._seeking = True
             self.position.setValue(idx)
@@ -449,7 +473,7 @@ class SimulationPage(QWidget):
                 self.view3d.set_heightmap(self.sim.hm)
             if self.solid is not None:
                 self.solid.set_heightmap(self.sim.hm)
-                self.solid.set_tool(self.sim.tool, self.sim.pos)
+                self.solid.set_tool(self.current_tool(), self.sim.pos)
         self._show_position()
 
     def rewind(self) -> None:
@@ -467,16 +491,62 @@ class SimulationPage(QWidget):
         """Maschinenlage anzeigen, solange das Programm noch nicht läuft."""
         self.spindle_label.setText(texts.SIM_SPINDLE_MACHINE.format(x=pos[0], y=pos[1], z=pos[2]))
 
+    def current_tool(self) -> Tool | None:
+        """Werkzeug in der Spindel. Vor dem ersten Werkzeugwechsel ist noch keins
+        bekannt: dann das erste der Bibliothek, wie im Bild."""
+        sim = self.sim
+        if sim is not None and (sim.tool is not FALLBACK_TOOL or sim.unknown_tools):
+            return sim.tool
+        return next(iter(self.tools_source().values()), None)
+
+    def refresh_machine_checks(self) -> None:
+        """Kollisionen neu rechnen (Programm, Spannmittel, Nullpunkt oder Maschine neu)."""
+        found = (self.machine_check() if self.machine_check is not None and self.program.moves
+                 else [])
+        self.crashes = [w for w in found if w.kind == COLLISION]
+        self.warnings = [*capped(found), *self._program_warnings]
+        self._set_stops()
+        self._fill_checks()
+
+    def _set_stops(self) -> None:
+        if self.sim is not None:
+            self.sim.stops = ({w.index: w.fraction for w in self.crashes}
+                              if self.stop_box.isChecked() else {})
+
+    def _report_crash(self, index: int) -> None:
+        for w in self.crashes:
+            if w.index == index:
+                self.collision_found.emit(texts.MSG_SIM_COLLISION.format(text=w.text))
+
+    def pause(self) -> None:
+        """Ablauf anhalten; ein wartender Werkzeugwechsel darf nicht fortsetzen."""
+        self.timer.stop()
+        waiting, self._waiting = self._waiting, False
+        self._set_playing(False)
+        if waiting:
+            self.interrupted.emit()
+
+    def insert_tool(self) -> None:
+        """Werkzeug am Wechselpunkt eingesetzt: gleich zeigen, nicht erst nach der Anfahrt.
+
+        Die Maschine bleibt dabei stehen, wo sie ist.
+        """
+        if self.sim is None or self.sim.pending_tool_change is None:
+            return
+        self.sim.take_tool_change()
+        if self.solid is not None:
+            self.solid.set_tool(self.current_tool(), self.sim.pos)
+        self._show_position(spindle=False)
+
     def toggle_play(self) -> None:
         if self.timer.isActive() or self._waiting:
-            self.timer.stop()
-            self._waiting = False
-            self._set_playing(False)
+            self.pause()
             return
         if self.sim is not None and self.sim.done:
             self.sim.reset()
         if self.sim is not None:
             self.sim.hold_tool_changes = self.sequence is not None
+            self.sim.resume()
         self._resume()
 
     def _resume(self) -> None:
@@ -491,12 +561,14 @@ class SimulationPage(QWidget):
         self.timer.stop()
         self._waiting = True
         sim = self.sim
+        change = sim.pending_tool_change if sim is not None else None
 
         def go_on() -> None:
             if not self._waiting:
                 return  # inzwischen angehalten
             if event == "tool" and sim is not None:
-                sim.take_tool_change()
+                if change is not None and sim.pending_tool_change is change:
+                    sim.take_tool_change()  # noch nicht durch insert_tool geschehen
                 self._redraw()
             self._resume()
 
@@ -507,18 +579,48 @@ class SimulationPage(QWidget):
         self.sequence(event, tool, go_on if event == "tool" else finished)
 
     def single_step(self) -> None:
-        self.timer.stop()
-        self._set_playing(False)
-        if self.sim is not None:
-            self.sim.step(1)
+        self.pause()
+        sim = self.sim
+        if sim is not None:
+            change = self._next_tool_change()
+            if change is None:
+                sim.step(1)
+            else:
+                sim.run_to(change + 1)  # das neue Werkzeug ist ein eigener Schritt
         self._redraw()
+        self._place_machine()
+
+    def _next_tool_change(self) -> int | None:
+        """Index des Werkzeugwechsels, wenn er vor der nächsten Bewegung kommt."""
+        sim = self.sim
+        if sim is None or sim.rest or sim.halted is not None:
+            return None
+        for k in range(sim.index, len(sim.moves)):
+            if isinstance(sim.moves[k], ToolChange):
+                return k
+            if isinstance(sim.moves[k], (Rapid, Linear, ArcXY, Jump)):
+                return None
+        return None
+
+    def _place_machine(self) -> None:
+        """Nach einem Sprung im Programm: Maschine ans Werkzeug stellen.
+
+        Vor der ersten Bewegung ist der Ort des Werkzeugs unbekannt. Dann steht die
+        Maschine am Parkpunkt und nicht im Nullpunkt auf dem Tisch.
+        """
+        if self.sim is None:
+            return
+        if self.sim.pos is None:
+            self.rewound.emit()
+        elif self.solid is not None:
+            self.solid.set_machine_pos(None)
 
     def to_end(self) -> None:
-        self.timer.stop()
-        self._set_playing(False)
+        self.pause()
         if self.sim is not None:
             self.sim.step(len(self.program.moves) + 1)
         self._redraw()
+        self._place_machine()
 
     def mm_per_tick(self) -> float:
         """Weglänge je Takt: Tempo 1 → 0,5 mm, Tempo 100 → etwa 2 m."""
@@ -545,28 +647,29 @@ class SimulationPage(QWidget):
         ticks = self.clock.restart() / TICK_MS if self.clock.isValid() else 1.0
         sim.advance(self.mm_per_tick() * min(max(ticks, 1.0), 10.0))
         self._redraw()
-        message = self.collision_check() if self.collision_check is not None else ""
-        if message:
-            # bei Kollision anhalten, Teile werden rot
+        if sim.halted is not None:  # Kollision: stehen bleiben, Teile sind rot
             self.timer.stop()
             self._set_playing(False)
-            self.collision_found.emit(message)
+            self._report_crash(sim.halted)
 
     def _seek(self, value: int) -> None:
         if self._seeking or self.sim is None:
             return
-        self.timer.stop()
-        self._set_playing(False)
+        self.pause()
         self.sim.run_to(value)
         self._redraw()
+        self._place_machine()
 
     def _check_clicked(self, item: QListWidgetItem) -> None:
         w = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(w, CheckWarning) or self.sim is None:
             return
-        self.timer.stop()
-        self._set_playing(False)
+        self.pause()
         if w.index >= 0:
-            self.sim.run_to(w.index + 1)
+            if w.kind == COLLISION:
+                self.sim.run_to_stop(w.index, w.fraction)
+            else:
+                self.sim.run_to(w.index + 1)
             self.view.mark = Vec2(w.x, w.y)
         self._redraw()
+        self._place_machine()

@@ -673,6 +673,9 @@ SIM_PAUSE = "Pause"
 SIM_STEP = "Einzelschritt"
 SIM_RESET = "Zum Anfang, Spindel an den Parkpunkt"
 SIM_TO_END = "Bis Ende"
+SIM_STOP = "Bei Kollision anhalten"
+SIM_STOP_TIP = ("Abspielen hält an jeder Kollision an, auch wenn Maschine oder Spannmittel "
+                "ausgeblendet sind. Ausgeschaltet läuft es durch; die Prüfliste bleibt gleich.")
 SIM_TOLERANCE = "Toleranz"
 SIM_TOLERANCE_TIP = "Rastergröße der Simulation: fein = genauer, aber langsamer."
 SIM_TRANSPARENCY = "Transparenz"
@@ -857,6 +860,13 @@ JOG_ZERO_Z_TIP = ("Z liegt immer auf der Oberseite des Werkstücks; das Werkstü
 JOG_REF = "Referenz"
 JOG_REF_TIP = ("Wie die Referenzfahrt an der Maschine: X 0, Y 0, Z ganz oben (124). "
                "Bei Z 0 ragt ein eingespannter Fräser in den Tisch.")
+SIM_READ_LINE = "Zeile {line}: {text}"
+SIM_READ_INCOMPLETE = (
+    "Programm nicht vollständig gelesen: {count} Bewegung(en) fehlen. Materialabtrag und "
+    "Kollisionsprüfung sind unvollständig."
+)
+SIM_MODEL_ERROR = "Maschinenmodell nicht prüfbar: {error}"
+MSG_SIM_COLLISION = "{text} Angehalten, weiter mit „Start“."
 MSG_COLLISION = ("Kollision! {parts} – Maschine bei X {x:.1f} Y {y:.1f} Z {z:.1f}. "
                  "Angehalten, betroffene Teile sind rot.")
 JOG_NEED_MODEL = "Erst im Reiter Simulation „Maschine sichtbar“ einschalten."
@@ -891,6 +901,15 @@ BUILD_LOAD_TIP = "Eine oder mehrere STL-Dateien wählen (Strg gedrückt halten)"
 BUILD_REMOVE = "Entfernen"
 BUILD_CLEAR = "Alle leeren"
 BUILD_FILTER = "3D-Dateien (*.stl *.STL)"
+BUILD_FOLDER = "Ordner öffnen"
+BUILD_FOLDER_TIP = ("Ordner „Maschinenbauteile“ für eigene STL-Dateien, gern mit einem "
+                    "Unterordner je Maschine. Er gilt für alle Benutzer dieses PCs.")
+BUILD_UNIT_ASK = ("„{name}“ wäre in {current} {size:.0f} mm groß, das bisherige Teil ist "
+                  "{old:.0f} mm groß. Ist die Datei in {better} gezeichnet ({new:.0f} mm)?")
+BUILD_WARN_PART = "⚠ {part} ist größer als das Maschinengestell. Stimmt die Einheit?"
+BUILD_USE = ("Das 3D-Modell „{model}“ ist gespeichert, das Fenster „Maschine“ wurde aber "
+             "abgebrochen. Soll die Maschine „{name}“ das neue Modell benutzen?\n\n"
+             "Andere Änderungen aus dem Fenster werden nicht übernommen.")
 BUILD_UNIT = "Einheit der Dateien"
 BUILD_UNITS = (("Millimeter", 1.0), ("Zentimeter", 10.0), ("Meter", 1000.0), ("Zoll", 25.4))
 BUILD_UNIT_OTHER = "Faktor {factor:g}"

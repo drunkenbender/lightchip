@@ -20,3 +20,4 @@ def test_core_has_no_qt_import() -> None:
             text = path.read_text(encoding="utf-8")
             assert "PySide6" not in text, f"Qt-Import in {path}"
             assert "PyQt" not in text, f"Qt-Import in {path}"
+            assert "lightchip.ui" not in text, f"UI-Abhängigkeit in {path}"

@@ -28,7 +28,8 @@ Dabei gilt:
 
 ## Installer
 
-Auf `main` entstehen Installer und Release von selbst. Auf anderen Branches gibt
+Auf `main` entstehen Installer und Release von selbst, wenn die Versionsnummer neu
+ist; veröffentlichte Versionen werden nie ersetzt. Auf anderen Branches gibt
 es sie auf Wunsch: unter **Actions → Tests → Run workflow** den Branch wählen oder
 `[testversion]` in die letzte Commit-Nachricht schreiben.
 

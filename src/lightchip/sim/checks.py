@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from lightchip.cam.machine import Machine
 from lightchip.cam.stock import Stock
-from lightchip.cam.toolpath import ArcXY, Linear, Move, Rapid, Spindle, ToolChange
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Move, Rapid, Spindle, ToolChange
 from lightchip.cam.tools import Tool
 from lightchip.sim.heightmap import Simulator
 
@@ -40,10 +40,34 @@ class CheckWarning:
     x: float = 0.0
     y: float = 0.0
     z: float = 0.0
+    fraction: float = 1.0
+    """Anteil der Bewegung bis zu dieser Stelle (1 = am Ende)."""
+    source: str = ""
+    """Worauf eine Kollision beruht: ``setup`` (Fräser, Tisch, Spannmittel, gilt für jede
+    Maschine), ``machine`` (Modell der gewählten Maschine), ``substitute`` (Ersatzmodell)."""
 
 
 def _fmt(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def _arc_extrema(start: tuple[float, float, float], m: ArcXY
+                 ) -> list[tuple[float, float, float]]:
+    """Exakte XY-Extrema eines Kreisbogens, einschließlich Vollkreis."""
+    cx, cy = start[0] + m.i, start[1] + m.j
+    radius = math.hypot(m.i, m.j)
+    a0 = math.atan2(start[1] - cy, start[0] - cx)
+    a1 = math.atan2(m.y - cy, m.x - cx)
+    length = ((a0 - a1) if m.cw else (a1 - a0)) % math.tau
+    if length <= 1e-9 or math.tau - length <= 1e-9:
+        length = math.tau
+    points = []
+    for angle in (0.0, math.pi / 2, math.pi, 3 * math.pi / 2):
+        delta = ((a0 - angle) if m.cw else (angle - a0)) % math.tau
+        if delta <= length + 1e-9:
+            z = start[2] + (m.z - start[2]) * delta / length
+            points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle), z))
+    return points
 
 
 def _arc_length(start: tuple[float, float, float], m: ArcXY) -> float:
@@ -93,6 +117,8 @@ def runtime(moves: list[Move], machine: Machine | None = None) -> Runtime:
             if tool is not None and m.tool != tool:
                 changes += 1
             tool = m.tool
+        elif isinstance(m, Jump):
+            pos = (m.x, m.y, m.z)
         elif isinstance(m, (Rapid, Linear, ArcXY)):
             length = move_length(pos, m)
             if isinstance(m, Rapid):
@@ -162,11 +188,21 @@ def check(
                     *(pos or (0.0, 0.0, 0.0)),
                 ))
             continue
+        if isinstance(m, Jump):
+            pos = (m.x, m.y, m.z)
+            if m.known:
+                lo = [min(a, b) for a, b in zip(lo, pos, strict=True)]
+                hi = [max(a, b) for a, b in zip(hi, pos, strict=True)]
+            continue
         if not isinstance(m, (Rapid, Linear, ArcXY)):
             continue
-        for k, v in enumerate((m.x, m.y, m.z)):
-            lo[k] = min(lo[k], v)
-            hi[k] = max(hi[k], v)
+        bounds = [(m.x, m.y, m.z)]
+        if isinstance(m, ArcXY) and pos is not None:
+            bounds.extend(_arc_extrema(pos, m))
+        for point in bounds:
+            for k, v in enumerate(point):
+                lo[k] = min(lo[k], v)
+                hi[k] = max(hi[k], v)
         if pos is None:
             pos = (m.x, m.y, m.z)
             continue
@@ -223,7 +259,23 @@ def check(
     out.sort(key=lambda w: w.index)
     for kind, n in counts.items():
         if n > MAX_PER_KIND:
-            out.append(CheckWarning(kind, f"… und {n - MAX_PER_KIND} weitere gleiche Meldungen."))
+            out.append(_more(kind, n - MAX_PER_KIND))
+    return out
+
+
+def _more(kind: str, count: int) -> CheckWarning:
+    return CheckWarning(kind, f"… und {count} weitere gleiche Meldungen.")
+
+
+def capped(warnings: list[CheckWarning]) -> list[CheckWarning]:
+    """Gleichartige Meldungen ab der 21. zusammenfassen."""
+    out: list[CheckWarning] = []
+    counts: dict[str, int] = {}
+    for w in warnings:
+        counts[w.kind] = counts.get(w.kind, 0) + 1
+        if counts[w.kind] <= MAX_PER_KIND:
+            out.append(w)
+    out.extend(_more(k, n - MAX_PER_KIND) for k, n in counts.items() if n > MAX_PER_KIND)
     return out
 
 

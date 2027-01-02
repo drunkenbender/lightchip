@@ -17,6 +17,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -72,10 +73,49 @@ class Part:
     mesh: np.ndarray = field(repr=False, compare=False)
     role: str = ""
 
-    @property
+    @cached_property
     def zmin(self) -> float:
         """Unterste Stelle der Baugruppe (gezeichnete Stellung)."""
         return float(self.mesh[:, 2].min()) if len(self.mesh) else 0.0
+
+    @cached_property
+    def box(self) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+        """Kleinste und größte Ecke (gezeichnete Stellung), nur mit Dreiecken."""
+        lo, hi = self.mesh[:, :3].min(axis=0), self.mesh[:, :3].max(axis=0)
+        return ((float(lo[0]), float(lo[1]), float(lo[2])),
+                (float(hi[0]), float(hi[1]), float(hi[2])))
+
+
+Point = tuple[float, float, float]
+Box = tuple[Point, Point]
+
+
+@dataclass(frozen=True)
+class Contact:
+    """Berührung auf einer Strecke, Anfang und Ende als Anteil 0 … 1."""
+
+    part: str
+    other: str
+    enter: float
+    leave: float
+
+
+def _inside(start: Point, end: Point, lower: Point, upper: Point) -> tuple[float, float] | None:
+    """Anteil (von, bis) der Strecke im offenen Quader, None = geht vorbei."""
+    enter, leave = 0.0, 1.0
+    for a, b, lo, hi in zip(start, end, lower, upper, strict=True):
+        if lo >= hi:
+            return None
+        d = b - a
+        if abs(d) < 1e-12:
+            if not lo < a < hi:
+                return None
+        else:
+            t0, t1 = sorted(((lo - a) / d, (hi - a) / d))
+            enter, leave = max(enter, t0), min(leave, t1)
+            if enter >= leave:
+                return None
+    return enter, leave
 
 
 @dataclass(frozen=True)
@@ -102,27 +142,42 @@ class MachineModel:
         (Quader in Werkstückkoordinaten).
         Das Rohteil zählt nicht – dort soll der Fräser ja schneiden.
         """
-        hits: list[tuple[str, str]] = []
-        mz = pos[2]
-        tip_model = self.tip[2] + mz - stickout
-        if stickout > 0 and tip_model < self.table_z - COLLISION_TOL:
-            hits.append((TOOL_PART, TABLE))
+        return [(c.part, c.other)
+                for c in self.contacts(pos, pos, zero, stickout, radius, fixtures)]
+
+    def contacts(self, start: Point, end: Point, zero: Point, stickout: float = 0.0,
+                 radius: float = 0.0, fixtures: Sequence[tuple[str, Box]] = ()) -> list[Contact]:
+        """Wie :meth:`collisions`, aber für die ganze Strecke von ``start`` bis ``end``.
+
+        Spannmittel und Sensor sind Quader, kein Vergleich der STL-Flächen.
+        """
+        out: list[Contact] = []
+        inf = math.inf
+
+        def test(part: str, other: str, offset: Point, lower: Point, upper: Point) -> None:
+            a = (start[0] + offset[0], start[1] + offset[1], start[2] + offset[2])
+            b = (end[0] + offset[0], end[1] + offset[1], end[2] + offset[2])
+            span = _inside(a, b, lower, upper)
+            if span is not None:
+                out.append(Contact(part, other, *span))
+
+        below: tuple[Point, Point] = ((-inf, -inf, -inf), (inf, inf, self.table_z - COLLISION_TOL))
+        tip = (self.tip[0], self.tip[1], self.tip[2] - stickout)
+        if stickout > 0:
+            test(TOOL_PART, TABLE, tip, *below)
         for p in self.parts:
-            if p.axis == "z" and p.zmin + mz < self.table_z - COLLISION_TOL:
-                hits.append((p.name, TABLE))
+            if p.axis == "z":
+                test(p.name, TABLE, (0.0, 0.0, p.zmin), *below)
             if p.role == "sensor" and stickout > 0 and len(p.mesh):
-                lo, hi = p.mesh[:, :3].min(axis=0), p.mesh[:, :3].max(axis=0)
-                x, y = self.tip[0] + pos[0], self.tip[1] + pos[1]
-                if (lo[0] - radius < x < hi[0] + radius and lo[1] - radius < y < hi[1] + radius
-                        and tip_model < hi[2] - COLLISION_TOL and tip_model + stickout > lo[2]):
-                    hits.append((TOOL_PART, SENSOR))
-        if stickout > 0 and fixtures:
-            tx, ty, tz = self.machine_to_work(pos, zero)
-            for name, ((ax, ay, az), (bx, by, bz)) in fixtures:
-                if (ax - radius < tx < bx + radius and ay - radius < ty < by + radius
-                        and tz < bz - COLLISION_TOL and tz + stickout > az):
-                    hits.append((TOOL_PART, name))
-        return hits
+                lo, hi = p.box
+                test(TOOL_PART, SENSOR, tip, (lo[0] - radius, lo[1] - radius, lo[2] - stickout),
+                     (hi[0] + radius, hi[1] + radius, hi[2] - COLLISION_TOL))
+        if stickout > 0:
+            work = (-zero[0], -zero[1], -zero[2])
+            for name, (lo, hi) in fixtures:
+                test(TOOL_PART, name, work, (lo[0] - radius, lo[1] - radius, lo[2] - stickout),
+                     (hi[0] + radius, hi[1] + radius, hi[2] - COLLISION_TOL))
+        return out
 
     def work_zero_at(self, xy: tuple[float, float] | None, stock_thickness: float,
                      stickout: float = 0.0) -> tuple[float, float, float]:
@@ -252,7 +307,7 @@ def load_model(folder: Path) -> MachineModel:
         path = folder / name
         if not path.is_file():
             raise DataFileError(f"{folder.name}: Datei {name} fehlt.")
-        mesh = transform_mesh(read_stl(path), factor, rot)
+        mesh = transform_mesh(read_stl(path), float(item.get("faktor", factor)), rot)
         parts.append(Part(name, axis, _color(str(item.get("farbe", ""))), mesh,
                           str(item.get("rolle", ""))))
     zero = d.get("werkstueck_nullpunkt", [0, 0])
@@ -280,6 +335,8 @@ class PartFile:
     role: str
     path: Path
     color: str = ""
+    factor: float | None = None
+    """Eigener Maßstab nach mm, None = der des ganzen Bauplans."""
 
 
 @dataclass(frozen=True)
@@ -313,7 +370,8 @@ def check_plan(plan: Plan, meshes: dict[Path, np.ndarray]) -> PlanCheck:
     """Maße und Lage der Baugruppen; ``meshes`` = Inhalt der STL-Dateien."""
     boxes: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for f in plan.files:
-        pts = transform_mesh(meshes[f.path], plan.factor, plan.rot_z)[:, :3]
+        factor = plan.factor if f.factor is None else f.factor
+        pts = transform_mesh(meshes[f.path], factor, plan.rot_z)[:, :3]
         lo, hi = pts.min(axis=0), pts.max(axis=0)
         if f.role in boxes:
             lo = np.minimum(lo, boxes[f.role][0])
@@ -350,7 +408,8 @@ def read_plan(folder: Path) -> Plan:
         role = part.role
         if role not in keys:  # ältere Modelle ohne „rolle“
             role = "spindle" if part.name in spindles else part.axis or "frame"
-        files.append(PartFile(role, folder / part.name, str(item.get("farbe", ""))))
+        files.append(PartFile(role, folder / part.name, str(item.get("farbe", "")),
+                              float(item["faktor"]) if "faktor" in item else None))
     return Plan(tuple(files), float(d.get("faktor", 1.0)), float(d.get("drehung_z", 0.0)),
                 model.table_z)
 
@@ -368,7 +427,7 @@ def build_model(root: Path, name: str, plan: Plan) -> Path:
         raise DataFileError("Bitte mindestens eine STL-Datei laden.")
     meshes: dict[Path, np.ndarray] = {}
     content: list[tuple[str, bytes]] = []
-    items: list[dict[str, str]] = []
+    items: list[dict[str, str | float]] = []
     # Erst alles lesen: Quellen dürfen im selben Ordner liegen
     for role in ROLES:
         for k, f in enumerate(f for f in plan.files if f.role == role.key):
@@ -376,7 +435,8 @@ def build_model(root: Path, name: str, plan: Plan) -> Path:
             target = f"{role.stem}-{k + 1}.stl" if k else f"{role.stem}.stl"
             content.append((target, f.path.read_bytes()))
             items.append({"datei": target, "achse": role.axis, "farbe": f.color or role.color,
-                          "rolle": role.key})
+                          "rolle": role.key}
+                         | ({} if f.factor is None else {"faktor": f.factor}))
     check = check_plan(plan, meshes)
     folder = root / folder_name
     folder.mkdir(parents=True, exist_ok=True)

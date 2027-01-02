@@ -12,13 +12,13 @@ from lightchip.cam.operations import Entry, Operation
 from lightchip.cam.pocket import compute_pocket
 from lightchip.cam.profile import compute_profile
 from lightchip.cam.stock import Stock
-from lightchip.cam.toolpath import ArcXY, Linear, Rapid, ToolChange
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Rapid, ToolChange
 from lightchip.cam.tools import Tool
 from lightchip.core.construct import rectangle
 from lightchip.core.vec import Vec2
 from lightchip.post.postprocessor import generate
 from lightchip.sim.checks import TOOL_CHANGE_SECONDS, check, format_duration, runtime
-from lightchip.sim.gcode_reader import parse, read_gcode
+from lightchip.sim.gcode_reader import START_Z, parse, read_gcode
 from lightchip.sim.heightmap import Simulator, simulate
 
 T10 = Tool(id="T01", number=1, offset_number=10, diameter=10.0, flute_length=30.0, flutes=3)
@@ -75,8 +75,8 @@ def test_unknown_commands_warn_but_do_not_crash() -> None:
     p = parse("G00 X0 Y0 Z5\nG81 X1 Y1 Z-3 R2\nM99\nfoo bar\nG01 Z-1 F100\n")
     texts_ = " ".join(w.text for w in p.warnings)
     assert "G81" in texts_ and "M99" in texts_
-    assert isinstance(p.moves[-1], Linear)
-    assert p.lines[-1] == 5
+    assert isinstance(p.moves[-1], Jump)  # nach dem Bohrzyklus ist der Ort unbekannt
+    assert p.lines[-1] == 5 and p.skipped == 1
 
 
 def test_unknown_start_axes_are_filled_from_first_value() -> None:
@@ -295,3 +295,88 @@ def test_finishing_tool_owns_wall_at_same_depth() -> None:
     row = int(50 / 0.25)
     cut = np.flatnonzero(hm.z[row] < -1)
     assert hm.owner[row, cut[-1]] == 2 and hm.owner[row, cut[0]] == 1
+
+
+def test_full_circle_without_xy_endpoint_is_read() -> None:
+    program = parse("G00 X10 Y0 Z5\nG03 I-10 J0 F100\n")
+    assert not program.warnings
+    assert program.moves[-1] == ArcXY(10, 0, 5, -10, 0, False, 100)
+
+
+def test_machine_move_is_not_invented_and_not_ignored() -> None:
+    """Nach „G53 G00 Z0“ ist die Höhe unbekannt: kein Eilgang durchs Material."""
+    p = parse("G00 X10 Y0 Z5\nG01 Z-10 F100\nG53 G00 Z0\nG00 X50 Y60\nG01 Z-10\nX70\n")
+    assert p.skipped == 1 and any("G53" in w.text and w.line == 3 for w in p.warnings)
+    # Z50 ist nur angenommen (known=False); auch der Weg hinunter ist nicht gesichert
+    assert p.moves[2:] == [Jump(50, 60, START_Z), Jump(50, 60, -10, True),
+                           Linear(70, 60, -10, 100)]
+
+
+def test_z_only_move_after_machine_move_is_not_a_known_path() -> None:
+    p = parse("G00 X10 Y0 Z5\nG53 G00 Z0\nG01 Z-3 F100\nG01 X20\n")
+    assert p.moves[1:] == [Jump(10, 0, -3, True), Linear(20, 0, -3, 100)]
+
+
+def test_incremental_moves_do_not_heal_an_unknown_place() -> None:
+    p = parse("G00 X10 Y0 Z5\nG53 G00 Z0\nG91 G01 Z-3 F100\nX5\nG90 Z-1\nX0\n")
+    assert [getattr(m, "known", None) for m in p.moves] == [None, False, False, True, None]
+    p = parse("G91 G00 X10 Y10\nZ5\nG90 X0 Y0 Z5\nX1\n")
+    assert p.skipped == 2 and p.moves == [Jump(0, 0, 5, True), Rapid(1, 0, 5)]
+
+
+@pytest.mark.parametrize("shift", ["G55", "G92 X0 Y0 Z0", "G52 X5", "G43 H1\nG49"])
+def test_shifted_coordinates_stay_unknown(shift: str) -> None:
+    p = parse(f"G54 G00 X0 Y0 Z5\n{shift}\nG00 X10 Y0 Z5\nG01 Z-3 F100\nX30 Z-3\n")
+    after = [m for m in p.moves[1:] if not (isinstance(m, Jump) and not m.known)]
+    assert after == [] and p.skipped >= 3
+
+
+def test_return_to_project_zero_is_known_again() -> None:
+    p = parse("G54 G00 X0 Y0 Z5\nG55 G00 X10 Y0 Z5\nG54 G00 X1 Y1 Z5\nX2\n")
+    assert p.skipped == 1 and p.moves[1:] == [Jump(1, 1, 5, True), Rapid(2, 1, 5)]
+
+
+def test_tool_change_does_not_approach_an_assumed_place() -> None:
+    sim = Simulator([ToolChange(1, 1), Jump(0, 0, 50), Rapid(1, 1, 5)], Stock(), {1: T10})
+    assert sim.next_point() is None
+    sim = Simulator([ToolChange(1, 1), Jump(0, 0, 5, True)], Stock(), {1: T10})
+    assert sim.next_point() == (0, 0, 5)
+
+
+def test_every_missing_move_is_reported() -> None:
+    p = parse("G00 X0 Y0 Z5\nG02 X10 Y0 R5 F100\nG02 X20 Y0 R5\nG01 X30\n")
+    assert [w.line for w in p.warnings if "nicht simuliert" in w.text] == [2, 3]
+    assert p.skipped == 2
+    assert p.moves[1:] == [Jump(10, 0, 5, True), Jump(20, 0, 5, True), Linear(30, 0, 5, 100)]
+
+
+def test_harmless_extras_do_not_drop_the_move() -> None:
+    p = parse("G00 X0 Y0 Z5\nG02 X10 Y0 I5 J0 K0 F100\nG61 G01 X20\nG61 G01 X30\n/G01 X40\n")
+    assert p.skipped == 0
+    assert [getattr(m, "x", None) for m in p.moves] == [0, 10, 20, 30, 40]
+    assert [w.text for w in p.warnings] == ["Unbekannter Befehl G61.",
+                                            "Ausblendsätze (/) werden mitgerechnet."]
+
+
+def test_drill_cycle_positions_are_not_rapids() -> None:
+    p = parse("G00 X0 Y0 Z5\nG81 X10 Y10 Z-10 R2 F100\nX20 Y20\nG80\nG00 X0 Y0 Z5\nX1\n")
+    assert p.skipped == 2
+    assert p.moves[1:] == [Jump(0, 0, 5, True), Rapid(1, 0, 5)]
+
+
+def test_dwell_is_not_a_move() -> None:
+    p = parse("G00 X0 Y0 Z5\nG04 X2\nG01 X3 F100\n")
+    assert p.skipped == 0 and p.moves[-1] == Linear(3, 0, 5, 100) and len(p.moves) == 2
+
+
+def test_arcs_with_two_decimals_are_read() -> None:
+    p = parse("G00 X123.45 Y67.89 Z0\nG03 X118.96 Y78.74 I-15.34 J0.01 F100\n")
+    assert p.skipped == 0 and isinstance(p.moves[-1], ArcXY)
+    p = parse("G00 X0 Y0 Z0\nG03 X10 Y1 I5 J0 F100\n")  # wirklich falsch
+    assert p.skipped == 1
+
+
+def test_travel_check_includes_extrema_of_full_circle() -> None:
+    moves = [Rapid(10, 0, 5), ArcXY(10, 0, 5, -10, 0, False, 100)]
+    assert "travel" in kinds(moves, Machine(travel_x=(0, 15)))
+    assert "travel" not in kinds(moves, Machine(travel_x=(0, 25)))

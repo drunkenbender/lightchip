@@ -20,6 +20,7 @@ from lightchip.cam.datafiles import (
     write_json,
 )
 from lightchip.cam.machine import DEFAULT_MACHINE, OLD_IDS, Machine, load_machines, save_machine
+from lightchip.cam.machine_folder import PARTS_DIR, default_machine_dir, prepare, take_over
 from lightchip.cam.templates import (
     Template,
     load_templates,
@@ -56,9 +57,15 @@ class DataStore(QObject):
     machines_changed = Signal()
     templates_changed = Signal()
 
-    def __init__(self, user_dir: Path | None = None, parent: QObject | None = None) -> None:
+    def __init__(self, user_dir: Path | None = None, parent: QObject | None = None,
+                 machine_dir: Path | None = None) -> None:
         super().__init__(parent)
         self.dir = user_dir or default_user_dir()
+        self.machine_dir = machine_dir or (default_machine_dir(self.dir) if user_dir is None
+                                           else self.dir)
+        """Maschinen, 3D-Modelle und Bauteile; unter Windows je PC statt je Benutzer."""
+        self._folder_error = ""
+        self._open_machine_dir()
         self.tools: dict[str, Tool] = {}
         self.materials: list[Material] = []
         self.machines: dict[str, Machine] = {}
@@ -73,12 +80,17 @@ class DataStore(QObject):
 
     @property
     def machines_dir(self) -> Path:
-        return self.dir / "machines"
+        return self.machine_dir / "machines"
+
+    @property
+    def parts_dir(self) -> Path:
+        """Eigene STL-Dateien für „Maschine bauen“, auch in Unterordnern je Maschine."""
+        return self.machine_dir / PARTS_DIR
 
     @property
     def geometry_dir(self) -> Path:
         """Austauschbare STL-Körper: maschinen/<name>/, fraeser/, spannmittel/."""
-        return self.dir / GEOMETRY_DIR
+        return self.machine_dir / GEOMETRY_DIR
 
     @property
     def models_dir(self) -> Path:
@@ -92,11 +104,27 @@ class DataStore(QObject):
     def templates_path(self) -> Path:
         return self.dir / "templates.json"
 
+    def _open_machine_dir(self) -> None:
+        """Maschinenordner vorbereiten; geht das nicht, gilt der Benutzerordner."""
+        if self.machine_dir == self.dir:
+            return
+        folder = self.machine_dir
+        if not prepare(folder):
+            self.machine_dir = self.dir
+            self._folder_error = (f"{folder} ist nicht beschreibbar. Maschinen werden im "
+                                  f"Benutzerordner gespeichert: {self.dir}")
+            return
+        try:
+            take_over(self.dir, folder)
+        except OSError as exc:
+            self._folder_error = f"Maschinen nicht vollständig übernommen: {exc}"
+
     def reload(self) -> None:
         """Alles neu aus dem Benutzerordner lesen (fehlende Vorgaben werden angelegt)."""
-        self.errors = []
+        self.errors = [self._folder_error] if self._folder_error else []
         try:
-            ensure_user_data(self.dir)
+            ensure_user_data(self.dir, machine_dir=self.machine_dir)
+            self.parts_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             self.errors.append(str(exc))
         self.tools, errors = load_tools(self.tools_dir)
@@ -197,6 +225,27 @@ class DataStore(QObject):
     def machine(self, machine_id: str) -> Machine:
         """Maschine nach Kennung; unbekannt → erste vorhandene."""
         return self.machines.get(machine_id) or next(iter(self.machines.values()))
+
+    @property
+    def _choice_path(self) -> Path:
+        return self.machine_dir / "auswahl.json"
+
+    def start_machine(self) -> str:
+        """Maschine für neue Projekte: die auf diesem PC zuletzt gewählte."""
+        try:
+            chosen = json.loads(self._choice_path.read_text(encoding="utf-8")).get("maschine")
+        except (OSError, ValueError, AttributeError):
+            chosen = None
+        return chosen if chosen in self.machines else DEFAULT_MACHINE
+
+    def remember_machine(self, machine_id: str) -> None:
+        """Gewählte Maschine für neue Projekte auf diesem PC merken."""
+        if machine_id == self.start_machine():
+            return
+        try:
+            write_json(self._choice_path, {"format_version": 1, "maschine": machine_id})
+        except OSError as exc:
+            self.errors.append(str(exc))
 
     def put_machine(self, machine: Machine) -> None:
         """Maschine speichern."""

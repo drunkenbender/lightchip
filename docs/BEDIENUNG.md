@@ -1,6 +1,6 @@
 # Bedienung von Lightchip
 
-Stand: Version 0.9.32
+Stand: Version 0.9.33
 
 ## Fenster
 
@@ -255,9 +255,14 @@ Bild selbst.
   (Z 0).
 - **NC-Pfade → Werkzeug definieren:** Werkzeugbibliothek mit berechneten
   Schnittdaten (n = vc · 1000 / (π · d), F = fz · z · n).
-- Werkzeuge, Materialien, Vorlagen und Maschinen gelten für alle Projekte und
-  liegen im Benutzerordner: Windows `%LOCALAPPDATA%\Lightchip`, Linux
+- Werkzeuge, Materialien und Vorlagen gelten für alle Projekte und liegen im
+  Benutzerordner: Windows `%LOCALAPPDATA%\Lightchip`, Linux
   `~/.local/share/Lightchip`. Ein Update überschreibt eigene Änderungen nicht.
+- Maschinen, 3D-Modelle und eigene Bauteile gehören zum PC: Unter Windows liegen
+  sie in `C:\ProgramData\Lightchip` und gelten für alle Benutzer dieses PCs. Sie
+  werden nicht auf andere PCs übertragen, auch nicht bei gleichem Benutzernamen.
+  Unter Linux liegen sie im Benutzerordner.
+- Neue Projekte beginnen mit der Maschine, die auf diesem PC zuletzt gewählt war.
 - Bis Version 0.9.31 hieß dieser Ordner `OpenMill`. Lightchip kopiert ihn beim
   ersten Start samt allen Einstellungen; der alte Ordner bleibt als Sicherung
   stehen und kann gelöscht werden, wenn alles da ist.
@@ -283,14 +288,19 @@ einzelnen STL-Dateien zusammen:
 1. Die Maschine fertig zusammengebaut zeichnen: in der Stellung X 0, Y 0, Z 0
    (Z 0 = unten), die Spindelmitte über dem Maschinennullpunkt, der Tisch nach
    +X und +Y.
-2. Jede Baugruppe einzeln als STL speichern, ohne sie zu verschieben.
+2. Jede Baugruppe einzeln als STL speichern, ohne sie zu verschieben, am besten
+   in den Ordner `Maschinenbauteile`. **Ordner öffnen** zeigt ihn. Unterordner je
+   Maschine sind möglich.
 3. Maschinengestell, X-, Y-, Z-Achse, Spindel und Werkzeugsensor laden. Ein Feld
    nimmt auch mehrere Dateien auf. Fehlt ein Teil, bleibt das Feld leer.
 4. **Einheit der Dateien** wählen. Die angezeigte Größe muss zur Maschine passen.
    Zeigt der Tisch in die falsche Richtung, hilft **Drehung um Z**.
+5. **OK** drücken, danach im Fenster „Maschine“ noch einmal **OK**. Die Maschine
+   erscheint in der Simulation und ist auch nach einem Neustart wieder da.
 
 Die Unterkante der Spindel gilt als Werkzeugaufnahme. Hat die Maschine schon ein
 3D-Modell, stehen dessen Teile in den Feldern und lassen sich einzeln tauschen.
+Hat ein neues Teil eine andere Einheit als die bisherigen, fragt Lightchip nach.
 Die Dateien werden kopiert, die Originale bleiben liegen.
 
 ## Fräsbahnen
@@ -325,17 +335,34 @@ Werkzeugs; ohne OpenGL 3.3 erscheint eine einfachere Darstellung.
 Mit **Maschine sichtbar** fahren alle Achsen mit. Die Simulation beginnt am
 Werkzeugwechselpunkt, fragt nach dem eingelegten Werkzeug und kehrt bei jedem
 Wechsel und am Ende dorthin zurück. Der Knopf **Zum Anfang** stellt das
-unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt. Stößt
-der Fräser oder die Z-Achse an den Tisch oder der Fräser an den Werkzeugsensor
-oder ein sichtbares Spannmittel, hält sie an und färbt die beteiligten Teile rot. Unter „Maschine fahren“ lassen sich die Achsen von Hand
+unbearbeitete Rohteil wieder her und die Spindel sofort an den Parkpunkt.
+
+Stößt der Fräser oder die Z-Achse an den Tisch oder der Fräser an den
+Werkzeugsensor oder ein Spannmittel, hält die Simulation genau dort an, bei jedem
+Tempo, und färbt die beteiligten Teile rot. **Start** fährt weiter. Alle Kollisionen
+des Programms stehen schon vorher in der Prüfliste, auch bei ausgeblendeter
+Maschine oder ausgeblendeten Spannmitteln. Wer nur den Materialabtrag sehen will,
+schaltet **Bei Kollision anhalten** aus.
+
+Hat die gewählte Maschine kein 3D-Modell, prüft Lightchip nur den Fräser gegen
+Tisch und Spannmittel und sagt das in der Liste. Kollisionen, die nur das gezeigte
+Ersatzmodell findet, tragen den Zusatz „(Ersatzmodell)“.
+
+Nicht geprüft werden die Spindel gegen Spannmittel, die Fahrt zum Werkzeugwechsel
+und die Achsgrenzen. Unter „Maschine fahren“ lassen sich die Achsen von Hand
 bewegen.
 
 Geprüft werden Verfahrweg, Schneidenlänge, senkrechtes Eintauchen, Eilgang
 durch Material sowie Drehzahl und Vorschub gegen die Werte der Maschine. Ein
 Klick auf eine Meldung springt an die Stelle.
 
+Bei G-Code aus anderen Programmen meldet die Liste jeden Satz, der nicht simuliert
+werden kann, zum Beispiel Bögen mit R, Bohrzyklen, Fahrten mit G53 oder ein anderer
+Nullpunkt mitten im Programm. Der Ort danach gilt als unbekannt, bis neue Koordinaten kommen; dazwischen wird kein
+Material abgetragen und nichts auf Kollision geprüft.
+
 Eigene 3D-Modelle von Maschinen entstehen mit **Maschine bauen** (siehe oben).
-Sie liegen im Benutzerordner unter `geometrie/maschinen`; der Aufbau der Dateien
+**Ordner Geometrien** öffnet ihren Ordner (`geometrie/maschinen`); der Aufbau der Dateien
 steht dort in `LIESMICH.txt`.
 
 ## G-Code

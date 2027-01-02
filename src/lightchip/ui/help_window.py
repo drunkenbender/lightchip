@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QImage,
     QResizeEvent,
@@ -108,7 +108,17 @@ class ManualView(QTextBrowser):
 
     def block_at_top(self) -> int:
         """Nummer des Absatzes am oberen Rand."""
-        return int(self.cursorForPosition(QPoint(self.MARGIN + 4, 14)).blockNumber())
+        # Nach der Höhe suchen: cursorForPosition liefert direkt nach einem großen
+        # Sprung noch die alte Stelle.
+        y = self.verticalScrollBar().value() + 14
+        low, high = 0, self.document().blockCount() - 1
+        while low < high:
+            mid = (low + high + 1) // 2
+            if self._top(self.document().findBlockByNumber(mid)) <= y:
+                low = mid
+            else:
+                high = mid - 1
+        return low
 
     # --- Bilder ---------------------------------------------------------------
     def _room(self) -> int:

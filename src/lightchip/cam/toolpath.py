@@ -6,6 +6,7 @@ Nur diese Liste geht später an den Postprozessor (M8) und die Simulation.
 * :class:`Linear` – Gerade mit Vorschub (G01),
 * :class:`ArcXY` – Kreisbogen in XY (G02/G03), ``i``/``j`` = Mittelpunkt relativ
   zum Startpunkt; ändert sich Z dabei, ist es eine Schraubenlinie (Helix),
+* :class:`Jump` – Ort nach nicht gelesenen Sätzen (nur beim Lesen von G-Code),
 * :class:`ToolChange`, :class:`Spindle`, :class:`Coolant`, :class:`Comment`.
 
 :class:`PathBuilder` merkt sich die aktuelle Position und baut die Liste; die
@@ -49,6 +50,22 @@ class ArcXY:
 
 
 @dataclass(frozen=True, slots=True)
+class Jump:
+    """Das Werkzeug steht jetzt hier, der Weg dorthin ist unbekannt.
+
+    Entsteht nur beim Lesen von G-Code, wenn Sätze davor nicht verstanden wurden:
+    kein Materialabtrag, keine Linie, keine Prüfung des Wegs.
+    """
+
+    x: float
+    y: float
+    z: float
+    known: bool = False
+    """True = dieser Ort steht so im Programm. False = mindestens eine Achse ist nur
+    für die Anzeige angenommen und darf in keine Prüfung eingehen."""
+
+
+@dataclass(frozen=True, slots=True)
 class ToolChange:
     tool: int
     """Werkzeugnummer (T)."""
@@ -77,7 +94,7 @@ class Comment:
 
 
 Motion = Rapid | Linear | ArcXY
-Move = Rapid | Linear | ArcXY | ToolChange | Spindle | Coolant | Comment
+Move = Rapid | Linear | ArcXY | Jump | ToolChange | Spindle | Coolant | Comment
 
 
 @dataclass
