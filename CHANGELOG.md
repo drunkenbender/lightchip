@@ -10,6 +10,10 @@
 - Ausgeblendete Spannmittel zählen bei Kollisionen mit
 - Prüfliste rechnet nach geänderten Spannmitteln, neuem Nullpunkt oder anderer
   Maschine sofort neu und fasst gleiche Meldungen zusammen
+- Schieber in der Simulation: Ganz zurückgezogen steht die Maschine am Startpunkt statt
+  mit der Spindel auf dem Tisch. Läuft gerade eine Fahrt zum Werkzeugwechsel, hält sie an
+- Das neue Werkzeug ist direkt nach dem Wechsel zu sehen, auch beim Messen und Anfahren;
+  der Einzelschritt hält dort an
 - Verfahrweg: Bögen zählen mit ihrer ganzen Ausdehnung
 - G-Code öffnen: Vollkreise ohne X/Y werden gelesen. Nicht verstandene Bewegungen
   (Bögen mit R, Bohrzyklen, G53, Zoll) werden einzeln gemeldet, danach wird nicht
