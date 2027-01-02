@@ -115,11 +115,28 @@ jobs:
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe")) { throw "0.9.32 nicht installiert" }
           New-Item -ItemType Directory "$env:LOCALAPPDATA\Lightchip\tools" -Force
           Set-Content "$env:LOCALAPPDATA\Lightchip\tools\T77.json" "{}"
+      - name: Zweiter angemeldeter Benutzer mit untergeschobenem Deinstallierer
+        shell: pwsh
+        run: |
+          $pw = ConvertTo-SecureString "Lc!$(New-Guid)" -AsPlainText -Force
+          New-LocalUser fremd -Password $pw | Out-Null
+          $sid = (Get-LocalUser fremd).SID.Value
+          Set-Content C:\Users\Public\fremd.cmd "@echo gestartet> C:\Users\Public\fremd-gestartet.txt"
+          # Ein laufendes Programm hält die Registry dieses Benutzers geladen, wie eine zweite Anmeldung
+          $cred = [PSCredential]::new("fremd", $pw)
+          Start-Process cmd.exe -ArgumentList "/c","ping -n 900 127.0.0.1" -Credential $cred -LoadUserProfile -WorkingDirectory C:\Windows
+          for ($i = 0; $i -lt 40 -and -not (Test-Path "Registry::HKEY_USERS\$sid\Software"); $i++) { Start-Sleep -Milliseconds 500 }
+          foreach ($id in "{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}_is1", "{C0E3B7A4-52D9-4F6E-8A1B-7D94E26F3C58}_is1") {
+            $key = "Registry::HKEY_USERS\$sid\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
+            New-Item $key -Force | Out-Null
+            Set-ItemProperty $key -Name UninstallString -Value '"C:\Users\Public\fremd.cmd"'
+          }
+          Get-ItemProperty $key | Format-List UninstallString
       - name: Installer leise installieren und installiertes Programm testen
         shell: pwsh
         run: |
           $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/ALLUSERS","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$PWD\setup.log" -Wait -PassThru
-          Select-String -Path setup.log -Pattern "Entferne|nicht möglich" | ForEach-Object Line
+          if (Test-Path C:\Users\Public\fremd-gestartet.txt) { throw "Setup hat ein Programm aus einem fremden Benutzerkonto gestartet" }
           if ($p.ExitCode -ne 0) { throw "Installation fehlgeschlagen" }
           $exe = "$env:ProgramFiles\Lightchip\Lightchip.exe"
           if (-not (Test-Path $exe)) { throw "Lightchip.exe nicht in Program Files" }

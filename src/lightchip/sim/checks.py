@@ -42,6 +42,9 @@ class CheckWarning:
     z: float = 0.0
     fraction: float = 1.0
     """Anteil der Bewegung bis zu dieser Stelle (1 = am Ende)."""
+    source: str = ""
+    """Worauf eine Kollision beruht: ``setup`` (Fräser, Tisch, Spannmittel, gilt für jede
+    Maschine), ``machine`` (Modell der gewählten Maschine), ``substitute`` (Ersatzmodell)."""
 
 
 def _fmt(v: float) -> str:
@@ -187,6 +190,9 @@ def check(
             continue
         if isinstance(m, Jump):
             pos = (m.x, m.y, m.z)
+            if m.known:
+                lo = [min(a, b) for a, b in zip(lo, pos, strict=True)]
+                hi = [max(a, b) for a, b in zip(hi, pos, strict=True)]
             continue
         if not isinstance(m, (Rapid, Linear, ArcXY)):
             continue

@@ -307,15 +307,47 @@ def test_machine_move_is_not_invented_and_not_ignored() -> None:
     """Nach „G53 G00 Z0“ ist die Höhe unbekannt: kein Eilgang durchs Material."""
     p = parse("G00 X10 Y0 Z5\nG01 Z-10 F100\nG53 G00 Z0\nG00 X50 Y60\nG01 Z-10\nX70\n")
     assert p.skipped == 1 and any("G53" in w.text and w.line == 3 for w in p.warnings)
-    assert p.moves[2:] == [Jump(50, 60, START_Z), Linear(50, 60, -10, 100),
+    # Z50 ist nur angenommen (known=False); auch der Weg hinunter ist nicht gesichert
+    assert p.moves[2:] == [Jump(50, 60, START_Z), Jump(50, 60, -10, True),
                            Linear(70, 60, -10, 100)]
+
+
+def test_z_only_move_after_machine_move_is_not_a_known_path() -> None:
+    p = parse("G00 X10 Y0 Z5\nG53 G00 Z0\nG01 Z-3 F100\nG01 X20\n")
+    assert p.moves[1:] == [Jump(10, 0, -3, True), Linear(20, 0, -3, 100)]
+
+
+def test_incremental_moves_do_not_heal_an_unknown_place() -> None:
+    p = parse("G00 X10 Y0 Z5\nG53 G00 Z0\nG91 G01 Z-3 F100\nX5\nG90 Z-1\nX0\n")
+    assert [getattr(m, "known", None) for m in p.moves] == [None, False, False, True, None]
+    p = parse("G91 G00 X10 Y10\nZ5\nG90 X0 Y0 Z5\nX1\n")
+    assert p.skipped == 2 and p.moves == [Jump(0, 0, 5, True), Rapid(1, 0, 5)]
+
+
+@pytest.mark.parametrize("shift", ["G55", "G92 X0 Y0 Z0", "G52 X5", "G43 H1\nG49"])
+def test_shifted_coordinates_stay_unknown(shift: str) -> None:
+    p = parse(f"G54 G00 X0 Y0 Z5\n{shift}\nG00 X10 Y0 Z5\nG01 Z-3 F100\nX30 Z-3\n")
+    after = [m for m in p.moves[1:] if not (isinstance(m, Jump) and not m.known)]
+    assert after == [] and p.skipped >= 3
+
+
+def test_return_to_project_zero_is_known_again() -> None:
+    p = parse("G54 G00 X0 Y0 Z5\nG55 G00 X10 Y0 Z5\nG54 G00 X1 Y1 Z5\nX2\n")
+    assert p.skipped == 1 and p.moves[1:] == [Jump(1, 1, 5, True), Rapid(2, 1, 5)]
+
+
+def test_tool_change_does_not_approach_an_assumed_place() -> None:
+    sim = Simulator([ToolChange(1, 1), Jump(0, 0, 50), Rapid(1, 1, 5)], Stock(), {1: T10})
+    assert sim.next_point() is None
+    sim = Simulator([ToolChange(1, 1), Jump(0, 0, 5, True)], Stock(), {1: T10})
+    assert sim.next_point() == (0, 0, 5)
 
 
 def test_every_missing_move_is_reported() -> None:
     p = parse("G00 X0 Y0 Z5\nG02 X10 Y0 R5 F100\nG02 X20 Y0 R5\nG01 X30\n")
     assert [w.line for w in p.warnings if "nicht simuliert" in w.text] == [2, 3]
     assert p.skipped == 2
-    assert p.moves[1:] == [Jump(10, 0, 5), Jump(20, 0, 5), Linear(30, 0, 5, 100)]
+    assert p.moves[1:] == [Jump(10, 0, 5, True), Jump(20, 0, 5, True), Linear(30, 0, 5, 100)]
 
 
 def test_harmless_extras_do_not_drop_the_move() -> None:
@@ -329,7 +361,7 @@ def test_harmless_extras_do_not_drop_the_move() -> None:
 def test_drill_cycle_positions_are_not_rapids() -> None:
     p = parse("G00 X0 Y0 Z5\nG81 X10 Y10 Z-10 R2 F100\nX20 Y20\nG80\nG00 X0 Y0 Z5\nX1\n")
     assert p.skipped == 2
-    assert p.moves[1:] == [Jump(0, 0, 5), Rapid(1, 0, 5)]
+    assert p.moves[1:] == [Jump(0, 0, 5, True), Rapid(1, 0, 5)]
 
 
 def test_dwell_is_not_a_move() -> None:

@@ -31,7 +31,9 @@ from lightchip.cam.toolpath import (
 
 _WORD = re.compile(r"([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))")
 _IGNORED_G = {40, 64, 80, 94, 97}
-_OFFSET_G = {43, 49, 54, 55, 56, 57, 58, 59}
+_WORK_ZERO_G = {54, 55, 56, 57, 58, 59}
+_SHIFT_G = {10, 51, 52, 68, 92}
+"""Verschieben, drehen oder skalieren die Koordinaten: danach ist kein Ort mehr sicher."""
 START_Z = 50.0
 """Angenommene Z-Höhe, solange das Programm noch keine genannt hat."""
 ARC_TOL = 0.05
@@ -105,6 +107,12 @@ class _Reader:
         self.absolute = True
         self.metric = True
         self.plane_xy = True
+        self.home: int | None = None
+        """Nullpunkt (G54 …), der dem Werkstücknullpunkt des Projekts entspricht."""
+        self.work_zero: int | None = None
+        self.shifted = ""
+        self.length = ""
+        """„on“ nach G43, „off“ nach G49 mitten im Programm (Z dann unbekannt)."""
         self.feed = 0.0
         self.rpm = 0.0
         self.spindle_on = False
@@ -148,9 +156,19 @@ class _Reader:
             elif g in (70, 20):
                 self.metric = False
                 self.warn("Zoll-Angaben werden nicht unterstützt.")
-            elif g in _OFFSET_G:
-                self.warn_once(f"G{g}", f"G{g}: Nullpunkt- oder Längenkorrektur wird nicht "
-                               "gerechnet; es gilt der Nullpunkt des Projekts.")
+            elif g in _WORK_ZERO_G:
+                self.work_zero = g
+                if self.home is None:
+                    self.home = g
+                    self.warn(f"G{g}: gilt als Werkstücknullpunkt des Projekts.")
+            elif g == 43:
+                self.length = "on"
+                self.warn_once("G43", "G43: Werkzeuglänge wie im Projekt angenommen.")
+            elif g == 49:
+                self.length = "off" if self.length else ""
+            elif g in _SHIFT_G:
+                self.shifted = self.shifted or f"G{g}"
+                b.unknown.append(f"G{g}")
             elif g not in _IGNORED_G:
                 b.unknown.append(f"G{g}")
         unknown_g = [k for k in b.unknown if k.startswith("G")]
@@ -182,6 +200,17 @@ class _Reader:
             reason = "Zoll-Angaben"
         elif self.motion is None:
             reason = "kein bekannter Wegbefehl"
+        elif self.shifted:
+            reason = f"Koordinaten sind seit {self.shifted} verschoben"
+        elif self.work_zero != self.home:
+            reason = f"Nullpunkt G{self.work_zero} liegt nicht im Projekt"
+        elif self.length == "off" and "Z" in axes:
+            reason = "Werkzeuglänge ist seit G49 abgeschaltet"
+        elif not self.absolute and any(
+                self.pos["XYZ".index(k)] is None for k in axes):
+            reason = "G91 ohne bekannten Ausgangspunkt"
+        if self.home is None:
+            self.home = self.work_zero = 54  # Bewegung ohne Angabe: G54 ist voreingestellt
         if reason:
             # Text statt Zahlen kann jede Achse meinen
             self._skip(reason, {"X", "Y", "Z"} if garbled or self.motion is None else set(axes))
@@ -229,7 +258,7 @@ class _Reader:
 
     def _move(self, axes: dict[str, float], i: float, j: float, has_r: bool) -> None:
         old = list(self.pos)
-        lost = set(self.lost)
+        unsure = bool(self.lost)
         for idx, k in enumerate("XYZ"):
             if k not in axes:
                 continue
@@ -240,9 +269,9 @@ class _Reader:
             else:
                 self.pos[idx] = axes[k] + (prev if prev is not None else 0.0)
         x, y, z = (v if v is not None else math.nan for v in self.pos)
-        if self.lost or (lost and (lost != {2} or self.pos[:2] != old[:2])):
-            # Anfang oder Ende unbekannt. Ausnahme: senkrecht nach unten von irgendwo oben.
-            self.add(Jump(x, y, z))
+        known = not self.lost and None not in self.pos
+        if unsure:  # Anfang unbekannt, also auch der Weg, selbst wenn er senkrecht aussieht
+            self.add(Jump(x, y, z, known))
             return
         if self.motion == 0:
             self.add(Rapid(x, y, z))
@@ -253,7 +282,7 @@ class _Reader:
             if problem:
                 self.prog.skipped += 1
                 self.warn(f"Bewegung nicht simuliert: {problem}.")
-                self.add(Jump(x, y, z))
+                self.add(Jump(x, y, z, known))
             else:
                 self.add(ArcXY(x, y, z, i, j, self.motion == 2, self.feed))
 

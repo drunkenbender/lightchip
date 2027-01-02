@@ -67,13 +67,16 @@ Root: HKA; Subkey: "Software\Classes\Lightchip.Projekt\DefaultIcon"; ValueType: 
 Root: HKA; Subkey: "Software\Classes\Lightchip.Projekt\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Lightchip.exe"" ""%1"""
 
 [Run]
+; Alte Installation „nur für mich“ entfernt das Programm selbst, als angemeldeter Benutzer
+; ohne erhöhte Rechte. Das Setup startet nie etwas, dessen Pfad aus einem Benutzerkonto kommt.
+Filename: "{app}\Lightchip.exe"; Parameters: "--alte-version-entfernen"; StatusMsg: "Ältere Version wird entfernt …"; Flags: runasoriginaluser; Check: IsAdminInstallMode
 Filename: "{app}\Lightchip.exe"; Description: "{cm:LaunchProgram,Lightchip}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-{ Vorhandene Installationen entfernen, jeweils mit ihrem eigenen Deinstallierer:
-  - OpenMill (so hieß das Programm bis 0.9.31),
-  - Lightchip „nur für mich“, wenn jetzt für alle Benutzer installiert wird.
-  Einstellungen und Werkzeuge liegen im Benutzerordner und bleiben dabei stehen. }
+{ OpenMill (so hieß das Programm bis 0.9.31) mit seinem eigenen Deinstallierer
+  entfernen. Einstellungen und Werkzeuge liegen im Benutzerordner und bleiben.
+  Im Modus „für alle Benutzer“ zählt hier nur HKLM: Was im Benutzerkonto steht,
+  darf nicht mit erhöhten Rechten laufen (siehe [Run] und old_install.py). }
 const
   Uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\';
   OldId = '{6B1D2E57-4C1E-4E1F-9B6A-0A3F5D2C8E11}_is1';
@@ -88,77 +91,40 @@ begin
   Result := OldDesktopIcon;
 end;
 
-{ Liefert False, wenn die Installation danach noch da ist. }
-function RemoveInstall(Root: Integer; Key: String; AsUser: Boolean): Boolean;
+procedure RemoveOld(Root: Integer);
 var
   Command: String;
   Code, I: Integer;
-  Started: Boolean;
 begin
-  Result := True;
-  if not RegQueryStringValue(Root, Key, 'UninstallString', Command) then
+  if not RegQueryStringValue(Root, Uninstall + OldId, 'UninstallString', Command) then
     Exit;
   Command := RemoveQuotes(Command);
   if not FileExists(Command) then
     Exit;
-  Log('Entferne vorhandene Installation: ' + Command);
-  if AsUser then
-    Started := ExecAsOriginalUser(Command, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '',
-                                  SW_HIDE, ewWaitUntilTerminated, Code)
-  else
-    Started := ShellExec('', Command, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE,
-                         ewWaitUntilTerminated, Code);
-  if not Started then
-    Log('Deinstallieren nicht möglich: ' + SysErrorMessage(Code))
-  else
-    { Der Deinstallierer arbeitet aus einer Kopie weiter: auf sein Ende warten }
-    for I := 1 to 120 do
-    begin
-      if not RegKeyExists(Root, Key) and not FileExists(Command) then
-        Break;
-      Sleep(250);
-    end;
-  Result := not RegKeyExists(Root, Key);
+  Log('Entferne alte Installation: ' + Command);
+  if not ShellExec('', Command, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE,
+                   ewWaitUntilTerminated, Code) then
+  begin
+    Log('Deinstallieren nicht möglich: ' + SysErrorMessage(Code));
+    Exit;
+  end;
+  { Der Deinstallierer arbeitet aus einer Kopie weiter: auf sein Ende warten }
+  for I := 1 to 120 do
+  begin
+    if not RegKeyExists(Root, Uninstall + OldId) and not FileExists(Command) then
+      Break;
+    Sleep(250);
+  end;
 end;
 
-function HasIcon(Root: Integer; Prefix: String): Boolean;
+{ Hatte der Benutzer ein Symbol auf dem Desktop? Nur nachsehen, nichts starten. }
+function UserHadIcon: Boolean;
 var
   Desktop: String;
 begin
-  Result := (RegKeyExists(Root, Prefix + Uninstall + OldId)
-             or RegKeyExists(Root, Prefix + Uninstall + OwnId))
-    and RegQueryStringValue(Root, Prefix + ShellFolders, 'Desktop', Desktop)
+  Result := (RegKeyExists(HKCU, Uninstall + OldId) or RegKeyExists(HKCU, Uninstall + OwnId))
+    and RegQueryStringValue(HKCU, ShellFolders, 'Desktop', Desktop)
     and FileExists(AddBackslash(Desktop) + 'Lightchip.lnk');
-end;
-
-{ Für alle Benutzer: Installationen der angemeldeten Benutzer suchen. Gibt ein
-  anderes Konto die Installation frei, wäre HKCU das Konto des Administrators,
-  deshalb über HKEY_USERS und mit den Rechten des Benutzers, der gestartet hat. }
-procedure RemoveUserInstalls;
-var
-  Users: TArrayOfString;
-  I: Integer;
-  Prefix: String;
-  Clean: Boolean;
-begin
-  Clean := True;
-  if not RegGetSubkeyNames(HKU, '', Users) then
-    Exit;
-  for I := 0 to GetArrayLength(Users) - 1 do
-  begin
-    Prefix := Users[I] + '\';
-    if HasIcon(HKU, Prefix) then
-      OldDesktopIcon := True;
-    if not RemoveInstall(HKU, Prefix + Uninstall + OldId, True) then
-      Clean := False;
-    if not RemoveInstall(HKU, Prefix + Uninstall + OwnId, True) then
-      Clean := False;
-  end;
-  if not Clean then
-    SuppressibleMsgBox('In einem Benutzerkonto ist noch eine ältere Version nur für diesen '
-      + 'Benutzer installiert und ließ sich nicht entfernen. Bitte dort über '
-      + '„Einstellungen → Apps“ deinstallieren, sonst öffnen Projekte weiter die alte Version.',
-      mbInformation, MB_OK, IDOK);
 end;
 
 function InitializeSetup: Boolean;
@@ -177,16 +143,10 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
   begin
-    if IsAdminInstallMode then
-      RemoveUserInstalls
-    else
-    begin
-      OldDesktopIcon := HasIcon(HKCU, '');
-      RemoveInstall(HKCU, Uninstall + OldId, False);
-    end;
-    if RegKeyExists(HKLM, Uninstall + OldId)
-       and FileExists(ExpandConstant('{commondesktop}\Lightchip.lnk')) then
-      OldDesktopIcon := True;
-    RemoveInstall(HKLM, Uninstall + OldId, False);
+    OldDesktopIcon := UserHadIcon or (RegKeyExists(HKLM, Uninstall + OldId)
+      and FileExists(ExpandConstant('{commondesktop}\Lightchip.lnk')));
+    if not IsAdminInstallMode then
+      RemoveOld(HKCU);
+    RemoveOld(HKLM);
   end;
 end;

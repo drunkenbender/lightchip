@@ -673,6 +673,9 @@ SIM_PAUSE = "Pause"
 SIM_STEP = "Einzelschritt"
 SIM_RESET = "Zum Anfang, Spindel an den Parkpunkt"
 SIM_TO_END = "Bis Ende"
+SIM_STOP = "Bei Kollision anhalten"
+SIM_STOP_TIP = ("Abspielen hält an jeder Kollision an, auch wenn Maschine oder Spannmittel "
+                "ausgeblendet sind. Ausgeschaltet läuft es durch; die Prüfliste bleibt gleich.")
 SIM_TOLERANCE = "Toleranz"
 SIM_TOLERANCE_TIP = "Rastergröße der Simulation: fein = genauer, aber langsamer."
 SIM_TRANSPARENCY = "Transparenz"
@@ -861,9 +864,6 @@ SIM_READ_LINE = "Zeile {line}: {text}"
 SIM_READ_INCOMPLETE = (
     "Programm nicht vollständig gelesen: {count} Bewegung(en) fehlen. Materialabtrag und "
     "Kollisionsprüfung sind unvollständig."
-)
-SIM_MODEL_FALLBACK = (
-    "{name} hat kein eigenes 3D-Modell: Maschinenkollisionen mit dem Modell {model} geprüft."
 )
 SIM_MODEL_ERROR = "Maschinenmodell nicht prüfbar: {error}"
 MSG_SIM_COLLISION = "{text} Angehalten, weiter mit „Start“."

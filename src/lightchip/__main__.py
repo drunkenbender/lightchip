@@ -7,6 +7,9 @@ Aufruf::
                                   (so öffnet auch ein Doppelklick auf die Datei)
     lightchip --smoke-test x.anc   Selbsttest ohne Fenster: Beispielprojekt
                                   öffnen, G-Code nach x.anc schreiben, Ende
+    lightchip --alte-version-entfernen
+                                  nur Windows, ruft das Setup auf: alte Installation
+                                  im Benutzerordner entfernen, Ende
     lightchip --version            Versionsnummer ausgeben
 """
 
@@ -31,6 +34,12 @@ def main(argv: list[str] | None = None) -> int:
         from lightchip.ui.app import smoke_test
 
         return smoke_test(out)
+    from lightchip.old_install import remove_old_install
+
+    if "--alte-version-entfernen" in args[1:]:
+        remove_old_install(wait=True)
+        return 0
+    remove_old_install()
     from lightchip.ui.app import run
 
     return run(args)

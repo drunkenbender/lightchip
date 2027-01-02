@@ -3,7 +3,10 @@
 ## 0.9.33 (02.01.2027)
 - Simulation: Kollisionen mit Tisch, Spannmitteln und Werkzeugsensor werden auf dem
   ganzen Fahrweg gerechnet und stehen vor dem Start in der Prüfliste. Das Abspielen
-  hält bei jedem Tempo genau an der Stelle an, „Start“ fährt weiter
+  hält bei jedem Tempo genau an der Stelle an, „Start“ fährt weiter; abschaltbar mit
+  „Bei Kollision anhalten“
+- Fräser gegen Tisch und Spannmittel wird auch für Maschinen ohne 3D-Modell geprüft;
+  Treffer, die nur ein Ersatzmodell findet, sind so gekennzeichnet
 - Ausgeblendete Spannmittel zählen bei Kollisionen mit
 - Prüfliste rechnet nach geänderten Spannmitteln, neuem Nullpunkt oder anderer
   Maschine sofort neu und fasst gleiche Meldungen zusammen

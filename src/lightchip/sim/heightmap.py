@@ -170,8 +170,13 @@ class Simulator:
             self.index += 1
 
     def next_point(self) -> tuple[float, float, float] | None:
-        """Ziel der nächsten Fahrbewegung (Anfahrpunkt nach einem Werkzeugwechsel)."""
+        """Ziel der nächsten Fahrbewegung (Anfahrpunkt nach einem Werkzeugwechsel).
+
+        None auch dann, wenn dieser Ort im Programm nicht sicher bekannt ist.
+        """
         for m in self.moves[self.index:]:
+            if isinstance(m, Jump) and not m.known:
+                return None
             if isinstance(m, (Rapid, Linear, ArcXY, Jump)):
                 return (m.x, m.y, m.z)
         return None

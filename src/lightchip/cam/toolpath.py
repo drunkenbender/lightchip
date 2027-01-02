@@ -54,12 +54,15 @@ class Jump:
     """Das Werkzeug steht jetzt hier, der Weg dorthin ist unbekannt.
 
     Entsteht nur beim Lesen von G-Code, wenn Sätze davor nicht verstanden wurden:
-    kein Materialabtrag, keine Linie, keine Kollisionsprüfung.
+    kein Materialabtrag, keine Linie, keine Prüfung des Wegs.
     """
 
     x: float
     y: float
     z: float
+    known: bool = False
+    """True = dieser Ort steht so im Programm. False = mindestens eine Achse ist nur
+    für die Anzeige angenommen und darf in keine Prüfung eingehen."""
 
 
 @dataclass(frozen=True, slots=True)

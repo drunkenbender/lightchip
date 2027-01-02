@@ -155,6 +155,7 @@ PAGE_RIBBON = {PROJECT_TAB: "project", VECTORIZE_TAB: "project", TOOLS_TAB: "nc"
 _KEY_GRADIENT = "view/gradient"
 _KEY_OPTION = "display/"
 _KEY_WHEEL = "view/wheel_inverted"
+_KEY_STOP = "simulation/stop_at_collision"
 _KEY_GRID = "view/grid_spacing"
 
 
@@ -272,6 +273,9 @@ class MainWindow(QMainWindow):
         self.jog_panel.moved.connect(self._jog_moved)
         self.jog_panel.point_changed.connect(self._point_changed)
         self.simulation_page.machine_check = self._check_machine_program
+        stop = self.simulation_page.stop_box
+        stop.setChecked(str(self._settings.value(_KEY_STOP, True)).lower() in ("true", "1"))
+        stop.toggled.connect(lambda on: self._settings.setValue(_KEY_STOP, on))
         self.simulation_page.machine_pos = self._sim_machine_pos
         self.simulation_page.sequence = self._sim_sequence
         self.jog_panel.arrived.connect(self._jog_arrived)
@@ -1271,23 +1275,20 @@ class MainWindow(QMainWindow):
     def _check_machine_program(self) -> list[CheckWarning]:
         """Programm gegen die gewählte Maschine prüfen, auch wenn sie ausgeblendet ist.
 
-        Hat sie kein eigenes Modell, gilt das gezeigte Ersatzmodell, mit Hinweis.
+        Hat sie kein eigenes Modell, gilt das gezeigte Ersatzmodell, entsprechend
+        gekennzeichnet.
         """
         machine = self.project_page.machine()
         model = self.machine_model
-        notes: list[CheckWarning] = []
         if machine.model and (model is None or model.folder.name != machine.model):
             try:
                 model = load_model(self.store.models_dir / machine.model)
             except (OSError, DataFileError) as exc:
                 return [CheckWarning(INCOMPLETE, texts.SIM_MODEL_ERROR.format(error=exc))]
-        elif not machine.model and model is not None:
-            notes.append(CheckWarning(INCOMPLETE, texts.SIM_MODEL_FALLBACK.format(
-                name=machine.name, model=model.name)))
-        return notes + check_machine_program(
+        return check_machine_program(
             self.simulation_page.program.moves, model,
             self.simulation_page.tools_by_number(), self._zero_xy(),
-            self.project.stock.size[2], self.project.fixtures,
+            self.project.stock.size[2], self.project.fixtures, substitute=not machine.model,
         )
 
     def collision_message(self, pos: tuple[float, float, float] | None = None) -> str:

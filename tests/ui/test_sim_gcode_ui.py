@@ -186,8 +186,31 @@ def test_hidden_machine_and_fixtures_still_report_collisions(window: MainWindow)
     page = window.simulation_page
     page.load_gcode(CRASH)
     assert [w.index for w in page.crashes] == [2]
-    play(window)  # nichts zu sehen: läuft durch, die Meldung steht in der Liste
+    play(window)
+    assert page.sim is not None and page.sim.halted == 2  # wie mit sichtbarer Maschine
+
+
+def test_stopping_is_an_own_option_and_remembered(window: MainWindow) -> None:
+    crash_window(window, show=True)
+    page = window.simulation_page
+    assert page.stop_box.isChecked()
+    page.load_gcode(CRASH)
+    found = [w.text for w in page.warnings]
+    page.stop_box.setChecked(False)
+    play(window)
     assert page.sim is not None and page.sim.done
+    assert [w.text for w in page.warnings] == found
+    assert str(window._settings.value("simulation/stop_at_collision")).lower() == "false"
+
+
+def test_machine_without_model_still_checks_clamps(window: MainWindow) -> None:
+    window.project_page.machine_combo.setCurrentIndex(
+        window.project_page.machine_combo.findData("haase_al1290"))
+    window.set_fixtures([Fixture("clamp", "Spanneisen", 49, 48, 0, 2, 4, 5)])
+    page = window.simulation_page
+    page.load_gcode(CRASH)
+    assert [(w.index, w.source) for w in page.crashes] == [(2, "setup")]
+    assert any(w.kind == "machine_incomplete" for w in page.warnings)
 
 
 def test_playback_runs_to_the_crash_and_goes_on(window: MainWindow) -> None:

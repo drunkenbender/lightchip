@@ -19,6 +19,7 @@ from pathlib import Path
 from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -186,6 +187,11 @@ class SimulationPage(QWidget):
         self.tolerance.setCurrentIndex(TOLERANCES.index(0.25))
         self.tolerance.setToolTip(texts.SIM_TOLERANCE_TIP)
         self.tolerance.currentIndexChanged.connect(lambda _i: self._reload())
+        self.stop_box = QCheckBox(texts.SIM_STOP)
+        self.stop_box.setObjectName("sim_stop")
+        self.stop_box.setToolTip(texts.SIM_STOP_TIP)
+        self.stop_box.setChecked(True)
+        self.stop_box.toggled.connect(lambda _on: self._set_stops())
         self.alpha: dict[str, QSlider] = {}
         alpha_box = QGroupBox(texts.SIM_TRANSPARENCY)
         form = QFormLayout(alpha_box)
@@ -236,6 +242,7 @@ class SimulationPage(QWidget):
         speed_form = QFormLayout()
         speed_form.addRow(texts.SIM_SPEED, self.speed)
         speed_form.addRow(texts.SIM_TOLERANCE, self.tolerance)
+        speed_form.addRow(self.stop_box)
         side.addLayout(speed_form)
         side.addWidget(alpha_box)
         side.addWidget(self.runtime_label)
@@ -494,11 +501,13 @@ class SimulationPage(QWidget):
                  else [])
         self.crashes = [w for w in found if w.kind == COLLISION]
         self.warnings = [*capped(found), *self._program_warnings]
-        if self.sim is not None:
-            # Nur mit sichtbarer Maschine anhalten, sonst sieht man nicht, was anstößt.
-            self.sim.stops = ({w.index: w.fraction for w in self.crashes}
-                              if self._machine_shown else {})
+        self._set_stops()
         self._fill_checks()
+
+    def _set_stops(self) -> None:
+        if self.sim is not None:
+            self.sim.stops = ({w.index: w.fraction for w in self.crashes}
+                              if self.stop_box.isChecked() else {})
 
     def _report_crash(self, index: int) -> None:
         for w in self.crashes:

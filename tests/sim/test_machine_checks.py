@@ -84,6 +84,31 @@ def test_second_obstacle_in_contact_with_first_is_reported() -> None:
 def test_path_after_unread_block_is_not_checked() -> None:
     moves = [ToolChange(1, 1), Rapid(0, 0, 2), Jump(100, 0, 2), Rapid(110, 0, 2)]
     assert crashes(moves, [CLAMP]) == []
+    # Steht der Ort sicher fest, zählt er selbst, aber nicht der Weg dorthin
+    assert [i for i, _ in crashes([*moves[:2], Jump(50, 0, 2, True)], [CLAMP])] == [2]
+    assert crashes([*moves[:2], Jump(50, 0, 2)], [CLAMP]) == []
+
+
+def test_source_of_each_collision_is_known() -> None:
+    mesh = np.zeros((3, 6), np.float32)
+    model = MachineModel("AL", Path("."), (Part("spindel.stl", "z", (0, 0, 0), mesh),))
+    moves = [ToolChange(1, 1), Rapid(0, 0, 2), Rapid(100, 0, 2), Linear(100, 0, -45, 100)]
+
+    def run(m: MachineModel | None, substitute: bool) -> list[tuple[str, str]]:
+        return [(w.kind, w.source) for w in check_machine_program(
+            moves, m, {1: TOOL}, (0, 0), 20, [CLAMP], substitute)]
+
+    setup = ("machine_collision", "setup")
+    assert run(model, False) == [setup, setup]
+    # auch ohne Modell: Fräser gegen Spannmittel und Tisch; aber nie „vollständig“
+    assert run(None, True) == [("machine_incomplete", ""), setup, setup]
+    only_spindle = [ToolChange(1, 1), Rapid(0, 0, 5), Linear(0, 0, -19.99, 100)]
+    low = MachineModel("AL", Path("."), (Part("spindel.stl", "z", (0, 0, 0), mesh - 30),))
+    w, = check_machine_program(only_spindle, low, {1: TOOL}, (0, 0), 20, [])
+    assert w.source == "machine" and "Ersatz" not in w.text
+    note, w = check_machine_program(only_spindle, low, {1: TOOL}, (0, 0), 20, [], True)
+    assert note.kind == "machine_incomplete" and "AL" in note.text
+    assert w.source == "substitute" and "Ersatzmodell" in w.text
 
 
 def test_sensor_is_checked_on_arcs() -> None:

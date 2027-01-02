@@ -331,7 +331,13 @@ Stößt der Fräser oder die Z-Achse an den Tisch oder der Fräser an den
 Werkzeugsensor oder ein Spannmittel, hält die Simulation genau dort an, bei jedem
 Tempo, und färbt die beteiligten Teile rot. **Start** fährt weiter. Alle Kollisionen
 des Programms stehen schon vorher in der Prüfliste, auch bei ausgeblendeter
-Maschine oder ausgeblendeten Spannmitteln; dann läuft das Abspielen aber durch.
+Maschine oder ausgeblendeten Spannmitteln. Wer nur den Materialabtrag sehen will,
+schaltet **Bei Kollision anhalten** aus.
+
+Hat die gewählte Maschine kein 3D-Modell, prüft Lightchip nur den Fräser gegen
+Tisch und Spannmittel und sagt das in der Liste. Kollisionen, die nur das gezeigte
+Ersatzmodell findet, tragen den Zusatz „(Ersatzmodell)“.
+
 Nicht geprüft werden die Spindel gegen Spannmittel, die Fahrt zum Werkzeugwechsel
 und die Achsgrenzen. Unter „Maschine fahren“ lassen sich die Achsen von Hand
 bewegen.
@@ -341,8 +347,8 @@ durch Material sowie Drehzahl und Vorschub gegen die Werte der Maschine. Ein
 Klick auf eine Meldung springt an die Stelle.
 
 Bei G-Code aus anderen Programmen meldet die Liste jeden Satz, der nicht simuliert
-werden kann, zum Beispiel Bögen mit R, Bohrzyklen oder Fahrten mit G53. Der Ort
-danach gilt als unbekannt, bis neue Koordinaten kommen; dazwischen wird kein
+werden kann, zum Beispiel Bögen mit R, Bohrzyklen, Fahrten mit G53 oder ein anderer
+Nullpunkt mitten im Programm. Der Ort danach gilt als unbekannt, bis neue Koordinaten kommen; dazwischen wird kein
 Material abgetragen und nichts auf Kollision geprüft.
 
 Eigene 3D-Modelle von Maschinen entstehen mit **Maschine bauen** (siehe oben).
