@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from lightchip.cam.machine import Machine
 from lightchip.cam.stock import Stock
+from lightchip.cam.toolpath import ArcXY, Jump, Linear, Rapid, ToolChange
 from lightchip.cam.tools import Tool
 from lightchip.core.vec import Vec2
 from lightchip.sim.checks import (
@@ -74,7 +75,9 @@ class SimulationPage(QWidget):
     message = Signal(str)
     project_requested = Signal()
     rewound = Signal()
-    """„Zum Anfang“ gedrückt: Hauptfenster stellt die Maschine an den Parkpunkt."""
+    """Anfang des Programms: Hauptfenster stellt die Maschine an den Parkpunkt."""
+    interrupted = Signal()
+    """Angehalten, während die Maschine zum Wechselpunkt oder zurück fährt."""
     collision_found = Signal(str)
     """Die Simulation hat wegen einer Kollision angehalten (Meldung)."""
     """„Bearbeitungen simulieren“ gedrückt: Hauptfenster liefert den G-Code."""
@@ -405,7 +408,7 @@ class SimulationPage(QWidget):
         self.refresh_machine_checks()
         self._update_controls()
 
-    def _show_position(self) -> None:
+    def _show_position(self, spindle: bool = True) -> None:
         self._update_controls()
         if self.sim is None:
             return
@@ -421,7 +424,8 @@ class SimulationPage(QWidget):
             self.line_label.setText("")
         tool = self.current_tool()
         self.view.set_position(idx, self.sim.pos, tool.diameter / 2 if tool is not None else 0.0)
-        self._show_spindle()
+        if spindle:
+            self._show_spindle()
         if not self._seeking:
             self._seeking = True
             self.position.setValue(idx)
@@ -517,8 +521,22 @@ class SimulationPage(QWidget):
     def pause(self) -> None:
         """Ablauf anhalten; ein wartender Werkzeugwechsel darf nicht fortsetzen."""
         self.timer.stop()
-        self._waiting = False
+        waiting, self._waiting = self._waiting, False
         self._set_playing(False)
+        if waiting:
+            self.interrupted.emit()
+
+    def insert_tool(self) -> None:
+        """Werkzeug am Wechselpunkt eingesetzt: gleich zeigen, nicht erst nach der Anfahrt.
+
+        Die Maschine bleibt dabei stehen, wo sie ist.
+        """
+        if self.sim is None or self.sim.pending_tool_change is None:
+            return
+        self.sim.take_tool_change()
+        if self.solid is not None:
+            self.solid.set_tool(self.current_tool(), self.sim.pos)
+        self._show_position(spindle=False)
 
     def toggle_play(self) -> None:
         if self.timer.isActive() or self._waiting:
@@ -543,12 +561,14 @@ class SimulationPage(QWidget):
         self.timer.stop()
         self._waiting = True
         sim = self.sim
+        change = sim.pending_tool_change if sim is not None else None
 
         def go_on() -> None:
             if not self._waiting:
                 return  # inzwischen angehalten
             if event == "tool" and sim is not None:
-                sim.take_tool_change()
+                if change is not None and sim.pending_tool_change is change:
+                    sim.take_tool_change()  # noch nicht durch insert_tool geschehen
                 self._redraw()
             self._resume()
 
@@ -559,18 +579,48 @@ class SimulationPage(QWidget):
         self.sequence(event, tool, go_on if event == "tool" else finished)
 
     def single_step(self) -> None:
-        self.timer.stop()
-        self._set_playing(False)
-        if self.sim is not None:
-            self.sim.step(1)
+        self.pause()
+        sim = self.sim
+        if sim is not None:
+            change = self._next_tool_change()
+            if change is None:
+                sim.step(1)
+            else:
+                sim.run_to(change + 1)  # das neue Werkzeug ist ein eigener Schritt
         self._redraw()
+        self._place_machine()
+
+    def _next_tool_change(self) -> int | None:
+        """Index des Werkzeugwechsels, wenn er vor der nächsten Bewegung kommt."""
+        sim = self.sim
+        if sim is None or sim.rest or sim.halted is not None:
+            return None
+        for k in range(sim.index, len(sim.moves)):
+            if isinstance(sim.moves[k], ToolChange):
+                return k
+            if isinstance(sim.moves[k], (Rapid, Linear, ArcXY, Jump)):
+                return None
+        return None
+
+    def _place_machine(self) -> None:
+        """Nach einem Sprung im Programm: Maschine ans Werkzeug stellen.
+
+        Vor der ersten Bewegung ist der Ort des Werkzeugs unbekannt. Dann steht die
+        Maschine am Parkpunkt und nicht im Nullpunkt auf dem Tisch.
+        """
+        if self.sim is None:
+            return
+        if self.sim.pos is None:
+            self.rewound.emit()
+        elif self.solid is not None:
+            self.solid.set_machine_pos(None)
 
     def to_end(self) -> None:
-        self.timer.stop()
-        self._set_playing(False)
+        self.pause()
         if self.sim is not None:
             self.sim.step(len(self.program.moves) + 1)
         self._redraw()
+        self._place_machine()
 
     def mm_per_tick(self) -> float:
         """Weglänge je Takt: Tempo 1 → 0,5 mm, Tempo 100 → etwa 2 m."""
@@ -605,17 +655,16 @@ class SimulationPage(QWidget):
     def _seek(self, value: int) -> None:
         if self._seeking or self.sim is None:
             return
-        self.timer.stop()
-        self._set_playing(False)
+        self.pause()
         self.sim.run_to(value)
         self._redraw()
+        self._place_machine()
 
     def _check_clicked(self, item: QListWidgetItem) -> None:
         w = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(w, CheckWarning) or self.sim is None:
             return
-        self.timer.stop()
-        self._set_playing(False)
+        self.pause()
         if w.index >= 0:
             if w.kind == COLLISION:
                 self.sim.run_to_stop(w.index, w.fraction)
@@ -623,3 +672,4 @@ class SimulationPage(QWidget):
                 self.sim.run_to(w.index + 1)
             self.view.mark = Vec2(w.x, w.y)
         self._redraw()
+        self._place_machine()

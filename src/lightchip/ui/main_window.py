@@ -285,6 +285,7 @@ class MainWindow(QMainWindow):
         self.jog_panel.arrived.connect(self._jog_arrived)
         self._after_travel: Callable[[], None] | None = None
         self.simulation_page.rewound.connect(self._sim_to_park)
+        self.simulation_page.interrupted.connect(self._stop_travel)
         self._gathering: tuple[Operation, GatherTool] | None = None
         """Neue Bearbeitung, deren Konturen gerade gewählt werden."""
         self._after_tool_side: tuple[Operation, set[str]] | None = None
@@ -1349,10 +1350,14 @@ class MainWindow(QMainWindow):
             self.jog_panel.stop()
             self._jog_arrived()
 
-    def _sim_to_park(self) -> None:
-        """Simulation „Zum Anfang“: laufende Fahrt abbrechen, Spindel an den Parkpunkt."""
+    def _stop_travel(self) -> None:
+        """Laufende Fahrt zum Wechselpunkt oder zurück abbrechen."""
         self._after_travel = None
         self.jog_panel.stop()
+
+    def _sim_to_park(self) -> None:
+        """Simulation „Zum Anfang“: laufende Fahrt abbrechen, Spindel an den Parkpunkt."""
+        self._stop_travel()
         if self.machine_model is None:
             return
         self.jog_panel.jump_to_park()
@@ -1419,6 +1424,7 @@ class MainWindow(QMainWindow):
                 self.simulation_page.toggle_play()  # anhalten
                 self.statusBar().showMessage(texts.SIM_TOOL_STOPPED, 6000)
                 return
+            self.simulation_page.insert_tool()
             if measure and machine.tool_sensor != (0.0, 0.0):
                 self._travel(self._probe_point(machine), approach, z_last=True)
             else:
