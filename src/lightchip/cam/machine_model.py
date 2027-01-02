@@ -307,7 +307,7 @@ def load_model(folder: Path) -> MachineModel:
         path = folder / name
         if not path.is_file():
             raise DataFileError(f"{folder.name}: Datei {name} fehlt.")
-        mesh = transform_mesh(read_stl(path), factor, rot)
+        mesh = transform_mesh(read_stl(path), float(item.get("faktor", factor)), rot)
         parts.append(Part(name, axis, _color(str(item.get("farbe", ""))), mesh,
                           str(item.get("rolle", ""))))
     zero = d.get("werkstueck_nullpunkt", [0, 0])
@@ -335,6 +335,8 @@ class PartFile:
     role: str
     path: Path
     color: str = ""
+    factor: float | None = None
+    """Eigener Maßstab nach mm, None = der des ganzen Bauplans."""
 
 
 @dataclass(frozen=True)
@@ -368,7 +370,8 @@ def check_plan(plan: Plan, meshes: dict[Path, np.ndarray]) -> PlanCheck:
     """Maße und Lage der Baugruppen; ``meshes`` = Inhalt der STL-Dateien."""
     boxes: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for f in plan.files:
-        pts = transform_mesh(meshes[f.path], plan.factor, plan.rot_z)[:, :3]
+        factor = plan.factor if f.factor is None else f.factor
+        pts = transform_mesh(meshes[f.path], factor, plan.rot_z)[:, :3]
         lo, hi = pts.min(axis=0), pts.max(axis=0)
         if f.role in boxes:
             lo = np.minimum(lo, boxes[f.role][0])
@@ -405,7 +408,8 @@ def read_plan(folder: Path) -> Plan:
         role = part.role
         if role not in keys:  # ältere Modelle ohne „rolle“
             role = "spindle" if part.name in spindles else part.axis or "frame"
-        files.append(PartFile(role, folder / part.name, str(item.get("farbe", ""))))
+        files.append(PartFile(role, folder / part.name, str(item.get("farbe", "")),
+                              float(item["faktor"]) if "faktor" in item else None))
     return Plan(tuple(files), float(d.get("faktor", 1.0)), float(d.get("drehung_z", 0.0)),
                 model.table_z)
 
@@ -423,7 +427,7 @@ def build_model(root: Path, name: str, plan: Plan) -> Path:
         raise DataFileError("Bitte mindestens eine STL-Datei laden.")
     meshes: dict[Path, np.ndarray] = {}
     content: list[tuple[str, bytes]] = []
-    items: list[dict[str, str]] = []
+    items: list[dict[str, str | float]] = []
     # Erst alles lesen: Quellen dürfen im selben Ordner liegen
     for role in ROLES:
         for k, f in enumerate(f for f in plan.files if f.role == role.key):
@@ -431,7 +435,8 @@ def build_model(root: Path, name: str, plan: Plan) -> Path:
             target = f"{role.stem}-{k + 1}.stl" if k else f"{role.stem}.stl"
             content.append((target, f.path.read_bytes()))
             items.append({"datei": target, "achse": role.axis, "farbe": f.color or role.color,
-                          "rolle": role.key})
+                          "rolle": role.key}
+                         | ({} if f.factor is None else {"faktor": f.factor}))
     check = check_plan(plan, meshes)
     folder = root / folder_name
     folder.mkdir(parents=True, exist_ok=True)

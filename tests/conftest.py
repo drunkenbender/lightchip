@@ -1,6 +1,7 @@
 """Gemeinsame Test-Einstellungen."""
 
 import os
+import tempfile
 from pathlib import Path
 
 # Qt-Tests ohne Bildschirm ausführen (CI, Konsole). Der virtuelle Bildschirm ist
@@ -21,3 +22,5 @@ os.environ.setdefault(
 from PySide6.QtCore import QStandardPaths  # noqa: E402
 
 QStandardPaths.setTestModeEnabled(True)
+# Der Maschinenordner des PCs (Windows) liegt außerhalb des Benutzerordners.
+os.environ["PROGRAMDATA"] = tempfile.mkdtemp(prefix="lightchip-tests-")

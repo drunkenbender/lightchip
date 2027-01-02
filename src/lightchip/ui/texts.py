@@ -901,6 +901,15 @@ BUILD_LOAD_TIP = "Eine oder mehrere STL-Dateien wählen (Strg gedrückt halten)"
 BUILD_REMOVE = "Entfernen"
 BUILD_CLEAR = "Alle leeren"
 BUILD_FILTER = "3D-Dateien (*.stl *.STL)"
+BUILD_FOLDER = "Ordner öffnen"
+BUILD_FOLDER_TIP = ("Ordner „Maschinenbauteile“ für eigene STL-Dateien, gern mit einem "
+                    "Unterordner je Maschine. Er gilt für alle Benutzer dieses PCs.")
+BUILD_UNIT_ASK = ("„{name}“ wäre in {current} {size:.0f} mm groß, das bisherige Teil ist "
+                  "{old:.0f} mm groß. Ist die Datei in {better} gezeichnet ({new:.0f} mm)?")
+BUILD_WARN_PART = "⚠ {part} ist größer als das Maschinengestell. Stimmt die Einheit?"
+BUILD_USE = ("Das 3D-Modell „{model}“ ist gespeichert, das Fenster „Maschine“ wurde aber "
+             "abgebrochen. Soll die Maschine „{name}“ das neue Modell benutzen?\n\n"
+             "Andere Änderungen aus dem Fenster werden nicht übernommen.")
 BUILD_UNIT = "Einheit der Dateien"
 BUILD_UNITS = (("Millimeter", 1.0), ("Zentimeter", 10.0), ("Meter", 1000.0), ("Zoll", 25.4))
 BUILD_UNIT_OTHER = "Faktor {factor:g}"

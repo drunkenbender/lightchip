@@ -14,6 +14,14 @@
 - G-Code öffnen: Vollkreise ohne X/Y werden gelesen. Nicht verstandene Bewegungen
   (Bögen mit R, Bohrzyklen, G53, Zoll) werden einzeln gemeldet, danach wird nicht
   vom falschen Ort weitergerechnet
+- „Maschine bauen“: Ordner `Maschinenbauteile` für eigene STL-Dateien, die
+  Dateiauswahl beginnt dort. Wird das Fenster „Maschine“ danach abgebrochen, fragt
+  Lightchip, ob das neue Modell gelten soll. Teile in einer anderen Einheit werden
+  erkannt
+- „Maschine sichtbar“ und die zuletzt gewählte Maschine bleiben nach einem Neustart
+- Windows: Maschinen, 3D-Modelle und Bauteile gehören jetzt zum PC
+  (`C:\ProgramData\Lightchip`). Vorhandene werden beim ersten Start übernommen, die
+  alten Dateien bleiben als Sicherung stehen
 - Hilfe: Das markierte Kapitel stimmt auch nach einem großen Sprung im Text
 - Windows: Installation standardmäßig für alle Benutzer unter `C:\Program Files`,
   auf Wunsch weiter nur für den eigenen Benutzer. Eine vorhandene Installation im

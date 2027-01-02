@@ -255,9 +255,14 @@ Bild selbst.
   (Z 0).
 - **NC-Pfade → Werkzeug definieren:** Werkzeugbibliothek mit berechneten
   Schnittdaten (n = vc · 1000 / (π · d), F = fz · z · n).
-- Werkzeuge, Materialien, Vorlagen und Maschinen gelten für alle Projekte und
-  liegen im Benutzerordner: Windows `%LOCALAPPDATA%\Lightchip`, Linux
+- Werkzeuge, Materialien und Vorlagen gelten für alle Projekte und liegen im
+  Benutzerordner: Windows `%LOCALAPPDATA%\Lightchip`, Linux
   `~/.local/share/Lightchip`. Ein Update überschreibt eigene Änderungen nicht.
+- Maschinen, 3D-Modelle und eigene Bauteile gehören zum PC: Unter Windows liegen
+  sie in `C:\ProgramData\Lightchip` und gelten für alle Benutzer dieses PCs. Sie
+  werden nicht auf andere PCs übertragen, auch nicht bei gleichem Benutzernamen.
+  Unter Linux liegen sie im Benutzerordner.
+- Neue Projekte beginnen mit der Maschine, die auf diesem PC zuletzt gewählt war.
 - Bis Version 0.9.31 hieß dieser Ordner `OpenMill`. Lightchip kopiert ihn beim
   ersten Start samt allen Einstellungen; der alte Ordner bleibt als Sicherung
   stehen und kann gelöscht werden, wenn alles da ist.
@@ -283,14 +288,19 @@ einzelnen STL-Dateien zusammen:
 1. Die Maschine fertig zusammengebaut zeichnen: in der Stellung X 0, Y 0, Z 0
    (Z 0 = unten), die Spindelmitte über dem Maschinennullpunkt, der Tisch nach
    +X und +Y.
-2. Jede Baugruppe einzeln als STL speichern, ohne sie zu verschieben.
+2. Jede Baugruppe einzeln als STL speichern, ohne sie zu verschieben, am besten
+   in den Ordner `Maschinenbauteile`. **Ordner öffnen** zeigt ihn. Unterordner je
+   Maschine sind möglich.
 3. Maschinengestell, X-, Y-, Z-Achse, Spindel und Werkzeugsensor laden. Ein Feld
    nimmt auch mehrere Dateien auf. Fehlt ein Teil, bleibt das Feld leer.
 4. **Einheit der Dateien** wählen. Die angezeigte Größe muss zur Maschine passen.
    Zeigt der Tisch in die falsche Richtung, hilft **Drehung um Z**.
+5. **OK** drücken, danach im Fenster „Maschine“ noch einmal **OK**. Die Maschine
+   erscheint in der Simulation und ist auch nach einem Neustart wieder da.
 
 Die Unterkante der Spindel gilt als Werkzeugaufnahme. Hat die Maschine schon ein
 3D-Modell, stehen dessen Teile in den Feldern und lassen sich einzeln tauschen.
+Hat ein neues Teil eine andere Einheit als die bisherigen, fragt Lightchip nach.
 Die Dateien werden kopiert, die Originale bleiben liegen.
 
 ## Fräsbahnen
@@ -352,7 +362,7 @@ Nullpunkt mitten im Programm. Der Ort danach gilt als unbekannt, bis neue Koordi
 Material abgetragen und nichts auf Kollision geprüft.
 
 Eigene 3D-Modelle von Maschinen entstehen mit **Maschine bauen** (siehe oben).
-Sie liegen im Benutzerordner unter `geometrie/maschinen`; der Aufbau der Dateien
+**Ordner Geometrien** öffnet ihren Ordner (`geometrie/maschinen`); der Aufbau der Dateien
 steht dort in `LIESMICH.txt`.
 
 ## G-Code

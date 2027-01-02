@@ -2,11 +2,12 @@
 
 import json
 import struct
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QDialogButtonBox, QMessageBox
+from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from lightchip.cam.datafiles import DataFileError, default_data_dir, safe_file_name
@@ -187,3 +188,93 @@ def test_model_file_names_roles(tmp_path: Path, stls: dict[str, Path]) -> None:
     plan = Plan((PartFile("spindle", stls["spindle"]), PartFile("spindle", stls["z"])))
     data = json.loads((build_model(tmp_path, "m", plan) / "aufbau.json").read_text("utf-8"))
     assert [t["datei"] for t in data["teile"]] == ["spindel.stl", "spindel-2.stl"]
+
+
+def _cancelled(window: MainWindow, qtbot: QtBot, stls: dict[str, Path]) -> MachineDialog:
+    """„Maschine bauen“ mit OK, das Fenster „Maschine“ danach abgebrochen."""
+    build = BuildMachineDialog(window.store, "", "Neu", window)
+    qtbot.addWidget(build)
+    for key, path in stls.items():
+        build.set_files(key, [path])
+    build.build()
+    page = window.project_page
+    page.save_machine(replace(page.machine(), tool_sensor=(0.0, 0.0)))
+    dlg = MachineDialog(page.machine(), window, [], window.store)
+    qtbot.addWidget(dlg)
+    dlg.max_feed.setValue(4321)
+    dlg.use_model(build)
+    return dlg
+
+
+@pytest.mark.parametrize("use", [True, False])
+def test_built_model_is_offered_after_cancel(
+        window: MainWindow, qtbot: QtBot, stls: dict[str, Path],
+        monkeypatch: pytest.MonkeyPatch, use: bool) -> None:
+    dlg = _cancelled(window, qtbot, stls)
+    page = window.project_page
+    asked: list[str] = []
+    monkeypatch.setattr(page, "ask_use_model", lambda m: bool(asked.append(m)) or use)
+    before = page.machine()
+    page.finish_edit(dlg, False)
+    assert asked == ["Neu"] and page.machine().max_feed == before.max_feed != 4321
+    assert page.machine().model == ("Neu" if use else before.model)
+    assert page.machine().tool_sensor == ((900.0, 500.0) if use else (0.0, 0.0))
+    assert (window.machine_model is not None) is use
+
+
+def test_machine_is_still_there_after_restart(window: MainWindow, qtbot: QtBot,
+                                              tmp_path: Path) -> None:
+    page = window.project_page
+    page.machine_combo.setCurrentIndex(page.machine_combo.findData("haase_al1065"))
+    page._machine_chosen()
+    window.set_machine_visible(True)
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    window._settings.sync()
+    again = MainWindow(settings, data_dir=tmp_path / "daten")
+    again.ask_before_close = False
+    qtbot.addWidget(again)
+    assert again.project.machine == "haase_al1065"
+    assert again.machine_model is not None and again.machine_visible_action.isChecked()
+    assert again.tabs.currentIndex() == MainWindow(
+        QSettings(str(tmp_path / "leer.ini"), QSettings.Format.IniFormat),
+        data_dir=tmp_path / "daten").tabs.currentIndex()  # Startseite bleibt
+    assert not again.is_modified()
+    again.new_project()
+    assert again.project.machine == "haase_al1065" and again.machine_model is not None
+    again.set_machine_visible(False)
+    again.new_project()
+    assert again.machine_model is None
+
+
+def test_single_part_in_another_unit(window: MainWindow, qtbot: QtBot, stls: dict[str, Path],
+                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """Teil in mm in ein Modell tauschen, dessen übrige Dateien in cm gezeichnet sind."""
+    dlg = BuildMachineDialog(window.store, "haase_al1065", "Neu", window)
+    qtbot.addWidget(dlg)
+    assert dlg.unit.currentText() == "Zentimeter"
+    asked: list[str] = []
+    monkeypatch.setattr(dlg, "ask_unit", lambda q: bool(asked.append(q)) or True)
+    dlg.set_files("x", [stls["x"]])
+    assert len(asked) == 1 and "Millimeter" in asked[0]
+    assert dlg.shown["x"].text() == "Teil x.stl (Millimeter)" and "⚠ X" not in dlg.warning.text()
+    dlg.build()
+    folder = window.store.models_dir / dlg.built
+    part = next(p for p in load_model(folder).parts if p.role == "x")
+    assert part.box[1][2] - part.box[0][2] == pytest.approx(300)
+    assert [f.factor for f in read_plan(folder).files if f.role in ("frame", "x")] == [None, 1.0]
+    # Ablehnen: Einheit bleibt, aber das Teil ist auffällig groß
+    monkeypatch.setattr(dlg, "ask_unit", lambda _q: False)
+    dlg.set_files("x", [stls["x"]])
+    assert "X-Achse ist größer" in dlg.warning.text()
+
+
+def test_file_dialog_starts_in_parts_folder(window: MainWindow, qtbot: QtBot,
+                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames",
+                        lambda _p, _t, folder, _f: (seen.append(folder), ([], ""))[1])
+    dlg = BuildMachineDialog(window.store, "", "Neu", window)
+    qtbot.addWidget(dlg)
+    dlg.choose("x")
+    assert Path(seen[0]) == window.store.parts_dir and window.store.parts_dir.is_dir()
+    assert window.store.parts_dir.name == "Maschinenbauteile"

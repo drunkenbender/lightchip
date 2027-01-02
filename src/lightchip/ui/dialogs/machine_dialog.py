@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -244,6 +245,13 @@ class MachineDialog(QDialog):
         if self.name.text().strip() in {"", *(m.name for m in self._store.machines.values())}:
             self.name.setText(name)
         self.accept()
+
+    def machine_with_model(self) -> Machine:
+        """Unveränderte Maschine, nur mit dem gebauten Modell und seinem Sensor."""
+        sensor = self._base.tool_sensor
+        if not any(sensor):
+            sensor = (self.sensor_x.value(), self.sensor_y.value())
+        return replace(self._base, model=self.built, tool_sensor=sensor)
 
     def machine(self) -> Machine:
         """Maschine aus den Feldern."""

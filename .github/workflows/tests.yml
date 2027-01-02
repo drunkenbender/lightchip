@@ -115,6 +115,8 @@ jobs:
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Lightchip\Lightchip.exe")) { throw "0.9.32 nicht installiert" }
           New-Item -ItemType Directory "$env:LOCALAPPDATA\Lightchip\tools" -Force
           Set-Content "$env:LOCALAPPDATA\Lightchip\tools\T77.json" "{}"
+          New-Item -ItemType Directory "$env:LOCALAPPDATA\Lightchip\machines" -Force
+          (Get-Content src/lightchip/data/machines/haase_al1290.json -Raw -Encoding utf8).Replace('"haase_al1290"', '"eigene"') | Set-Content "$env:LOCALAPPDATA\Lightchip\machines\eigene.json" -Encoding utf8
       - name: Zweiter angemeldeter Benutzer mit untergeschobenem Deinstallierer
         shell: pwsh
         run: |
@@ -161,6 +163,20 @@ jobs:
           # Nur für mich geht nicht zusätzlich
           $p = Start-Process dist/Lightchip-Setup.exe -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($p.ExitCode -eq 0 -or (Test-Path "HKCU:\$key")) { throw "zweite Installation möglich" }
+      - name: Maschinen gehören zum PC (erster Start übernimmt sie, alle dürfen ändern)
+        shell: pwsh
+        run: |
+          $app = Start-Process "$env:ProgramFiles\Lightchip\Lightchip.exe" -PassThru
+          $pc = "$env:ProgramData\Lightchip"
+          for ($i = 0; $i -lt 120 -and -not (Test-Path "$pc\Maschinenbauteile"); $i++) { Start-Sleep -Milliseconds 500 }
+          Stop-Process -Id $app.Id -Force
+          foreach ($f in "machines\eigene.json", "machines\haase_al1065.json", "geometrie\maschinen\haase_al1065\aufbau.json", "Maschinenbauteile") {
+            if (-not (Test-Path "$pc\$f")) { throw "$f fehlt in $pc" }
+          }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Lightchip\machines\eigene.json")) { throw "Sicherung im Benutzerordner weg" }
+          $users = [Security.Principal.SecurityIdentifier]"S-1-5-32-545"
+          $rule = (Get-Acl "$pc\machines\eigene.json").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference -eq $users -and ($_.FileSystemRights -band [Security.AccessControl.FileSystemRights]::Modify) -eq [Security.AccessControl.FileSystemRights]::Modify }
+          if (-not $rule) { throw "andere Benutzer dürfen Maschinen nicht ändern" }
       - name: ZIP packen
         run: Compress-Archive -Path dist/Lightchip -DestinationPath Lightchip-Windows.zip
       - uses: actions/upload-artifact@v4

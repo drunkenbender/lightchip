@@ -8,8 +8,12 @@ nur dort. So bleibt die Werkzeugbibliothek bei einem Update erhalten.
 Aufbau des Benutzerordners::
 
     tools/T01.json …     Werkzeugbibliothek
-    machines/haase_al1290.json   Maschinen
     materials.json       Materialtabelle
+
+Aufbau des Maschinenordners (Windows: ``%PROGRAMDATA%\\Lightchip``, gilt für den PC,
+siehe :mod:`lightchip.cam.machine_folder`; Linux: wie der Benutzerordner)::
+
+    machines/haase_al1290.json   Maschinen
     geometrie/maschinen/<name>/  STL-Baugruppen + aufbau.json (3D-Simulation)
     geometrie/fraeser/, geometrie/spannmittel/   STL (vorgesehen)
 """
@@ -84,15 +88,25 @@ def _migrate_haas_machine(user_dir: Path) -> None:
     old_path.unlink()
 
 
-def ensure_user_data(user_dir: Path, defaults: Path | None = None) -> None:
-    """Fehlende Vorgabedateien in den Benutzerordner kopieren (vorhandene bleiben)."""
+MACHINE_PARTS = ("machines", GEOMETRY_DIR)
+"""Gehört zur Maschine und damit in den Maschinenordner."""
+
+
+def ensure_user_data(user_dir: Path, defaults: Path | None = None,
+                     machine_dir: Path | None = None) -> None:
+    """Fehlende Vorgabedateien in den Benutzerordner kopieren (vorhandene bleiben).
+
+    Maschinen und Geometrien kommen nach ``machine_dir``, wenn angegeben.
+    """
     src = defaults or default_data_dir()
-    _migrate_haas_machine(user_dir)
+    machine_dir = machine_dir or user_dir
+    _migrate_haas_machine(machine_dir)
     tools_existed = (user_dir / "tools").exists()
     geometry = [p for p in (src / GEOMETRY_DIR).rglob("*")
                 if p.is_file() and p.suffix.lower() in (".json", ".stl", ".txt")]
     for path in sorted({*src.rglob("*.json"), *geometry}):
-        target = user_dir / path.relative_to(src)
+        rel = path.relative_to(src)
+        target = (machine_dir if rel.parts[0] in MACHINE_PARTS else user_dir) / rel
         if target.exists():
             # Geometrien gehören dem Benutzer: nur nie geänderte alte Vorgaben
             # (LEGACY_FILES) werden ersetzt, STL-Dateien nie

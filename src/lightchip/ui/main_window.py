@@ -156,6 +156,7 @@ _KEY_GRADIENT = "view/gradient"
 _KEY_OPTION = "display/"
 _KEY_WHEEL = "view/wheel_inverted"
 _KEY_STOP = "simulation/stop_at_collision"
+_KEY_MACHINE = "simulation/machine_visible"
 _KEY_GRID = "view/grid_spacing"
 
 
@@ -252,7 +253,8 @@ class MainWindow(QMainWindow):
         self.vectorize_page = VectorizePage(self.project.document)
         self.store = DataStore(data_dir)
         self.machine_model: MachineModel | None = None
-        """Werkzeuge, Materialien, Maschinen aus dem Benutzerordner (M6)."""
+        """3D-Modell, solange die Maschine in der Simulation sichtbar ist."""
+        self.project.machine = self.store.start_machine()
         self.project_page = ProjectPage(self.store)
         self.project_page.set_project(self.project)
         self.tools_page = ToolsPage(
@@ -395,6 +397,7 @@ class MainWindow(QMainWindow):
         self._build_status_bar()
         self._connect()
         self._restore_settings()
+        self._restore_machine()
         bg = self._settings.value(_KEY_BG)
         if bg:
             self.set_background_color(str(bg))
@@ -1174,8 +1177,12 @@ class MainWindow(QMainWindow):
         self._mark_modified()
         self.statusBar().showMessage(texts.MSG_FIXTURES_SET.format(count=len(fixtures)), 6000)
 
-    def set_machine_visible(self, on: bool) -> None:
-        """Maschine in der 3D-Simulation zeigen (Modell aus dem Ordner Geometrien)."""
+    def set_machine_visible(self, on: bool, go_to: bool = True) -> None:
+        """Maschine in der 3D-Simulation zeigen (Modell aus dem Ordner Geometrien).
+
+        ``go_to=False`` bleibt auf der aktuellen Seite (Programmstart, Projekt öffnen).
+        """
+        self._settings.setValue(_KEY_MACHINE, on)
         self.machine_model = None
         if on:
             machine = self.project_page.machine()
@@ -1185,9 +1192,10 @@ class MainWindow(QMainWindow):
                 # Knopf ging bei der AL1290 nicht an – dann das
                 # vorhandene Modell zeigen und sagen, welches es ist
                 name = available[0]
-                self.statusBar().showMessage(
-                    texts.MSG_MACHINE_MODEL_FALLBACK.format(name=machine.name, model=name),
-                    10000)
+                if go_to:
+                    self.statusBar().showMessage(
+                        texts.MSG_MACHINE_MODEL_FALLBACK.format(name=machine.name, model=name),
+                        10000)
             if not name:
                 self.statusBar().showMessage(
                     texts.MSG_NO_MACHINE_MODEL.format(name=machine.name), 10000)
@@ -1205,7 +1213,7 @@ class MainWindow(QMainWindow):
         self.simulation_page.set_machine_shown(self.machine_model is not None)
         if self.machine_model is not None:
             self._setup_jog(self.project_page.machine(), name)
-        if self.machine_model is not None:
+        if self.machine_model is not None and go_to:
             self.show_sim_view()
             if self.simulation_page.solid is not None:
                 self.simulation_page.views.setCurrentWidget(self.simulation_page.solid)
@@ -2208,6 +2216,11 @@ class MainWindow(QMainWindow):
         self._program_changed()
         self._mark_modified()
 
+    def _restore_machine(self) -> None:
+        """Maschine des Projekts zeigen, wenn „Maschine sichtbar“ eingeschaltet war."""
+        if str(self._settings.value(_KEY_MACHINE, False)).lower() in ("true", "1"):
+            self.set_machine_visible(True, go_to=False)
+
     def _model_built(self, used: bool) -> None:
         """3D-Modell gebaut: gleich zeigen, ein schon sichtbares neu laden."""
         if used or self.machine_visible_action.isChecked():
@@ -2308,6 +2321,7 @@ class MainWindow(QMainWindow):
         self.vectorize_page.set_background(bg)
         self.canvas.background = self.vectorize_page.drawable_background()
         self.project_page.set_project(project)
+        self._restore_machine()
         self.tools_page.set_material(project.stock.material)
         self.ops_model.set_project(project)
         self._recompute_timer.start()  # Bahnen des geladenen Projekts gleich anzeigen
@@ -2348,7 +2362,7 @@ class MainWindow(QMainWindow):
     def new_project(self) -> None:
         """Neues, leeres Projekt."""
         if self._ask_save():
-            self._set_project(Project(), None)
+            self._set_project(Project(machine=self.store.start_machine()), None)
 
     def open_project(self) -> None:
         """Projektdatei wählen und öffnen."""
