@@ -1,6 +1,5 @@
 """Maschinenordner des PCs: Übernahme aus dem Benutzerordner, mehrere Benutzer."""
 
-import os
 import subprocess
 import sys
 from dataclasses import replace
@@ -90,9 +89,7 @@ def test_all_users_may_change_machines(tmp_path: Path) -> None:
     (folder / "machines").mkdir()
     file = folder / "machines" / "m.json"
     file.write_text("{}", encoding="utf-8")
-    command = ("(Get-Acl -LiteralPath $env:DATEI).Access | Where-Object { "
-               "$_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value"
-               " -eq 'S-1-5-32-545' } | ForEach-Object { $_.FileSystemRights }")
-    out = subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True,
-                         capture_output=True, text=True, env={**os.environ, "DATEI": str(file)})
-    assert "Modify" in out.stdout
+    # Gespeicherte Rechte sind sprachunabhängig: BU = Benutzer, 0x1301bf = Ändern
+    subprocess.run(["icacls", str(file), "/save", str(tmp_path / "rechte")], check=True,
+                   capture_output=True)
+    assert "0x1301bf;;;BU)" in (tmp_path / "rechte").read_text(encoding="utf-16-le")
