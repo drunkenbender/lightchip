@@ -3,8 +3,10 @@
 import re
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QSettings, Qt, QUrl
-from PySide6.QtGui import QTextDocument
+from PySide6.QtGui import QFont, QTextDocument
+from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from lightchip.ui.help_window import HelpWindow, manual_path
@@ -30,11 +32,18 @@ def test_help_button_on_every_tab(qtbot: QtBot, tmp_path: Path) -> None:
     assert w.help_window is first and first.isVisible()
 
 
-def test_manual_chapters_and_pictures(qtbot: QtBot) -> None:
+@pytest.mark.parametrize("size", [0, 7.5, 11])  # je nach Schrift springt die Ansicht anders
+def test_manual_chapters_and_pictures(qtbot: QtBot, size: float) -> None:
     path = manual_path()
     assert path is not None
     text = path.read_text(encoding="utf-8")
+    old = QApplication.font()
+    if size:
+        font = QFont(old)
+        font.setPointSizeF(size)
+        QApplication.setFont(font)
     dlg = HelpWindow(path)
+    QApplication.setFont(old)
     qtbot.addWidget(dlg)
     dlg.show()
     titles = [dlg.chapters.item(i).text().strip() for i in range(dlg.chapters.count())]

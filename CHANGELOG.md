@@ -11,6 +11,7 @@
 - G-Code öffnen: Vollkreise ohne X/Y werden gelesen. Nicht verstandene Bewegungen
   (Bögen mit R, Bohrzyklen, G53, Zoll) werden einzeln gemeldet, danach wird nicht
   vom falschen Ort weitergerechnet
+- Hilfe: Das markierte Kapitel stimmt auch nach einem großen Sprung im Text
 - Windows: Installation standardmäßig für alle Benutzer unter `C:\Program Files`,
   auf Wunsch weiter nur für den eigenen Benutzer. Eine vorhandene Installation im
   Benutzerordner wird ersetzt; Einstellungen, Werkzeuge und Projekte bleiben
