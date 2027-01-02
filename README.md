@@ -66,7 +66,7 @@ Bearbeitung des Werkstücks, das Einrichten übernimmt cncGraF.
 
 ## Stand
 
-Aktuelle Version: **0.9.33**. Der Weg vom Foto bis zum G-Code ist durchgängig
+Aktuelle Version: **0.9.34**. Der Weg vom Foto bis zum G-Code ist durchgängig
 nutzbar. Gefräst wurde mit einem Programm aus Lightchip noch nicht; die
 [Abnahme an der Maschine](docs/ABNAHME.md) steht aus.
 
@@ -102,6 +102,10 @@ sich weiter öffnen.
 
 Zum Ausprobieren: Reiter **Projekt → Beispielprojekt öffnen**. Die Bedienung
 beschreibt [docs/BEDIENUNG.md](docs/BEDIENUNG.md).
+
+Ab 0.9.34 meldet Lightchip beim Start, wenn es eine neue Version gibt, und
+installiert sie unter Windows auf Klick. Die Suche fragt bei GitHub nach und lässt
+sich abschalten: **Projekt → Konfigurieren → Allgemein**.
 
 ## Entwickeln
 

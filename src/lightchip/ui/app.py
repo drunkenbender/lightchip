@@ -13,9 +13,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QLibraryInfo, QSettings, QTranslator
 from PySide6.QtGui import QIcon
+from PySide6.QtNetwork import QSslSocket
 from PySide6.QtWidgets import QApplication
 
-from lightchip import APP_NAME, __version__
+from lightchip import APP_NAME, __version__, update
 from lightchip.cam.datafiles import default_data_dir
 from lightchip.io.project_file import PROJECT_SUFFIXES
 from lightchip.ui.splash import SplashScreen, splash_enabled
@@ -82,6 +83,7 @@ def run(argv: list[str]) -> int:
     (Doppelklick im Explorer bzw. Dateimanager).
     """
     app = _app(argv)
+    update.announce_running()  # das Setup wartet, bis Lightchip zu ist
     take_over_old_data()  # vor dem ersten Lesen der Einstellungen
     splash = _show_splash(app) if splash_enabled(QSettings()) else None
     from lightchip.ui.main_window import MainWindow
@@ -96,7 +98,11 @@ def run(argv: list[str]) -> int:
              if not a.startswith("-") and a.lower().endswith(PROJECT_SUFFIXES)]
     if files and Path(files[0]).exists():
         window.load(Path(files[0]))
-    return int(app.exec())
+    update.remove_leftovers()
+    window.updater.check_at_start()
+    code = int(app.exec())
+    window.updater.stop()
+    return code
 
 
 def smoke_test(out: str) -> int:
@@ -117,6 +123,7 @@ def smoke_test(out: str) -> int:
                 and manual is not None and guide is not None
                 and guide.chapters.count() > 0
                 and (manual.parent / "bilder" / "fenster.png").is_file())
+    parts_ok = parts_ok and QSslSocket.supportsSsl()  # für die Suche nach neuen Versionen
     # OpenCV mitprüfen: Schwarzes Quadrat auf Weiß ergibt genau eine Kontur
     image = np.full((60, 60), 255, dtype=np.uint8)
     image[20:40, 20:40] = 0

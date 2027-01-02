@@ -31,7 +31,8 @@ Dabei gilt:
 Auf `main` entstehen Installer und Release von selbst, wenn die Versionsnummer neu
 ist; veröffentlichte Versionen werden nie ersetzt. Auf anderen Branches gibt
 es sie auf Wunsch: unter **Actions → Tests → Run workflow** den Branch wählen oder
-`[testversion]` in die letzte Commit-Nachricht schreiben.
+`[testversion]` in die letzte Commit-Nachricht schreiben. Mit `[installerprobe]`
+werden sie nur gebaut und geprüft, die veröffentlichte Testversion bleibt.
 
 ## Lizenz
 

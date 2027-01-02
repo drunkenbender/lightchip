@@ -1,6 +1,6 @@
 # Bedienung von Lightchip
 
-Stand: Version 0.9.33
+Stand: Version 0.9.34
 
 ## Fenster
 
@@ -227,11 +227,36 @@ erhalten. Einstrichige Gravurschriften gibt es nicht.
   Maschine, Spannmitteln und Bearbeitungen als Zeichnungsvorlage ab. **Vorlage
   öffnen** beginnt daraus ein neues Projekt; die Vorlage bleibt unverändert.
 - **Konfigurieren** fasst die Einstellungen des Programms zusammen: Länge der
-  Dateiliste, Startbild, Richtung des Mausrads, Hintergrund,
-  Raster und Anzeige-Optionen.
+  Dateiliste, Startbild, Suche nach neuen Versionen, Richtung des Mausrads,
+  Hintergrund, Raster und Anzeige-Optionen.
 - **Schriftarten** legt fest, mit welcher Schrift neue Texte beginnen.
 
 ![Fenster Konfigurieren](bilder/konfigurieren.png)
+
+### Neue Version installieren
+
+Beim Start fragt Lightchip bei GitHub nach, ob es eine neue freigegebene Version
+gibt. Dann steht unten in der Statusleiste **Neue Version**. Ohne Internet
+erscheint nichts, und alles läuft normal weiter.
+
+1. **Neue Version** anklicken, dann **Aktualisieren**. Ohne diesen Klick wird
+   nichts geladen und nichts installiert.
+2. Ist das Projekt nicht gespeichert, fragt Lightchip nach.
+3. Die Abfrage von Windows bestätigen. Ist Lightchip für alle Benutzer
+   installiert, sind dafür Administratorrechte nötig.
+4. Lightchip schließt sich, wird ersetzt und startet neu. Projekte, Werkzeuge,
+   Maschinen und Einstellungen bleiben.
+
+Unter Linux öffnet der Knopf die Seite zum Herunterladen.
+
+Vor dem Installieren wird die Datei mit Größe und Prüfsumme verglichen, die
+GitHub zu dieser Version nennt. So fällt eine unvollständige oder unterwegs
+veränderte Datei auf. Wer die Version auf GitHub abgelegt hat, prüft das nicht;
+Windows meldet deshalb weiter einen unbekannten Herausgeber.
+
+Von Hand suchen: **Datei → Hilfe → Nach neuer Version suchen**. Abschalten, zum
+Beispiel für einen PC, der nicht ins Internet soll: **Projekt → Konfigurieren →
+Allgemein**. Die Einstellung gilt für den angemeldeten Benutzer.
 
 ## Bild vektorisieren
 

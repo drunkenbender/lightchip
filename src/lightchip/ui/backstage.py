@@ -212,6 +212,11 @@ class BackstagePage(QWidget):
         if "example" in commands:
             self.example_button.clicked.connect(lambda: commands["example"]())
         hcol.addWidget(self.example_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.update_button = QPushButton(texts.BS_UPDATE)
+        self.update_button.setObjectName("bs_update")
+        if "update" in commands:
+            self.update_button.clicked.connect(lambda: commands["update"]())
+        hcol.addWidget(self.update_button, 0, Qt.AlignmentFlag.AlignLeft)
         hcol.addStretch(1)
         self.stack.addWidget(help_page)
 

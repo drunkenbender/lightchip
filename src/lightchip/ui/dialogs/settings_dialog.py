@@ -44,6 +44,7 @@ class Config:
     wheel_inverted: bool = False
     gradient: bool = True
     options: dict[str, bool] = field(default_factory=dict)
+    updates: bool = True
 
 
 class SettingsDialog(QDialog):
@@ -66,6 +67,8 @@ class SettingsDialog(QDialog):
         self.recent.setValue(config.recent)
         general.addRow(texts.CFG_RECENT, self.recent)
         self.splash = self._check(general, texts.CFG_SPLASH, config.splash)
+        self.updates = self._check(general, texts.CFG_UPDATES, config.updates)
+        self.updates.setToolTip(texts.CFG_UPDATES_TIP)
         drawing = self._page(texts.CFG_DRAWING)
         self.wheel = self._check(drawing, texts.CFG_WHEEL, config.wheel_inverted)
         self.wheel.setToolTip(texts.CFG_WHEEL_TIP)
@@ -102,7 +105,8 @@ class SettingsDialog(QDialog):
         """Einstellungen laut Fenster."""
         return Config(self.recent.value(), self.splash.isChecked(),
                       self.wheel.isChecked(), self.gradient.isChecked(),
-                      {k: b.isChecked() for k, b in self.options.items()})
+                      {k: b.isChecked() for k, b in self.options.items()},
+                      self.updates.isChecked())
 
 
 class GridDialog(QDialog):
