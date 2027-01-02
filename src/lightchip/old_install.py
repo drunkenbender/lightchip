@@ -54,14 +54,34 @@ def remove_old_install(wait: bool = False) -> int:
     return len(found)
 
 
+def install_mode() -> str | None:
+    """Art der Installation als Setup-Parameter: ``ALLUSERS``, ``CURRENTUSER`` oder None."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return None
+    import winreg
+
+    folder = Path(sys.executable).parent
+    if _for_all_users(folder):
+        return "ALLUSERS"
+    return "CURRENTUSER" if _installed_at(winreg.HKEY_CURRENT_USER, folder) else None
+
+
 def _for_all_users(folder: Path) -> bool:
     """Gehört dieser Ordner zur Installation für alle Benutzer?"""
     if sys.platform != "win32":
         return False
     import winreg
 
+    return _installed_at(winreg.HKEY_LOCAL_MACHINE, folder)
+
+
+def _installed_at(root: int, folder: Path) -> bool:
+    if sys.platform != "win32":
+        return False
+    import winreg
+
     try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{_UNINSTALL}\{IDS[1]}", 0,
+        with winreg.OpenKey(root, rf"{_UNINSTALL}\{IDS[1]}", 0,
                             winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
             place = str(winreg.QueryValueEx(key, "InstallLocation")[0])
     except OSError:

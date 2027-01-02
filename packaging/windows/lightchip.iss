@@ -1,7 +1,7 @@
 ; Inno-Setup-Skript für den Windows-Installer von Lightchip (M9.1).
 ;
 ; Bauen (nach PyInstaller, siehe .github/workflows/tests.yml):
-;   iscc /DAppVersion=0.9.33 /DSourceDir=..\..\dist\Lightchip packaging\windows\lightchip.iss
+;   iscc /DAppVersion=0.9.34 /DSourceDir=..\..\dist\Lightchip packaging\windows\lightchip.iss
 ;
 ; Standard: für alle Benutzer in C:\Program Files\Lightchip (UAC erforderlich).
 ; Alternative: „nur für mich“, %LOCALAPPDATA%\Programs\Lightchip.
@@ -11,7 +11,7 @@
 ; öffneten weiter die alte. Benutzerdaten bleiben immer stehen.
 
 #ifndef AppVersion
-  #define AppVersion "0.9.33"
+  #define AppVersion "0.9.34"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\dist\Lightchip"
@@ -71,6 +71,8 @@ Root: HKA; Subkey: "Software\Classes\Lightchip.Projekt\shell\open\command"; Valu
 ; ohne erhöhte Rechte. Das Setup startet nie etwas, dessen Pfad aus einem Benutzerkonto kommt.
 Filename: "{app}\Lightchip.exe"; Parameters: "--alte-version-entfernen"; StatusMsg: "Ältere Version wird entfernt …"; Flags: runasoriginaluser; Check: IsAdminInstallMode
 Filename: "{app}\Lightchip.exe"; Description: "{cm:LaunchProgram,Lightchip}"; Flags: nowait postinstall skipifsilent
+; Nach „Aktualisieren“ im Programm startet die neue Version von selbst, ohne erhöhte Rechte.
+Filename: "{app}\Lightchip.exe"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [Code]
 { OpenMill (so hieß das Programm bis 0.9.31) mit seinem eigenen Deinstallierer
@@ -85,6 +87,54 @@ const
 
 var
   OldDesktopIcon: Boolean;
+  OwnFile: TFileStream;
+
+{ „Aktualisieren“ im Programm startet das Setup mit /LIGHTCHIPUPDATE=<Kennung>.
+  Ältere Versionen rufen neuere Setups so auf: Parameter und Mutex-Namen nicht
+  ändern (Gegenstück: src/lightchip/update.py). }
+function UpdateToken: String;
+begin
+  Result := ExpandConstant('{param:lightchipupdate}');
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := UpdateToken <> '';
+end;
+
+{ Lightchip hält die geprüfte Setup-Datei gesperrt, bis das Setup sie selbst gesperrt
+  hat. So kann sie bis zum Ende der Installation niemand austauschen. }
+function TakeOverFromApp: Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  if not IsUpdate or (IsAdminInstallMode and not IsAdmin) then
+    Exit;
+  try
+    { $20 = fmOpenRead + fmShareDenyWrite }
+    OwnFile := TFileStream.Create(ExpandConstant('{srcexe}'), $20);
+  except
+    SuppressibleMsgBox('Die Setup-Datei lässt sich nicht sperren. Es wurde nichts installiert.',
+      mbError, MB_OK, IDOK);
+    Result := False;
+    Exit;
+  end;
+  CreateMutex('Lightchip-Update-' + UpdateToken);
+  for I := 1 to 40 do
+  begin
+    if not CheckForMutexes('Lightchip-laeuft') then
+      Break;
+    Sleep(250);
+  end;
+  while CheckForMutexes('Lightchip-laeuft') do
+    if SuppressibleMsgBox('Lightchip ist noch geöffnet. Bitte alle Lightchip-Fenster '
+      + 'schließen, dann „Wiederholen“.', mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+    begin
+      Result := False;
+      Exit;
+    end;
+end;
 
 function HadDesktopIcon: Boolean;
 begin
@@ -136,7 +186,9 @@ begin
       + 'Bitte das Setup neu starten und „Für alle Benutzer installieren“ wählen.',
       mbError, MB_OK, IDOK);
     Result := False;
+    Exit;
   end;
+  Result := TakeOverFromApp;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

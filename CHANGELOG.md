@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 0.9.34 (unveröffentlicht)
+- Hinweis in der Statusleiste, wenn es auf GitHub eine neue freigegebene Version
+  gibt. Unter Windows lädt, prüft und installiert „Aktualisieren“ sie und startet
+  Lightchip neu; unter Linux öffnet der Knopf die Seite zum Herunterladen
+- Ohne Klick wird nichts geladen oder installiert, ohne Internet läuft alles wie
+  bisher. Die Suche beim Start lässt sich unter „Konfigurieren“ abschalten und
+  unter Datei → Hilfe von Hand starten
+
 ## 0.9.33 (02.01.2027)
 - Simulation: Kollisionen mit Tisch, Spannmitteln und Werkzeugsensor werden auf dem
   ganzen Fahrweg gerechnet und stehen vor dem Start in der Prüfliste. Das Abspielen

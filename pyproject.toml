@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lightchip"
-version = "0.9.33"
+version = "0.9.34"
 description = "CAD/CAM: Zeichnen, Bild vektorisieren, Fräsbahnen, G-Code"
 readme = "README.md"
 requires-python = ">=3.12"

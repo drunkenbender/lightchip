@@ -123,6 +123,7 @@ from lightchip.ui.splash import KEY_SPLASH, splash_enabled
 from lightchip.ui.tools.base import GatherTool, PickTool
 from lightchip.ui.tools.catalog import GROUPS, tool_by_key
 from lightchip.ui.tools_page import ToolsPage
+from lightchip.ui.updater import KEY_CHECK, Updater, check_enabled
 from lightchip.ui.vectorize_page import VectorizePage
 
 EXAMPLE_PROJECT = default_data_dir() / "examples" / "Beispiel_Shadowboard.lightchip"
@@ -241,6 +242,7 @@ class MainWindow(QMainWindow):
         self.project = Project()
         self.path: Path | None = None
         self._saved_state = self.project.document.state
+        self.updater = Updater(self, self._settings, self._ask_save, self._leave_for_update)
         self.ask_before_close = True
         """Bei ungespeicherten Änderungen fragen (Tests schalten das ab)."""
         area = self.screen().availableGeometry()
@@ -329,6 +331,7 @@ class MainWindow(QMainWindow):
             "save_as": self.save_as, "print": self.print_drawing,
             "preview": self.print_preview, "options": self.configure,
             "quit": self.close, "example": self.open_example, "manual": self.show_help,
+            "update": self.updater.check_now,
         }, self.project_info)
         self.tabs.addTab(_scrollable(self.backstage), texts.PAGE_BACKSTAGE)
         self.tabs.setCurrentIndex(DRAW_TAB)  # Zeichnen ist der Hauptarbeitsplatz
@@ -968,12 +971,14 @@ class MainWindow(QMainWindow):
         return Config(recent_limit(self._settings), self.splash_action.isChecked(),
                       self.canvas.wheel_inverted,
                       self.gradient_action.isChecked(),
-                      {k: a.isChecked() for k, a in self.option_actions.items()})
+                      {k: a.isChecked() for k, a in self.option_actions.items()},
+                      check_enabled(self._settings))
 
     def set_config(self, config: Config) -> None:
         """Einstellungen übernehmen und merken."""
         self._settings.setValue(KEY_LIMIT, config.recent)
         self._settings.setValue(KEY_SPLASH, config.splash)
+        self._settings.setValue(KEY_CHECK, config.updates)
         self.splash_action.setChecked(config.splash)
         self._settings.setValue(_KEY_WHEEL, config.wheel_inverted)
         for canvas in (self.canvas, self.vectorize_page.canvas):
@@ -1999,6 +2004,7 @@ class MainWindow(QMainWindow):
         self.machine_warning.setMinimumWidth(80)
         self.machine_warning.setSizePolicy(QSizePolicy.Policy.Preferred,
                                            QSizePolicy.Policy.Preferred)
+        bar.addPermanentWidget(self.updater.button)
         bar.addPermanentWidget(self.machine_warning)
         bar.setMinimumWidth(400)
         self.status_buttons: dict[str, QToolButton] = {}
@@ -2351,6 +2357,12 @@ class MainWindow(QMainWindow):
         if answer == QMessageBox.StandardButton.Save:
             return self.save()
         return answer == QMessageBox.StandardButton.Discard
+
+    def _leave_for_update(self) -> None:
+        """Beenden, damit das Setup die Dateien ersetzen kann; gespeichert ist schon."""
+        self.ask_before_close = False
+        self.close()
+        QApplication.quit()
 
     def _last_dir(self) -> str:
         value = self._settings.value(_KEY_LAST_DIR)
